@@ -51,13 +51,13 @@
   },
   "devDependencies": {
     "@elysia/eden": "2.0.0-rc.1",
-    "arktype": "^2.2.3",
-    "elysia": "2.0.0-rc.4",
+    "arktype": "^2.2.10",
+    "elysia": "2.0.0-rc.6",
     "typebox": "^1.4.6",
     "zod": "^4.6.6"
   },
   "peerDependencies": {
-    "elysia": "2.0.0-rc.4",
+    "elysia": "2.0.0-rc.6",
     "typebox": "^1.4.6"
   },
   "engines": {
