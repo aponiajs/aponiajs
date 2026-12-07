@@ -6,6 +6,10 @@ All notable changes to this project are recorded here. The format follows
 notes for every published tag; this file records the changes a reader needs when
 moving between releases.
 
+## 1.0.2 — unreleased
+
+- Remove the tracked `.scratch/` research files and ignore the directory.
+
 ## 1.0.1 — unreleased
 
 - Resolve request-scoped HTTP enhancers through the declaring module and share

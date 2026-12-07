@@ -10,6 +10,7 @@ docs-site
 !.vscode/extensions.json
 
 # Local agent tooling and generated research inputs
+/.scratch/
 /graphify-out/
 .agents/
 .claude/
