@@ -1,6 +1,6 @@
 {
   "name": "@aponiajs/cache",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Bounded in-memory caching for an Aponia application, with TTL and a pluggable store.",
   "keywords": [
     "aponia",

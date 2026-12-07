@@ -1,14 +1,10 @@
 # Dependency Injection
 
-Aponia resolves dependencies from a module graph that is compiled and validated
-before the application starts. Graph and bootstrap configuration failures are
-raised before the application listens. WebSocket message failures can also be
-raised later, while a connected client sends messages.
+Use dependency injection to give a controller or service the dependencies its constructor declares. Modules own providers and control who can see them. This guide explains registration, lookup, and lifetimes. For an introduction to organizing a feature, start with [Modules](../learn/03-modules.md).
 
 ## Providers
 
-A class listed in `providers` is registered under itself and constructed with
-its declared constructor dependencies:
+A provider tells the container how to supply a dependency. Register a class in `providers` to make the class itself the token. The container then constructs it with its declared dependencies.
 
 ```ts
 import { Injectable, Module } from "@aponiajs/common";
@@ -20,56 +16,72 @@ export class UserService {}
 export class UserModule {}
 ```
 
-`@Injectable()` writes no metadata of its own. It exists so TypeScript emits the
-constructor parameter types that the platform reads.
+`UserService` is now available for constructor injection inside `UserModule`. `@Injectable()` makes TypeScript emit constructor type metadata and can declare provider scope. A class with required constructor arguments needs readable metadata, explicit `@Inject()` tokens, or an explicit dependency list in a provider descriptor. Missing constructor metadata can fail boot with `UNRESOLVED_CONSTRUCTOR_DEPENDENCIES`.
 
-The descriptor helpers cover the remaining provider shapes and are also the
-hand-written alternative to decorators:
+| To provide                      | Use                                                                      | How the container resolves it                                                                                                 |
+| ------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| An existing value               | `provideValue(APP_NAME, "my-api")`                                       | Returns the value supplied at registration.                                                                                   |
+| A computed value                | ``provideFactory(GREETING, [APP_NAME], (name) => `Hello from ${name}`)`` | Resolves the listed tokens and calls the factory with their values in order.                                                  |
+| A class under its own token     | `provideClass(UserService, [GREETING])`                                  | Constructs the class with the listed dependencies.                                                                            |
+| A class under an explicit token | `provideClass(USERS_REPOSITORY, SqlUsersRepository, [Database])`         | Constructs the class when a consumer injects `USERS_REPOSITORY`. A lookup by `SqlUsersRepository` needs its own registration. |
+| A second name for a provider    | `provideAlias(LEGACY_GREETING, GREETING)`                                | Follows the alias to the target token.                                                                                        |
+
+You can use these helpers in `@Module()` or `defineModule()`. Both also accept provider objects with `provide` and one of `useClass`, `useValue`, `useFactory`, or `useExisting`. `inject` supplies explicit dependencies where applicable. With a decorated module, a `useClass` entry can infer dependencies when `inject` is omitted. In a hand-written descriptor, supply `inject` explicitly because `defineModule` consumes the declarations directly.
+
+An async singleton factory can return a Promise. The managed boot awaits it before constructing consumers. If the container encounters a Promise on a synchronous resolution path, it raises `ASYNC_PROVIDER_RESOLUTION`.
+
+## Tokens
+
+A token identifies the value a constructor receives. Use a class as its own token. To inject a value such as a string or an object described by a TypeScript interface, create a token and name it with `@Inject()`.
 
 ```ts
-import {
-  createToken,
-  provideAlias,
-  provideClass,
-  provideFactory,
-  provideValue,
-} from "@aponiajs/common";
+import { Controller, Get, Inject, Module, createToken, provideValue } from "@aponiajs/common";
 
-const APP_NAME = createToken<string>("APP_NAME");
-const GREETING = createToken<string>("GREETING");
+export const APP_NAME = createToken<string>("APP_NAME");
 
-provideValue(APP_NAME, "my-api");
-provideFactory(GREETING, [APP_NAME], (name) => `Hello from ${name}`);
-provideClass(UserService, [GREETING]);
-provideAlias(LEGACY_GREETING, GREETING);
+@Controller()
+export class AppController {
+  constructor(@Inject(APP_NAME) private readonly appName: string) {}
+
+  @Get()
+  getName(): string {
+    return this.appName;
+  }
+}
+
+@Module({ controllers: [AppController], providers: [provideValue(APP_NAME, "my-api")] })
+export class AppModule {}
 ```
 
-- `provideValue` registers an existing value.
-- `provideFactory` calls the factory with the resolved `inject` tokens.
-- `provideClass(Class, inject)` constructs the class with the resolved `inject`
-  tokens, under the class's own token.
-- `provideClass(token, Class, inject)` binds that construction to a _different_
-  token, which is how one implementation stands behind a port without the port
-  naming a class: `provideClass(USERS_REPOSITORY, SqlUsersRepository, [Database])`.
-  The class is not reachable under its own token unless a second provider
-  declares it.
-- `provideAlias` points one token at another.
+`GET /` returns `my-api`. The token is frozen and unique. Its description appears in diagnostics, and creating a second token with the same description gives it a separate identity.
 
-A Nest-shaped object literal is accepted wherever a module declares providers:
-`{ provide, useClass, useValue, useFactory, useExisting, inject? }` lowers to
-one of the forms above. A decorated `useClass` without `inject` infers its
-constructor dependencies; a descriptor written by hand should state `inject`
-explicitly, because `defineModule` does not read decorator metadata.
+A subclass without its own constructor uses the parent's constructor metadata and `@Inject()` declarations. When the subclass declares its own constructor, its own metadata takes precedence. Each metadata source it omits can fall back to the corresponding parent metadata. Decorate an intentionally missing dependency with `@Optional()` to receive `undefined` on `MISSING_PROVIDER`. `AMBIGUOUS_PROVIDER` still fails resolution.
+
+## Visibility
+
+Export a token when another module needs it. The consuming module imports the module that exports the token. In this example, `AccountModule` can resolve `UserService`, while `PasswordHasher` stays private to `UserModule`.
+
+```ts
+import { Module } from "@aponiajs/common";
+import { AccountController } from "./account.controller.ts";
+import { PasswordHasher } from "./password-hasher.ts";
+import { UserService } from "./user.service.ts";
+
+@Module({
+  providers: [UserService, PasswordHasher],
+  exports: [UserService],
+})
+export class UserModule {}
+
+@Module({ imports: [UserModule], controllers: [AccountController] })
+export class AccountModule {}
+```
+
+Resolution begins with the consumer's own providers, follows module exports, and uses predefined providers as a fallback. When two imports resolve the same token to different declaring modules, lookup raises `AMBIGUOUS_PROVIDER`. Both imports can re-export one shared provider. `application.get` starts its lookup at the root module, so a provider visible inside a feature can still be unavailable from the application object.
 
 ## Configurable modules
 
-`ConfigurableModuleBuilder` generates the registration pair a library module
-exposes: a synchronous method that stores literal options, an asynchronous
-method that builds the same options from the container, and the token both
-forms provide. The builder mirrors
-[`ConfigurableModuleBuilder`](https://github.com/nestjs/nest/blob/master/packages/common/module-utils/configurable-module.builder.ts)
-in Nest, including `setClassMethodName`, `setFactoryMethodName`, `setExtras`,
-`MODULE_OPTIONS_TOKEN`, `OPTIONS_TYPE`, and `ASYNC_OPTIONS_TYPE`.
+A library that needs options should let its caller register them as a literal or create them from other providers. `ConfigurableModuleBuilder` generates both methods and a common token. In this example, `setClassMethodName("forRoot")` produces `forRoot` and `forRootAsync`. `setFactoryMethodName("create")` sets the method that an options factory class implements.
 
 ```ts
 import { ConfigurableModuleBuilder, Inject, Injectable, Module } from "@aponiajs/common";
@@ -102,64 +114,43 @@ export class GreetingService {
 export class GreetingModule extends ConfigurableModuleClass {}
 ```
 
-An application registers it with literal options or with a container-built
-factory:
+Import the configured module just as you import a feature module.
 
 ```ts
-@Module({
-  imports: [
-    GreetingModule.forRoot({ prefix: "hello" }),
-    // or: GreetingModule.forRootAsync({ inject: [CONFIG], useFactory: (config) => config.greeting })
-  ],
-})
+@Module({ imports: [GreetingModule.forRoot({ prefix: "hello" })] })
 export class AppModule {}
 ```
 
-`forRootAsync` accepts the same three shapes Nest accepts. `useFactory` receives
-its `inject` tokens and may return the options object or a Promise for it.
-`useClass` and `useExisting` name a class implementing the factory method, whose
-method may also return a Promise. The boot awaits the result before any provider
-that injects `MODULE_OPTIONS_TOKEN` resolves, and a rejected factory refuses the
-boot with the same error it threw.
+`GreetingService` receives `{ prefix: "hello" }`. `setExtras` lets the caller configure the generated `DynamicModule`, for example by setting `global`, without adding those fields to the injected options. The builder also exposes `OPTIONS_TYPE` and `ASYNC_OPTIONS_TYPE` for the registration signatures. `extraProviders` adds providers specific to a registration. `forFeature` creates a named feature registration for an existing module.
 
-`.setExtras` declares options that shape the module definition rather than the
-options object. The transform receives the generated `DynamicModule` and the
-merged extras, so `isGlobal`, route prefixes, or platform selection can be
-applied without putting those fields in the options token. `extraProviders`
-adds registration-specific providers beside the generated options provider.
-`forFeature` declares one named feature registration when a module contributes
-providers to an existing registration.
+| Async option  | Where the options come from                                           |
+| ------------- | --------------------------------------------------------------------- |
+| `useFactory`  | A function called with its `inject` dependencies.                     |
+| `useClass`    | The configured factory method on a class registered for this purpose. |
+| `useExisting` | The configured factory method on an existing provider.                |
+
+Each form may return options or a Promise. Boot awaits the result before it resolves consumers of `MODULE_OPTIONS_TOKEN`. If a factory rejects, its error rejects boot. See [Library authoring](../tooling/libraries.md) for the package workflow.
 
 ## Scopes
 
-Aponia supports three provider lifetime scopes via the `Scope` object:
+Choose a provider's scope according to how long its instance should be shared. Set it in `@Injectable({ scope: ... })` or in the trailing options to a descriptor helper, such as `provideClass(UniqueIdGenerator, [], { scope: Scope.TRANSIENT })`.
 
-```ts
-import { Injectable, Scope } from "@aponiajs/common";
+| Scope                   | Lifetime                                                                                                         |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `Scope.DEFAULT` (`0`)   | One instance per provider in its owning module.                                                                  |
+| `Scope.REQUEST` (`2`)   | One instance per active request context. Outside a request context, resolution raises `MISSING_REQUEST_CONTEXT`. |
+| `Scope.TRANSIENT` (`1`) | One fresh instance per injection or resolution.                                                                  |
 
-@Injectable({ scope: Scope.REQUEST })
-export class RequestContextTracker {}
-
-@Injectable({ scope: Scope.TRANSIENT })
-export class UniqueIdGenerator {}
-```
-
-- **`Scope.DEFAULT` (`"singleton"`)**: The default scope. Instantiated once per owning module, cached and shared across the application.
-- **`Scope.REQUEST` (`"request"`)**: Instantiated once per incoming request context. Cached for the duration of the request in connection with `RequestContextModule`. Outside of a request context, resolving a request-scoped provider raises `MISSING_REQUEST_CONTEXT`. The scope bubbles outward: a provider or controller that depends on request-scoped state is itself request-scoped, whatever its own declaration says, so it is constructed with the request that asks for it rather than refused.
-- **`Scope.TRANSIENT` (`"transient"`)**: A fresh instance is created on every injection or resolution.
-
-Descriptor providers also accept a trailing `scope` option:
-`provideClass(UniqueIdGenerator, [], { scope: Scope.TRANSIENT })`.
+Request scope follows the constructor dependency chain. A singleton provider or controller that reaches a request-scoped dependency becomes request-scoped. A transient provider keeps its own lifetime and still requires the request context for that dependency. A [durable request scope](./migrating-from-nest.md#injection-scopes) can share an instance under a parent context id.
 
 ### Request-scoped controllers
 
-A controller is request-scoped when it declares `@Injectable({ scope: Scope.REQUEST })`
-beside `@Controller()`, or when one of its constructor dependencies reaches a
-request-scoped provider. The platform constructs it once per request, so the
-controller instance can hold request state directly instead of reading it
-through `RequestContextService`.
+A controller can hold request-local state on the instance when its effective scope is `Scope.REQUEST`. Set it explicitly with `@Injectable()` beside `@Controller()`, or let the scope follow a request-scoped dependency. In the following Elysia example, `RequestContextModule` provides `RequestContextService` and the ambient request context.
 
 ```ts
+import { Controller, Get, Injectable, Module, Scope } from "@aponiajs/common";
+import { RequestContextModule, RequestContextService } from "@aponiajs/platform-elysia";
+
 @Injectable({ scope: Scope.REQUEST })
 @Controller("cart")
 export class CartController {
@@ -170,26 +161,22 @@ export class CartController {
     return this.requestContext.current()?.requestId;
   }
 }
+
+@Module({ imports: [RequestContextModule.forRoot()], controllers: [CartController] })
+export class AppModule {}
 ```
 
-A request-scoped controller MUST declare its routes through decorators or
-route plans: a registration callback and a message pattern both close over one
-instance, so the boot refuses either with `INVALID_CONTROLLER`. Generated
-invokers close over one instance too, so `strictCodegen` refuses a
-request-scoped controller with `UNSAFE_CODE_GENERATION`. A WebSocket gateway
-must be singleton, and a gateway whose lifetime bubbles to request scope fails
-the boot with `INVALID_WEBSOCKET_GATEWAY`.
+A request to `GET /cart` with `x-request-id: cart-123` reads the id `cart-123`. The next request receives a different controller instance. See [Request context](./request-context.md) for registration and header options.
 
-The request context itself comes from `RequestContextModule`; without that
-registration a request-scoped provider or controller fails its first resolution
-with `MISSING_REQUEST_CONTEXT`.
+Declare a request-scoped controller with route decorators or route plans. A registration callback and a message pattern each capture one instance, so Elysia rejects them with `INVALID_CONTROLLER`. `strictCodegen` rejects request-scoped controllers with `UNSAFE_CODE_GENERATION` because a generated invoker also captures one instance. An Elysia gateway with effective request scope binds one instance per socket and skips the boot-time `afterInit` hook. Its connection, message, and disconnection handlers share the socket's instance. The handshake uses a separate instance.
 
 ## Global Modules
 
-By default, modules are encapsulated. If a module provides utility services that should be accessible everywhere without needing explicit `imports` in every feature module, mark it with `@Global()`:
+When many features need the same provider, a global module can share it across the graph. Mark the module with `@Global()` and export the providers you want other modules to see. The root or one of its reachable modules still needs to import the global module.
 
 ```ts
 import { Global, Module } from "@aponiajs/common";
+import { DatabaseService } from "./database.service.ts";
 
 @Global()
 @Module({
@@ -199,45 +186,32 @@ import { Global, Module } from "@aponiajs/common";
 export class DatabaseModule {}
 ```
 
-Exported providers from global modules are visible across the entire module graph. Hand-written descriptors declare `global: true` on `defineModule({ id: "db", global: true, ... })`.
+After `DatabaseModule` enters the graph, features can inject `DatabaseService` without importing that module individually. Set `global: true` in `defineModule()` for the descriptor form.
 
 ## Circular Dependencies
 
-When two modules or two providers mutually depend on each other, use `forwardRef()` to defer evaluation:
-
-```ts
-import { Module, forwardRef } from "@aponiajs/common";
-
-@Module({
-  imports: [forwardRef(() => AuthModule)],
-  providers: [UserService],
-  exports: [UserService],
-})
-export class UserModule {}
-```
-
-For circular provider dependencies, inject with `@Inject(forwardRef(() => Service))`:
+If two modules already import one another, wrap the import on each side with `forwardRef(() => OtherModule)`. For two providers that depend on one another, use `@Inject(forwardRef(() => OtherService))` on both constructor parameters. Annotate each parameter with a type alias so emitted constructor metadata does not look up the imported class during module evaluation.
 
 ```ts
 import { Inject, Injectable, forwardRef } from "@aponiajs/common";
+import { AuthService } from "./auth.service.ts";
+
+type AuthDependency = AuthService;
 
 @Injectable()
 export class UserService {
   constructor(
     @Inject(forwardRef(() => AuthService))
-    private readonly authService: AuthService,
+    private readonly authService: AuthDependency,
   ) {}
 }
 ```
 
-The container resolves cyclic provider dependencies transparently using lazy Proxies once both instances are constructed.
+The container supplies a lazy proxy when it reaches a declared circular provider dependency. Use that dependency after both providers have finished construction. An unresolved module cycle raises `MODULE_CYCLE`, and a provider cycle without a lazy resolution path raises `PROVIDER_CYCLE`.
 
 ## Module references
 
-A provider that injects `ModuleRef` resolves tokens from the module that
-received it, not from the root. `get` reads the cached instance, `resolve`
-accepts a request context, and `create` instantiates a fresh provider without
-replacing the cached one:
+Sometimes the caller learns the token only at runtime. Inject `ModuleRef` to resolve from the receiving module. Use `get` for ordinary lookups and `resolve` to use an explicit context id or create a fresh one. Use `create` with a visible class provider to construct a fresh instance without replacing the cache.
 
 ```ts
 import { Injectable, ModuleRef, type Token } from "@aponiajs/common";
@@ -256,117 +230,41 @@ class PluginHost {
 }
 ```
 
-A request-scoped provider needs the context for both `resolve` and `create`;
-every other lifetime produces a new instance from `create`. Use it when the
-caller must own the instance, such as a plugin that registers a worker.
-
-## Tokens
-
-A class is its own token. Anything else — a string, a configuration object, a
-function — needs an explicit token, because a type cannot be injected:
-
-```ts
-import { Controller, Get, Inject, createToken } from "@aponiajs/common";
-
-export const APP_NAME = createToken<string>("APP_NAME");
-
-@Controller()
-export class AppController {
-  constructor(@Inject(APP_NAME) private readonly appName: string) {}
-
-  @Get()
-  getName(): string {
-    return this.appName;
-  }
-}
-```
-
-`createToken<T>(description)` returns a frozen, unique token carrying its value
-type. The description is only used in diagnostics.
-
-Constructor dependencies follow the constructor that actually runs. A subclass
-that declares no constructor of its own runs the parent's, so it resolves the
-parent's reflected parameter types and its `@Inject()` tokens. A subclass that
-declares its own constructor reads its own metadata, and only the sources it
-does not declare fall back to the parent's.
-
-## Visibility
-
-A provider is private to its module until the module exports it, and an importer
-only sees what it imported:
-
-```ts
-import { Module } from "@aponiajs/common";
-
-@Module({
-  providers: [UserService, PasswordHasher],
-  exports: [UserService],
-})
-export class UserModule {}
-
-@Module({ imports: [UserModule], controllers: [AccountController] })
-export class AccountModule {}
-```
-
-`AccountModule` resolves `UserService` and cannot reach `PasswordHasher`.
-Resolution checks the module's own providers first, then the exports of the
-modules it imports. Two imports that resolve the token to different modules is an
-error rather than a silent winner; two that re-export one shared provider agree on
-it, because both reach the same declaring module.
+`read` performs the usual lookup for the token. `own` lets the caller manage a fresh class instance, for example a plugin worker. Pass the same context id to `resolve` when callers should share a request sub-tree. To create a request-scoped class, call `create` within an active request or pass a context id. See [Module reference options](./migrating-from-nest.md#module-reference).
 
 ## Failures
 
-Framework diagnostics throw `AponiaError` with a stable `code` and frozen
-`details`, so assertions never depend on message text. WebSocket message failures
-are delivered in the gateway's `exception` envelope with the same stable code;
-they do not throw through the application HTTP error path.
+Boot compiles the module graph and validates dependencies before opening a listener. Catch `AponiaError` and inspect its stable `code` and frozen `details` when diagnosing a failed boot. A connected WebSocket client receives message failures through the gateway's `exception` envelope. See [Errors](../learn/11-errors.md) and [WebSocket gateways](../platforms/websockets.md) for transport behavior.
 
-| Code                                  | Raised when                                                                 |
-| ------------------------------------- | --------------------------------------------------------------------------- |
-| `MODULE_CYCLE`                        | Module imports form a cycle                                                 |
-| `DUPLICATE_MODULE`                    | One module id belongs to two definitions                                    |
-| `DUPLICATE_PROVIDER`                  | A module declares the same token twice                                      |
-| `INVALID_EXPORT`                      | A module exports a token it cannot resolve                                  |
-| `AMBIGUOUS_PROVIDER`                  | Two imports resolve the token to different modules                          |
-| `MISSING_PROVIDER`                    | A dependency cannot be resolved (includes contextual hints in details)      |
-| `PROVIDER_CYCLE`                      | Providers depend on each other in a cycle                                   |
-| `MISSING_REQUEST_CONTEXT`             | A request-scoped provider is resolved outside an active request context     |
-| `UNSUPPORTED_PROVIDER_SCOPE`          | A provider declares an unsupported or unrecognized lifetime scope           |
-| `INVALID_PROVIDER`                    | A provider entry is not a provider descriptor this release can read         |
-| `UNRESOLVED_CONSTRUCTOR_DEPENDENCIES` | A class provider's constructor dependencies cannot be read                  |
-| `INVALID_MODULE`                      | A class is used as a module without `@Module()`                             |
-| `INVALID_CONTROLLER`                  | A controller is missing `@Controller()`, or a route handler is not callable |
-| `UNSUPPORTED_CONTROLLER`              | A controller cannot be mounted by the platform                              |
-| `DUPLICATE_ROUTE`                     | Two controllers claim one method and path                                   |
-| `INVALID_CONFIGURATION`               | A configuration's declaration or answer is not one this release can use     |
-| `INVALID_CONFIGURATION_VALUE`         | A configuration's value is refused by its own schema                        |
-| `INVALID_VALIDATION_MODEL`            | A route uses a class without `@Validation()`                                |
-| `INVALID_NATIVE_APPLICATION`          | `configureNative` returned a different Elysia instance                      |
-| `UNSUPPORTED_ELYSIA_VERSION`          | The installed Elysia does not expose the route API this platform calls      |
-| `APPLICATION_NOT_LISTENING`           | `getUrl()` is called before `listen()`                                      |
-| `UNSUPPORTED_ARGUMENT_HOST`           | An execution context is asked for an argument host it does not provide      |
-| `INVALID_WEBSOCKET_GATEWAY`           | A gateway declaration or lifecycle method is invalid                        |
-| `DUPLICATE_WEBSOCKET_GATEWAY`         | Two gateways claim the same path                                            |
-| `DUPLICATE_WEBSOCKET_HANDLER`         | One gateway declares the same message event more than once                  |
-| `INVALID_WEBSOCKET_MESSAGE`           | A received WebSocket message is not a valid `{ event, data }` envelope      |
-| `UNKNOWN_WEBSOCKET_EVENT`             | A client sends an event the gateway does not subscribe to                   |
-| `WEBSOCKET_HANDLER_ERROR`             | A message or lifecycle handler fails                                        |
+| Code                                  | What failed                                                                      |
+| ------------------------------------- | -------------------------------------------------------------------------------- |
+| `MODULE_CYCLE`                        | The module graph contains an unresolved cycle.                                   |
+| `DUPLICATE_MODULE`                    | Two module definitions share an identity.                                        |
+| `DUPLICATE_PROVIDER`                  | A module declares an ordinary provider token twice.                              |
+| `INVALID_EXPORT`                      | A module exports a token it cannot resolve.                                      |
+| `AMBIGUOUS_PROVIDER`                  | The imports resolve one token to distinct providers.                             |
+| `MISSING_PROVIDER`                    | The requesting module cannot resolve the token. `details` identifies the lookup. |
+| `PROVIDER_CYCLE`                      | The container reaches a provider cycle it cannot resolve lazily.                 |
+| `MISSING_REQUEST_CONTEXT`             | A request-scoped resolution has no active context.                               |
+| `UNSUPPORTED_PROVIDER_SCOPE`          | A provider declares an unrecognized lifetime.                                    |
+| `INVALID_PROVIDER`                    | A provider entry has an unsupported shape.                                       |
+| `UNRESOLVED_CONSTRUCTOR_DEPENDENCIES` | The container cannot read a constructor's dependencies.                          |
+| `INVALID_MODULE`                      | A module definition is invalid, such as a class missing `@Module()`.             |
+| `INVALID_CONTROLLER`                  | A controller or handler declaration is invalid.                                  |
+| `UNSUPPORTED_CONTROLLER`              | The platform cannot mount a controller.                                          |
+| `DUPLICATE_ROUTE`                     | Two controller declarations claim the same method and path.                      |
+| `INVALID_CONFIGURATION`               | The configuration schema or its result is invalid.                               |
+| `INVALID_CONFIGURATION_VALUE`         | A valid schema refuses the supplied configuration value.                         |
+| `INVALID_VALIDATION_MODEL`            | A route names a class without `@Validation()` metadata.                          |
+| `INVALID_NATIVE_APPLICATION`          | Elysia's `configureNative` returns a different instance.                         |
+| `UNSUPPORTED_ELYSIA_VERSION`          | The installed Elysia lacks a required native API.                                |
+| `APPLICATION_NOT_LISTENING`           | `getUrl()` runs before the application listens.                                  |
+| `UNSUPPORTED_ARGUMENT_HOST`           | An execution context lacks the requested argument host.                          |
+| `INVALID_WEBSOCKET_GATEWAY`           | A gateway declaration or lifecycle method is invalid.                            |
+| `DUPLICATE_WEBSOCKET_GATEWAY`         | Two gateways claim the same path.                                                |
+| `DUPLICATE_WEBSOCKET_HANDLER`         | A gateway declares an event more than once.                                      |
+| `INVALID_WEBSOCKET_MESSAGE`           | The client message has an invalid `{ event, data }` envelope.                    |
+| `UNKNOWN_WEBSOCKET_EVENT`             | The gateway has no subscription for the event.                                   |
+| `WEBSOCKET_HANDLER_ERROR`             | A message or lifecycle handler fails.                                            |
 
-The first three WebSocket codes describe gateway declarations and are raised
-during bootstrap. The last three describe messages after a connection has
-opened; they are sent to the client through the gateway's `exception` envelope.
-
-```ts
-import { AponiaError } from "@aponiajs/common";
-
-try {
-  await AponiaFactory.create(AppModule);
-} catch (error) {
-  if (error instanceof AponiaError && error.code === "MISSING_PROVIDER") {
-    console.error(error.details);
-  }
-}
-```
-
-See the [architecture guide](./architecture-and-style.md) for the module,
-controller, and service conventions these rules support.
+Run `bun test packages/core/src` from the repository root to verify graph compilation, provider lookup, and lifetimes. See [@aponiajs/core](../../packages/core/README.md) for the owning package and [Architecture and style](./architecture-and-style.md) for the application layout.

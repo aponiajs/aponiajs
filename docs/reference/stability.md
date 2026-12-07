@@ -1,117 +1,77 @@
 # Stability and the Public API
 
-The published framework is on the `1.0.0` (`latest`) line. One release
-publishes all 39 publishable packages together. From `1.0.0`, the public API
-follows semantic versioning: a breaking change requires a major version, while
-additive exports and backward-compatible fixes ship in minor or patch releases.
+Use this policy when choosing a framework API or reviewing a change to one. It defines public contracts, supported toolchain versions, and the evidence contributors must provide.
 
-Pre-release channels (`beta`, `rc`, `alpha`) may be cut from their release
-branches when preparing upcoming versions, while `latest` remains the default
-install channel.
-
-This page states what is considered public, how a change is classified, and the
-evidence a change must carry.
+Stable releases have followed semantic versioning since `1.0.0`. A breaking change requires a major release. Additive exports belong in minor releases, and backward-compatible fixes belong in patch releases. Bun installs from npm's `latest` tag by default. The `alpha`, `beta`, and `rc` channels preview upcoming releases. [Package catalog](./packages.md) · [Releasing](../operations/releasing.md)
 
 ## Compatibility
 
-| Component        | Supported contract                                                                                         |
-| ---------------- | ---------------------------------------------------------------------------------------------------------- |
-| Bun              | `1.4.5`, the version pinned by `packageManager` and the CI toolchain                                       |
-| Elysia           | `2.0.0-rc.4`, declared as the exact peer of the platform package                                           |
-| TypeBox          | `^1.4.6` as Elysia's peer; Aponia does not add a runtime TypeBox edge                                      |
-| TypeScript       | The repository toolchain, with `experimentalDecorators` and `emitDecoratorMetadata` required in a consumer |
-| Operating system | The Bun-supported platforms the CI lane exercises                                                          |
+| Component        | Supported contract                                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Bun              | `1.4.5`, pinned by `packageManager` and used in CI                                                                                         |
+| Elysia           | `2.0.0-rc.4`, the exact peer version for `@aponiajs/platform-elysia`                                                                       |
+| TypeBox          | `^1.4.6`, a peer of the Elysia adapter. `@aponiajs/common` uses it only at compile time.                                                   |
+| TypeScript       | The repository toolchain. Decorated applications enable `experimentalDecorators` and `emitDecoratorMetadata` in their own `tsconfig.json`. |
+| Operating system | Bun-supported operating systems exercised by the CI lane                                                                                   |
 
-The application owns its own `tsconfig.json`. A consumer that omits the
-decorator options gets a silently empty route plan and `404` responses, not a
-framework error. See [Elysia compatibility](../platforms/elysia-compatibility.md) for the
-exact peer mismatch behavior.
+If a decorated route unexpectedly returns `404`, check the `tsconfig.json` for the directory where Bun starts. Without the decorator settings, the route can be absent even when bootstrap succeeds. Incompatible native route registration can raise `UNSUPPORTED_ELYSIA_VERSION`. [Install and generate](../learn/02-install-and-generate.md) · [Elysia compatibility](../platforms/elysia-compatibility.md)
 
 ## What counts as public
 
-| Surface                           | Location                                                            | Guarded by                                     |
-| --------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------- |
-| Package exports                   | `packages/*/src/index.ts`                                           | `docs/public-api.json`, `bun run api:verify`   |
-| Decorators, metadata keys, tokens | `@aponiajs/common`                                                  | `aponia manifest`, framework contract tests    |
-| Descriptor shapes                 | `defineModule`, `defineController`, `provide*`, gateway definitions | `scripts/framework-contract.spec.ts`           |
-| Error codes and details           | `AponiaErrorCode` and each package's documented codes               | Focused tests and docs                         |
-| HTTP contract                     | Route slots, Problem Details, status helpers                        | Platform tests and docs                        |
-| CLI commands and JSON output      | `@aponiajs/cli`                                                     | CLI tests and documentation guards             |
-| Library contract                  | `aponia.library.json`                                               | `aponia library check` and its tests           |
-| Agent surface                     | `aponia manifest`, `aponia agent init`, library checks              | CLI tests and [agent docs](../agent/README.md) |
+Import from the package entrypoint. The published entrypoint is built from the workspace's public barrel at `src/index.ts`. The source layout guard enforces one public barrel per importable package. `create-aponia` exposes a binary, which its entrypoint test covers.
 
-Only `src/index.ts` is a public barrel; `scripts/source-layout.spec.ts`
-enforces that. A bin-only package (`create-aponia`) publishes an executable
-instead of a module surface and is covered by its own entrypoint test.
+| Surface                               | Where to find it                                                              | How it is checked                                       |
+| ------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Package exports                       | `packages/*/src/index.ts`                                                     | `docs/public-api.json` and `bun run api:verify`         |
+| Decorators, metadata keys, and tokens | `@aponiajs/common`                                                            | `aponia manifest` and the framework contract tests      |
+| Descriptor shapes                     | `defineModule`, `defineController`, provider helpers, and gateway definitions | `scripts/framework-contract.spec.ts`                    |
+| Error codes and details               | `AponiaErrorCode` and documented package error codes                          | Focused tests and package documentation                 |
+| HTTP contract                         | Route schema slots, Problem Details, and status helpers                       | Platform tests and documentation                        |
+| CLI commands and JSON output          | `@aponiajs/cli`                                                               | CLI tests and documentation guards                      |
+| Library contract                      | `aponia.library.json`                                                         | `aponia library check` and its tests                    |
+| Agent surface                         | `aponia manifest`, `aponia agent init`, and library checks                    | CLI tests and [Agent documentation](../agent/README.md) |
 
 ## Change classification
 
-| Change                                                   | Release class                  | Required evidence                                                |
-| -------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------- |
-| Documentation, comments, non-behavioral formatting       | Patch                          | `bun run docs:build`, `bun test scripts`, `bun run check`        |
-| Additive option, overload, or export                     | Minor before `1.0.0`           | Snapshot diff, tests, docs, package README and `llms.txt`        |
-| Changed default, parameter type, or returned shape       | Treated as breaking in review  | Migration note in the page, tests for both paths                 |
-| Removed or renamed export, route contract, or error code | Major after `1.0.0`            | Deprecation first where practical, snapshot diff, migration note |
-| Experimental API                                         | Named experimental in its page | Same tests as stable code; no compatibility promise              |
+Compare the behavior callers observe before and after the change. Review parameter and return semantics in tests even when exported names stay the same.
 
-Treat a change in behavior as a contract change even when the export list is
-unchanged. The snapshot records names, not signatures, so review and tests are
-the guard for parameter and return semantics.
+| Change                                                         | Release class               | Required evidence                                                                    |
+| -------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------ |
+| Documentation, comments, or formatting with unchanged behavior | Patch                       | `bun run docs:build`, `bun test scripts`, and `bun run check`                        |
+| Additive option, overload, or export                           | Minor                       | Snapshot diff, tests, documentation, package README, and `llms.txt`                  |
+| Changed default, parameter type, or returned shape             | Review as breaking          | A migration note in the affected page and tests for both paths                       |
+| Removed or renamed export, route contract, or error code       | Major                       | Deprecation first where practical, a snapshot diff, and a migration note             |
+| Experimental API change                                        | May ship in a minor release | The same test evidence as stable code and an experimental label in the documentation |
 
 ## The frozen snapshot
 
-`docs/public-api.json` lists every name each published package exports from its
-barrel and whether the name is a value or a type:
+`docs/public-api.json` records the names exported by each published package barrel and classifies each name as a value or a type. The generated [API reference](./api.md) uses this snapshot. Review and tests cover signatures and behavior.
 
-- `bun run api:verify` compares the live barrels against the snapshot and names
-  every difference: an added, removed, or re-kinded export, a package that
-  disappeared, or a package missing from the snapshot.
-- `bun run api:freeze` rewrites the snapshot from the live barrels.
-- `scripts/public-api.spec.ts` runs the comparison in the test lane, so a
-  forgotten snapshot update fails `bun run test:coverage`.
-
-Freezing is not a promise that a name never changes. It is a promise that the
-change is visible in review and ships with its documentation.
+- `bun run api:verify` compares the live barrels with the snapshot. It reports added or removed exports, changes between value and type, and packages missing on either side.
+- `bun run api:freeze` regenerates the snapshot from the live barrels. Review the diff for every intentional public change.
+- `scripts/public-api.spec.ts` runs the comparison during `bun run test:coverage`. An unrecorded export change fails the test.
 
 ## Deprecation and removal
 
-- Keep a deprecated export exported, documented as deprecated, and marked with
-  `@deprecated` in its JSDoc. Remove it only in a release that is allowed to
-  break the surface.
-- State the replacement in the same JSDoc and page. A deprecation without a
-  migration path is incomplete.
-- Before `1.0.0`, a removal still needs a visible release note and a docs
-  update; after `1.0.0`, it needs a major version.
-- Runtime deprecation warnings are not part of the contract. Consumers discover
-  a deprecation through the type surface, the docs, and the release notes.
+Keep a deprecated export available and mark it with `@deprecated` in its JSDoc. Name the replacement in the JSDoc and the documentation page. Describe the transition in the release notes. Consumers find deprecations in those sources and in the type surface.
+
+Remove a deprecated stable export in a major release. For a prerelease removal on a pre-`1.0.0` line, publish a release note and update the documentation. Runtime deprecation warnings are outside the contract.
 
 ## Experimental surface
 
-An experimental API is named as experimental in its page and in the package
-README. It may change in a minor release and is not covered by the stable
-compatibility promise. As of this release, the Nitro 3 RC adapter is
-experimental; every other published package is marked complete in
-[Feature status](./feature-status.md).
+Mark an experimental API in its documentation and package README. Its compatibility rules allow breaking changes in a minor release. The Nitro 3 release-candidate adapter is experimental. For implementation and test status by package, see [Feature status](./feature-status.md).
 
 ## Changing the surface
 
-1. Make the change in the owning package's `src/` with focused tests.
-2. Run `bun run check` and the affected package lane.
-3. Run `bun run api:freeze` and review the snapshot diff deliberately.
-4. Update the package README, its `llms.txt`, and the documentation page.
-5. Bump the synchronized version with the matching `version:*` command.
-6. Run the full gates: `bun run test:coverage`, `bun run test:vite-plus`,
-   `bun run test:examples`, and `bun run release:dry-run` when package
-   contents changed.
+1. Change the owning package's `src/` and add focused tests for the public contract.
+2. Run `bun run check` and the affected package test lane.
+3. Run `bun run api:freeze` and review the snapshot diff. Refresh the generated API page with `bun run docs:api`.
+4. Update the package README, `llms.txt`, and the owning documentation page.
+5. Bump the synchronized version with the matching `version:*` command. The version determines the npm tag. [Releasing](../operations/releasing.md)
+6. Run `bun run test:coverage`, `bun run test:vite-plus`, and `bun run test:examples`. Run `bun run release:dry-run` when published package contents change.
 
-The release channel rules and distribution tags live in
-[Releasing](../operations/releasing.md). The npm tag is derived from the version; it is
-never chosen by hand.
+Run `bun run api:verify` after updating the snapshot. A successful check confirms that the public names and export kinds match the live barrels.
 
 ## Support and disclosure
 
-The current release on the active channel is the supported release; older beta
-versions are superseded. Security reports follow [SECURITY.md](../../SECURITY.md)
-and the boundaries in the [threat model](./threat-model.md). A security fix that
-changes behavior follows the same snapshot, documentation, and version rules as
-any other public change.
+Check whether your release receives fixes in [Support and release lifetime](./support.md). File security reports privately through the process in [SECURITY.md](../../SECURITY.md). A security fix that changes a public contract follows the same snapshot, documentation, and version rules as other public changes. [Threat model](./threat-model.md)

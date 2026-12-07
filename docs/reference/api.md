@@ -1,11 +1,10 @@
 # API Reference
 
-Every name each published package exports from its barrel, generated from
-`docs/public-api.json`. The snapshot records names and whether each is a
-value or a type; it does not carry JSDoc. The JSDoc-rendering reference is
-built by `tools/api-docs` and published at `/api/` in the documentation
-site. The package README and `aponia manifest` carry the contract behind a
-name.
+Find importable names by package. Each entry identifies a runtime value or a
+TypeScript type from the snapshot in `docs/public-api.json`.
+
+For signatures and JSDoc, open the TypeDoc reference at `/api/` on the
+published site. For usage examples, start with the [Learning path](../learn/README.md).
 
 Snapshot contract version 1.
 

@@ -1,27 +1,27 @@
 # Platforms
 
-The HTTP runtime an application boots on and the interfaces that runtime exposes:
-native plugins, WebSocket gateways, Eden Treaty types, and compiled-application
-inspection. Read this category before choosing a platform or reaching for a
-runtime-specific escape hatch.
+Choose the HTTP platform that will boot your application. This section also
+shows how to use features tied to that choice, such as native plugins, typed
+clients, and WebSocket connections.
 
 ## When to read what
 
-| Page                                                  | Answers                                                                 |
-| ----------------------------------------------------- | ----------------------------------------------------------------------- |
-| [HTTP platforms and delivery adapters](./adapters.md) | Elysia, Hono, H3, and Nitro, and the delivery adapters that remain      |
-| [Platform parity](./platform-parity.md)               | What every platform shares, the deliberate deltas, and what one refuses |
-| [WebSocket gateways](./websockets.md)                 | Gateways on every platform, the message envelope, and lifecycle methods |
-| [Native Elysia plugins](./native-plugins.md)          | Mounting a native plugin and typing what it adds to the context         |
-| [Elysia compatibility](./elysia-compatibility.md)     | Supported Elysia versions and how a mismatch fails                      |
-| [End-to-end types with Eden Treaty](./eden-treaty.md) | Native-style application types consumed through Eden Treaty             |
-| [Inspecting an application](./introspection.md)       | Projecting a compiled application into frozen, serializable data        |
+| Page                                                  | Read it when you need to                                                                          |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| [HTTP platforms and delivery adapters](./adapters.md) | Boot on Elysia, Hono, or H3, or forward requests from Nitro or a serverless host.                 |
+| [Platform parity](./platform-parity.md)               | Check whether your routes, probes, and feature packages will behave the same on another platform. |
+| [WebSocket gateways](./websockets.md)                 | Register a gateway, validate incoming messages, or send replies and broadcasts.                   |
+| [Native Elysia plugins](./native-plugins.md)          | Mount an Elysia plugin and type the fields it adds to a controller's context.                     |
+| [Elysia compatibility](./elysia-compatibility.md)     | Pin the supported Elysia version or migrate native calls from 1.4.                                |
+| [End-to-end types with Eden Treaty](./eden-treaty.md) | Share the server's inferred Elysia route types with a TypeScript client.                          |
+| [Inspecting an application](./introspection.md)       | List compiled routes, providers, and gateways without starting the application.                   |
 
 ## Start here
 
-Read [HTTP platforms and delivery adapters](./adapters.md), then
-[platform parity](./platform-parity.md). Choose the platform before reading the
-native-plugin or WebSocket page, because both describe a platform-specific
-surface.
+Choose the factory and host that will own your routes in
+[HTTP platforms and delivery adapters](./adapters.md). Check
+[platform parity](./platform-parity.md) if your application uses a feature that
+needs streaming, WebSockets, or another host capability.
 
-Return to the [documentation index](../README.md).
+For a first application, follow [Install and generate](../learn/02-install-and-generate.md).
+Browse the rest of the guides in the [documentation index](../README.md).

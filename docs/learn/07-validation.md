@@ -1,8 +1,12 @@
 # 07 · Validation
 
-**Use when:** a route accepts input that must be rejected when it is wrong.
+**Use when:** a route accepts client input that must be checked before your code runs.
 
-Wrap one validator in one model class and use that class in the route slot:
+An HTTP route needs to check the data a client sends before passing it to application code. A route schema declares the values the handler accepts. The platform validates the request before invoking the handler and can also validate the response.
+
+Suppose `POST /users` accepts a name of at least two characters. Use one validator per validation model. The `@Validation()` decorator associates the class with the runtime validator. A TypeScript interface with the same name gives the class the validator's output type.
+
+The example uses Zod, which comes with the generated starter. Save the example in `src/users/users-create.controller.ts` and register `UsersCreateController` in `UsersModule` alongside the existing users controller. Both controllers can use the `users` prefix because their method and path pairs are distinct.
 
 ```ts
 import { Body, Controller, Post, Validation, type InferValidatorOutput } from "@aponiajs/common";
@@ -16,7 +20,7 @@ export class CreateUser {}
 export interface CreateUser extends InferValidatorOutput<typeof createUserSchema> {}
 
 @Controller("users")
-export class UserController {
+export class UsersCreateController {
   @Post("/", { body: CreateUser })
   create(@Body() body: CreateUser) {
     return body;
@@ -24,22 +28,34 @@ export class UserController {
 }
 ```
 
-`@Validation()` records the validator. The same-named interface merges its output type into the class, so `body.name` is typed without repeating `typeof`.
+The `body` slot applies `createUserSchema` to the request. `@Body()` then passes the validated value to `create()`. The example echoes the validated data so you can check the contract.
+
+```bash
+curl -i http://localhost:3000/users \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Ada"}'
+
+curl -i http://localhost:3000/users \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"A"}'
+```
+
+The first request returns `{"name":"Ada"}`. The second returns `422` on Elysia because the name is too short. The Zod schema produces a plain object, and `@Body()` passes that object to the handler.
 
 ## Slots
 
-| Slot       | Validates       |
-| ---------- | --------------- |
-| `body`     | Request body    |
-| `query`    | Query string    |
-| `params`   | Path parameters |
-| `headers`  | Request headers |
-| `cookie`   | Cookies         |
-| `response` | Response body   |
+A slot identifies which part of the request or response a validator checks. Each slot accepts a model class or a raw validator. On Elysia, raw validators include Standard Schema validators and native TypeBox schemas.
 
-Each slot accepts a model class or a raw validator. Raw validators are the low-level escape hatch.
+| Slot       | Validates        |
+| ---------- | ---------------- |
+| `body`     | Request body     |
+| `query`    | Query parameters |
+| `params`   | Path parameters  |
+| `headers`  | Request headers  |
+| `cookie`   | Cookies          |
+| `response` | Response body    |
 
-`response` accepts one validator or a status-specific map:
+The `response` slot can hold one validator or a map keyed by status. This standalone example declares separate body shapes for `200` and `404`. The handler returns the `404` shape with `context.status()`.
 
 ```ts
 import { Controller, Get } from "@aponiajs/common";
@@ -64,7 +80,7 @@ class UserController {
 
 ## Deriving schemas
 
-`partialSchema`, `pickSchema`, `omitSchema`, and `intersectSchema` call the validator's own combinators:
+An update often accepts the create fields and makes each field optional. `partialSchema` delegates that change to the validator's combinator. Likewise, `pickSchema`, `omitSchema`, and `intersectSchema` let the validator perform the requested operation. Keep separate validation model classes for create and update routes.
 
 ```ts
 import { partialSchema } from "@aponiajs/common";
@@ -74,10 +90,12 @@ const CreateUser = z.object({ email: z.email(), name: z.string() });
 const UpdateUser = partialSchema(CreateUser);
 ```
 
-A validator that does not expose the requested combinator is refused with `INVALID_VALIDATION_MODEL`. The framework never reimplements an operation the validator does not state.
+These helpers require a Standard Schema validator. If the validator lacks the requested operation, the helper throws `AponiaError` with code `INVALID_VALIDATION_MODEL`. The helpers derive validators at runtime and retain the original TypeScript schema type. To infer the updated model's optional fields, use the library's typed combinator directly, such as Zod's `CreateUser.partial()`.
 
 ## Types
 
-Handler types come from the annotations you write. `HandlerContext<typeof schema>` and `ResponseStatus<typeof schema>` accept the same model-backed schema and keep body, params, cookie, and response inference.
+Write a type annotation for each handler parameter. For example, `body: CreateUser` declares the type at the method parameter, while `{ body: CreateUser }` declares the validator at the route. In Elysia, `HandlerContext<typeof schema>` and `ResponseStatus<typeof schema>` derive input and status-specific response types from the same model-backed schema.
 
-Next: [08 · Enhancers](./08-enhancers.md) · Deep dive: [execution enhancers](../build/enhancers.md)
+See the [route validation pattern](../build/architecture-and-style.md#route-validation-pattern) and the [validation response differences across platforms](../platforms/platform-parity.md#deliberate-differences).
+
+[Next · 08 · Enhancers](./08-enhancers.md)

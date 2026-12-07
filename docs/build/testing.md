@@ -1,58 +1,45 @@
 # Testing an Application
 
-An Aponia application answers a `Request` without opening a port, so tests run
-against the real module graph, the real container, and the real Elysia routes.
-Nothing is mocked and nothing is faked: `application.handle` calls the same
-compiled route table a listener would.
-
-Two paths reach that, and the [test kit](#without-the-test-kit) section covers the
-second one:
-
-- **`@aponiajs/testing`** boots the application with `logger: false` by default,
-  replaces a provider for one boot, and gives a case a teardown it cannot leak.
-- **`@aponiajs/platform-elysia` directly**, which is what the kit is built on and
-  what a reader who wants no extra dependency keeps using.
+Use `application.handle(new Request(...))` to exercise a route through the real module graph and container without opening a port. The Elysia factory supports this directly. `@aponiajs/testing` adds per-test provider overrides and fixture teardown. A WebSocket upgrade uses a listener, which the kit can bind to an available port.
 
 ## Evidence a change must carry
 
-A test that only executes a path does not prove the contract. Cover the
-categories that apply to the change:
+When contributing to AponiaJS, assert the outcome a caller can observe. Choose the cases that apply to the change. [Repository verification rules](../../RULES.md).
 
-| Category        | What the test must show                                                               |
-| --------------- | ------------------------------------------------------------------------------------- |
-| Success         | The returned value or response body, not only that the call did not throw             |
-| Rejection       | The status, media type, `AponiaError.code`, and structured details                    |
-| Boundaries      | Empty, missing, duplicate, ambiguous, and oversized inputs                            |
-| Lifecycle       | Reuse, isolation, cleanup, and what survives a second boot or a close                 |
-| Execution shape | Synchronous, asynchronous, and Promise-returning behavior where both are public       |
-| Compatibility   | Both authoring paths, or both supported toolchain lanes, when the change crosses them |
-| Regression      | The exact failing case from the report, before the fix is accepted                    |
+| Category        | What to verify                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------- |
+| Success         | The returned value or response body.                                                        |
+| Rejection       | The status, media type, `AponiaError.code`, and structured error details as applicable.     |
+| Boundaries      | Empty, missing, duplicate, ambiguous, and oversized inputs.                                 |
+| Lifecycle       | Reuse, isolation, cleanup, and state across a second boot or a close.                       |
+| Execution shape | Synchronous, asynchronous, and Promise-returning behavior where the contract supports them. |
+| Compatibility   | Every authoring path or toolchain lane affected by the change.                              |
+| Regression      | The reported failing case, with an assertion that fails before the fix.                     |
 
-Assert observable behavior. Do not assert private field names, incidental log
-wording, or a snapshot whose only purpose is to repeat the implementation.
+Prefer assertions on public results over private field names, incidental log wording, or snapshots of implementation details.
 
 ## CI lanes
 
-| Lane                 | Command                      | Proves                                                                  |
-| -------------------- | ---------------------------- | ----------------------------------------------------------------------- |
-| Bun tests            | `bun run test:coverage`      | Behavior plus 98% lines, 95% functions, and the per-package floor       |
-| Vite+ conformance    | `bun run test:vite-plus`     | Public types and runtime behavior under the alternate toolchain         |
-| Examples             | `bun run test:examples`      | The documented application patterns run end to end                      |
-| Generated app        | `bun run test:generated-app` | The packed CLI produces an application that installs, builds, and boots |
-| Documentation guards | `bun test scripts`           | Links, wording, versions, and agent guides match the enforced shape     |
-| Docs site            | `bun run docs:build`         | Every page renders, links resolve, and the search index is written      |
+For framework contributions, run `bun run check`, `bun run test:coverage`, and `bun run test:vite-plus`, plus the lanes required by the changed areas. Run `bun run build` before the generated-app test when changing CLI templates, manifests, or packed output. Use a package or file filter during iteration. [Test-lane ownership](../../RULES.md#test-lane-ownership).
 
-Narrow commands are for iteration. Delivery evidence is the complete lane named
-in the change's ownership table.
+| Lane                 | Command                      | Verification                                                                                          |
+| -------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Bun tests            | `bun run test:coverage`      | Behavior plus 98% aggregate line coverage, 95% function coverage, and the 95% per-package line floor. |
+| Vite+ conformance    | `bun run test:vite-plus`     | Public types and runtime behavior under the alternate toolchain.                                      |
+| Examples             | `bun run test:examples`      | Documented application behavior end to end.                                                           |
+| Generated app        | `bun run test:generated-app` | The packed CLI produces an application that installs, builds, and boots.                              |
+| Documentation guards | `bun test scripts`           | Links, wording, versions, and agent guide conventions.                                                |
+| Docs site            | `bun run docs:build`         | Page rendering and search index generation.                                                           |
 
 ## The test kit
+
+Install `@aponiajs/testing` as a development dependency in an Elysia application.
 
 ```bash
 bun add --dev @aponiajs/testing
 ```
 
-`createTestApplication` returns a builder rather than an application, because an
-override has to be declared before the graph is compiled:
+Call `createTestApplication(AppModule)` to get a builder. Add overrides before `compile()` so the container creates the application with the replacements already in place. The following test assumes `POST /users` accepts a JSON name and echoes the created user's name. It asserts both the status and body and closes the fixture even if an assertion fails.
 
 ```ts
 import { expect, test } from "bun:test";
@@ -79,47 +66,26 @@ test("creates a user", async () => {
 });
 ```
 
-`logger` defaults to `false`, so startup output stays out of the test report.
-Every other option is the factory's own `AponiaApplicationOptions`, so `plugins`,
-`health`, and the global enhancers stay reachable; pass an array of levels or a
-`LoggerService` when a case asserts on log output — see the
-[logging guide](./logging.md).
+Without overrides, `compile()` passes the original root to the factory. The builder defaults to `logger: false`. The builder accepts `TestApplicationOptions`, the factory's `AponiaApplicationOptions`, including `plugins`, `health`, and global enhancers. Supply a level array or `LoggerService` when a test needs log output. See [Logging](./logging.md).
 
-`configureNative` is the one option the builder does not take. It exists on the
-factory to preserve the native application's own type for Eden Treaty, and
-`TestApplication` deliberately erases the native application to `AnyElysia`, so
-accepting the option here would accept a type argument this wrapper discards. A
-case that needs it builds through `AponiaFactory.create`, as the
-[escape hatches](#escape-hatches) below show.
+The test wrapper exposes the native application as `AnyElysia`. `configureNative` is available through the factory directly, which preserves the specialized Elysia type. See [Escape hatches](#escape-hatches).
 
-`close()` is idempotent, and `TestApplication` is an `AsyncDisposable`, so a
-scope is enough and a throw cannot leak a boot:
+`close()` is idempotent. `TestApplication` also implements `AsyncDisposable`, so `await using` runs the same teardown when the test leaves scope.
 
 ```ts
 await using application = await createTestApplication(AppModule).compile();
 ```
 
-A build with nothing overridden hands the root straight to `AponiaFactory.create`,
-so the boot is that call exactly — it is not a different, quieter application.
-
-**The kit is not a test runner and not a mocking framework.** Every `test` and
-`expect` stays your runner's; the kit depends on none and works beside
-`bun:test`, `vite-plus/test`, and `node:test` alike. `overrideProvider` replaces a
-provider in the compiled graph, and a dependency a module imported directly is
-beyond its reach — the [package README](../../packages/testing/README.md) states the
-boundary in full.
+Use your runner's `test`, `expect`, and mocking utilities. The builder works with `bun:test`, `vite-plus/test`, or `node:test`. A provider override changes dependency injection bindings. A dependency loaded by a direct source import stays under the test runner's control. See the [testing package](../../packages/testing/README.md).
 
 ## Testing another platform's boot
 
-`wrapPlatformApplication(application)` accepts the application
-`@aponiajs/platform-hono`, `@aponiajs/platform-h3`
-returns and gives it the same teardown contract the Elysia kit has: `handle`,
-`get`, an idempotent `close()`, and `Symbol.asyncDispose`. Provider overrides
-remain the Elysia builder's.
+Boot a Hono or H3 application with its own factory and pass it to `wrapPlatformApplication()`. The wrapper gives the fixture `handle()`, `get()`, idempotent `close()`, and `Symbol.asyncDispose`. Provider overrides are part of the Elysia builder.
 
 ```ts
 import { AponiaFactory } from "@aponiajs/platform-hono";
 import { wrapPlatformApplication } from "@aponiajs/testing";
+import { AppModule } from "../src/app.module.ts";
 
 await using application = wrapPlatformApplication(
   await AponiaFactory.create(AppModule, { logger: false }),
@@ -127,48 +93,39 @@ await using application = wrapPlatformApplication(
 const response = await application.handle(new Request("http://localhost/greetings"));
 ```
 
+The request goes through the Hono application. Assert the response from the fixture's greetings route and let the wrapper close the application at the end of the scope.
+
 ## Replacing a provider
 
+Use `overrideProvider(token)` when the test must control a dependency that a real route injects. The builder rewrites provider records across the compiled graph, including those in imported modules, for this fixture only. In this example, the repository reports a missing user and the route under test maps that result to `404`.
+
 ```ts
-const application = await createTestApplication(AppModule)
+await using application = await createTestApplication(AppModule)
   .overrideProvider(UsersRepository)
   .useValue({ findById: async () => undefined })
   .compile();
+
+const response = await application.handle(new Request("http://localhost/users/missing"));
+
+expect(response.status).toBe(404);
 ```
 
-An override is keyed by the token the graph provides, and the rewrite walks the
-whole compiled graph, so a provider an imported module exports is replaced
-wherever in the graph it lives. The application's own module is never touched, so
-two boots from one module class share nothing.
+| Method                          | Replacement                                                                         |
+| ------------------------------- | ----------------------------------------------------------------------------------- |
+| `useValue(value)`               | Returns the supplied value for the overridden token.                                |
+| `useFactory(factory, inject?)`  | Builds the replacement with the given factory and dependency tokens, once per boot. |
+| `useClass(Substitute, inject?)` | Constructs the substitute class with the given dependency tokens.                   |
+| `useExisting(otherToken)`       | Resolves the replacement through another token in the graph.                        |
 
-| Method                          | What it declares                                                      |
-| ------------------------------- | --------------------------------------------------------------------- |
-| `useValue(value)`               | Every read of the token resolves to this value.                       |
-| `useFactory(factory, inject?)`  | Built once per boot; `inject` names the tokens the factory receives.  |
-| `useClass(Substitute, inject?)` | Substitutes a class for the token, constructed with the named tokens. |
-| `useExisting(otherToken)`       | Points the token at another token the graph already provides.         |
+Each method returns the builder. End the chain with `compile()`. Supply `inject` explicitly for factories or classes that need dependencies. Omitting it supplies an empty dependency list. If you override the same token twice, the later override wins.
 
-Each returns the builder, so the chain ends in `compile()`. `inject` is stated
-rather than read from decorator metadata, because a hand-written stub carries
-none. Declaring the same token twice is one decision, and the later declaration
-wins.
+`overrideGuard()`, `overrideInterceptor()`, and `overrideFilter()` replace providers in the same way. A route-level pipe class is constructed while the route mounts, so `overridePipe()` rewrites the pipe entries in the compiled route plan. Supply a replacement class or instance. `useFactory` and `useExisting` fail for a route-level pipe with `INVALID_PIPE`.
 
-A guard, interceptor, or exception filter is a provider, so `overrideGuard`,
-`overrideInterceptor`, and `overrideFilter` are `overrideProvider` under the name
-a case looks for. A route-level pipe class is constructed directly by the
-platform while the route mounts instead of being resolved from the container, so
-`overridePipe` rewrites the compiled route plan; its substitute must be a class
-or an instance, and `useFactory`/`useExisting` are refused with `INVALID_PIPE`.
-
-A token no module in the graph provides fails `compile()` with `AponiaError` and
-the code `MISSING_PROVIDER`, carrying `{ token }`. That refusal is the point of
-the feature: a stub registered for a token nothing provides would leave every
-test green while the code under test used the real dependency.
+If the token is absent from the graph, `compile()` rejects with `AponiaError` code `MISSING_PROVIDER` and details containing `token`. This catches a misnamed override before a test reaches the real dependency.
 
 ## Asserting validation
 
-A schema rejects the request before the handler runs, so the handler needs no
-defensive code and the test asserts the status:
+Send an invalid request to verify that the schema rejects it before the handler runs. This test uses the same route as the creation example and assumes its name schema rejects a one-character name.
 
 ```ts
 const rejected = await application.handle(
@@ -182,24 +139,21 @@ const rejected = await application.handle(
 expect(rejected.status).toBe(422);
 ```
 
+See [Validation](../learn/07-validation.md) for the route schema contract.
+
 ## Asserting failures
 
-Graph and container failures happen while the application is being created.
-Assert the `code`, never the message:
+Assert a bootstrap failure on the factory call. Match the structured `AponiaError.code` so the assertion follows the public contract if diagnostic wording changes.
 
 ```ts
-import { AponiaError } from "@aponiajs/common";
-
 await expect(AponiaFactory.create(BrokenModule, { logger: false })).rejects.toMatchObject({
   code: "MISSING_PROVIDER",
 });
 ```
 
-The full list of codes is in the
-[dependency injection guide](./dependency-injection.md).
+See the [dependency injection guide](./dependency-injection.md) for graph and container errors.
 
-Application HTTP errors are observable response contracts. Assert the status,
-media type, and complete Problem Details body:
+Assert an HTTP failure on the response. The example below assumes the users controller returns a Problem Details response for a missing user. Check the status, media type, and fields the endpoint promises.
 
 ```ts
 const response = await application.handle(new Request("http://localhost/users/missing"));
@@ -215,13 +169,11 @@ expect(await response.json()).toEqual({
 });
 ```
 
-The [errors chapter](../learn/11-errors.md) covers every default factory and
-custom extension.
+See [Errors](../learn/11-errors.md) for factories and custom fields.
 
 ## Unit testing a service
 
-A service with no dependency of its own has no framework concern, so construct it
-directly rather than booting an application:
+For a service method whose result is independent of the framework, construct the service and call the method. This test creates a user and confirms the service returns the stored record.
 
 ```ts
 import { expect, test } from "bun:test";
@@ -235,13 +187,11 @@ test("stores a created user", () => {
 });
 ```
 
-A controller is an ordinary class too: pass a stub service to its constructor
-when the assertion is about controller behavior rather than routing.
+A controller can also be constructed with a stub service for a method-level test. Use a compiled fixture and `handle()` when the behavior under test includes routing, parameter binding, validation, or response mapping.
 
 ## Testing modules with `Test.createTestingModule`
 
-When testing a service or controller that has dependency injection relationships
-across modules, use `Test.createTestingModule` from `@aponiajs/testing`:
+Use `Test.createTestingModule()` to exercise dependency injection across modules before mounting HTTP. Provide module metadata or a root module class and call `compile()`. The fixture below imports `UsersModule`, replaces its database dependency, and reads `UsersService` from the resulting graph. It assumes `UsersModule` provides `UsersService` and that the service's `findAll()` uses `DatabaseService.query()`.
 
 ```ts
 import { expect, test } from "bun:test";
@@ -258,70 +208,35 @@ test("finds users with stubbed database", async () => {
     .useValue({ query: () => [{ id: "1", name: "Ada" }] })
     .compile();
 
-  const service = moduleRef.get(UsersService);
-  expect(await service.findAll()).toEqual([{ id: "1", name: "Ada" }]);
-
-  await moduleRef.close();
+  try {
+    const service = moduleRef.get(UsersService);
+    expect(await service.findAll()).toEqual([{ id: "1", name: "Ada" }]);
+  } finally {
+    await moduleRef.close();
+  }
 });
 ```
 
-`Test.createTestingModule` accepts module metadata or a root module class. Once
-compiled, `moduleRef` supports:
+| Method                                        | Behavior                                                                                                                                |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `moduleRef.get(token)`                        | Resolves a provider synchronously. A token registered only as a controller raises `MISSING_PROVIDER`.                                   |
+| `moduleRef.resolve(token, context?)`          | Resolves asynchronously, including scoped providers.                                                                                    |
+| `moduleRef.createAponiaApplication(options?)` | Mounts HTTP on the compiled container. Routes and `moduleRef.get(token)` use the same singleton instances, including factory overrides. |
+| `moduleRef.close()`                           | Closes the mounted application or tears down the module alone. Closing both handles runs teardown once.                                 |
 
-- `moduleRef.get(token)`: resolves a provider synchronously from the DI container. A controller is not a provider, so `get(SomeController)` raises `MISSING_PROVIDER`.
-- `moduleRef.resolve(token, context?)`: resolves a provider asynchronously, including scoped providers.
-- `moduleRef.createAponiaApplication(options?)`: boots an `AponiaApplication` using the compiled container. The application and its routes use the same singleton instances as `moduleRef.get(token)`, including factory overrides.
-- `moduleRef.close()`: closes the application if one was created, or runs teardown for the compiled module alone. Closing both handles runs teardown only once.
+By default, `createAponiaApplication()` resolves after mounting routes and running startup hooks. The native Elysia object can then handle requests. Pass `prefix` in the options to set the route prefix during that mount.
 
-The routes and startup hooks are ready when `createAponiaApplication()` resolves,
-including for native Elysia requests. Pass mount configuration such as `prefix`
-in the options. To use surface methods such as `app.setGlobalPrefix(...)`, pass
-`{ deferInit: true }`, configure the application, then call `await app.init()`.
-The first `app.handle(...)` or `app.listen(...)` also initializes a deferred app,
-but call `init()` before using its native Elysia object. `app.get(token)` is
-available before initialization.
+To configure the application through surface methods before the first mount, pass `{ deferInit: true }`, configure the surface, and call `await app.init()`. For example, call `app.setGlobalPrefix("/api")` before `init()` to mount a users route at `/api/users`. The first `app.handle()` or `app.listen()` also initializes a deferred application. Call `init()` before using the native Elysia object directly. `app.get(token)` is available before initialization and returns the same singleton as `moduleRef.get(token)` when both can resolve that token.
 
-One compiled module owns one application; compile another module for an
-independent boot. Before startup hooks begin, retry an eager creation with
-corrected options, or correct the deferred application's surface configuration
-and retry `app.init()`. After startup hooks begin, close the failed fixture and
-compile a new one. Closing a failed mount tears down controllers already
-constructed without constructing any remaining controllers.
+Compile a separate module for each independent application. Each compiled module owns one mounted application. Before startup hooks begin, you can retry eager creation with corrected options, or correct a deferred application's surface configuration and retry `app.init()`. Once startup hooks have begun, close a failed fixture and compile a new one. Closing a failed mount tears down controllers that were already constructed. It skips construction of the remaining controllers.
 
-Use `.setLogger(logger)` on the builder when compiled providers need the exact
-`LOGGER` instance. The application's `logger` option takes precedence for new
-injections after mount. Without `.setLogger()`, compiled providers hold a
-forwarding logger: it discards output before mount and forwards to the mounted
-logger afterward. If `.setLogger()` supplied an instance, replacing it at mount
-cannot change references already injected into compiled providers.
+Use `.setLogger(logger)` when providers compiled before the mount need an exact `LOGGER` instance. The application's `logger` option takes precedence for new injections after mount. Without `.setLogger()`, compiled providers receive a forwarding logger that discards output before mount and forwards it afterward. `.setLogger()` supplies a fixed reference to those providers, so a later replacement affects only subsequent lookups.
 
-Assert routes through `app.handle(new Request(...))` rather than through a test
-HTTP client against a server handle. [Migrating from NestJS](./migrating-from-nest.md#testing)
-maps the rest of the testing surface.
-
-Constructing directly stops being the right shape the moment the assertion is
-about what a **request** receives from a stubbed dependency, because then the
-route, the parameter binding, the validation, and the response mapping are all
-part of the subject. That is what `overrideProvider` is for — the stub reaches the
-same controller the route calls, and the assertion stays on `handle`:
-
-```ts
-const application = await createTestApplication(AppModule)
-  .overrideProvider(UsersRepository)
-  .useValue({ findById: async () => undefined })
-  .compile();
-
-const response = await application.handle(new Request("http://localhost/users/missing"));
-
-expect(response.status).toBe(404);
-```
+For routing tests, send a `Request` through `app.handle()`. See [Migrating from NestJS](./migrating-from-nest.md#testing) for the corresponding testing APIs.
 
 ## Testing a WebSocket gateway
 
-An upgrade requires a listener, and there is no way around that. The kit binds one
-on port `0` and reports both forms of the URL, so nothing reserves a port and
-releases it first — the reservation is what leaves a window in which another
-process takes the port before the application binds it:
+Open a listener when a test needs to exercise a WebSocket upgrade. The kit's `listen()` binds port `0` so the operating system assigns a free port at bind time. The example opens a connection to `/events`, sends a named message, and asserts the reply envelope.
 
 ```ts
 import { expect, test } from "bun:test";
@@ -357,21 +272,11 @@ test("echoes a gateway message", async () => {
 });
 ```
 
-`server.url` is the `http://` form of the bound socket and `server.webSocketUrl`
-is the `ws://` form of the same one. Nothing else in the kit opens a port, and a
-case that only calls `handle` never needs this.
-
-Unit tests can inspect frozen gateway metadata without opening a port. The
-[WebSocket guide](../platforms/websockets.md) lists the metadata getters and error-frame
-contract.
+`server.url` and `server.webSocketUrl` address the same bound port with `http://` and `ws://` respectively. For unit tests that only inspect the gateway declaration, use the frozen metadata getters. See [WebSocket Gateways](../platforms/websockets.md).
 
 ## Without the test kit
 
-Everything above is a convenience over the platform, and a reader who wants no
-extra dependency loses only the conveniences. An application built with the
-factory directly answers the same requests, and the two differences are stated
-rather than hidden: `logger` has to be turned off by hand, and a boot that opened
-a listener has to be closed by hand.
+Use `AponiaFactory.create()` directly when an HTTP test can boot the module as written. Set `logger: false` to keep startup messages out of the test report. The factory's `handle()` method also works without a listener.
 
 ```ts
 import { expect, test } from "bun:test";
@@ -393,32 +298,22 @@ test("creates a user", async () => {
 });
 ```
 
-`handle` never binds a port, so nothing needs to be closed here. Call
-`application.close()` after `application.listen(port)`. Closing terminates active
-native connections by default; `application.close(false)` opts into caller-managed
-draining. Closing a `handle`-driven application is never required to release a
-socket, but it is how a suite observes the stopping hooks, which the
-[lifecycle guide](./lifecycle.md) explains.
+Call `application.close()` after a test binds a listener. Closing terminates active connections by default. Use `application.close(false)` for caller-managed draining. Call `close()` even in a test driven by `handle()` if the fixture must release provider resources or verify shutdown hooks. See [Lifecycle](./lifecycle.md).
 
-There is no provider override on this path. A dependency is replaced by
-constructing the controller or service in the test, or by declaring a module for
-the test — which is what the kit's rewrite of the compiled graph exists to make
-unnecessary.
+To substitute a dependency without the builder, supply it when constructing the controller or service, or declare a test module with the desired bindings.
 
 ## Escape hatches
 
-`application.application.getNativeApplication()` returns the Elysia instance,
-which is useful when a test needs Elysia's own state or plugin decorators:
+Use `application.application.getNativeApplication()` to inspect native Elysia state or plugin decorators on a test fixture.
 
 ```ts
-const application = await createTestApplication(AppModule).compile();
+await using application = await createTestApplication(AppModule).compile();
 const native = application.application.getNativeApplication();
 
 expect(native.store).toBeDefined();
 ```
 
-Configuring the native application _before_ the boot is the factory's
-`configureNative`, which the builder deliberately does not take:
+Use `configureNative` on the factory to configure Elysia before route mounting. The example adds typed native state and reads it after boot.
 
 ```ts
 const application = await AponiaFactory.create(AppModule, {
@@ -429,7 +324,7 @@ const application = await AponiaFactory.create(AppModule, {
 expect(application.getNativeApplication().store.version).toBe("test");
 ```
 
-For Eden Treaty, return that native surface directly and pass it to Treaty:
+For Eden Treaty, pass the native application from `createNative()` to `treaty()` to preserve the statically composed route types and call through the application in process.
 
 ```ts
 import { treaty } from "@elysia/eden";
@@ -440,31 +335,12 @@ const app = await AponiaFactory.createNative(AppModule, { logger: false });
 const api = treaty(app);
 ```
 
-This keeps statically composed route types and performs no network I/O. See the
-[Eden Treaty guide](../platforms/eden-treaty.md) for the complete fixture.
+See [Eden Treaty](../platforms/eden-treaty.md) for the complete fixture.
 
 ## Performance and property evidence
 
-Two lanes exist for evidence a case-by-case test cannot state, and neither is
-part of the default suite:
+Use `bun run bench` to measure container resolution, routing with a guard, body validation, and an application pipe. The benchmark reports operations per second and closes the application it boots. Add `-- --soak` for a fixed-duration run with concurrent requests that reports failures, throughput, and p50 and p99 latency. Compare releases on the same machine. The default Bun lane checks the benchmark harness shape without imposing a timing floor.
 
-- `bun run bench` measures container resolution, routing with a guard, body
-  validation, and an application pipe in one process. It reports operations per
-  second against a booted application; compare two releases on the same machine
-  rather than reading one number as an absolute. `bun run bench -- --soak` adds
-  a fixed-duration run with several requests in flight and reports the failure
-  count, throughput, and p50/p99 latency. The script keeps its own application
-  and closes it.
-- The property-based cases under `packages/*/src/**/*.property.spec.ts` are part
-  of the Bun lane and use `fast-check`. They state invariants over an input
-  space — every outbound microservice envelope the encoder accepts round-trips
-  through the wire, arbitrary bytes are refused with a typed error rather than a
-  crash, a token names itself, joining two route segments yields one canonical
-  path — and shrink a failing input to the smallest counterexample.
+Property tests under `packages/*/src/**/*.property.spec.ts` run in the Bun lane with `fast-check`. They exercise invariants across many inputs and shrink a failure to a small counterexample. Examples include round-tripping encodable microservice envelopes, returning typed errors for arbitrary invalid bytes, preserving token names, and joining route segments into canonical paths. Keep focused cases for exact statuses, response bodies, and error codes.
 
-Neither replaces a focused test: a benchmark reports a number, not a contract,
-and a property proves an invariant, not a specific response. The failure paths
-that need an exact status or error code stay ordinary tests. The default Bun lane
-does not assert a timing floor. `scripts/benchmark.spec.ts` exercises the
-benchmark harness shape without turning a shared runner's timing into a gate; a
-release-to-release comparison belongs on one machine.
+Run `bun test packages/testing/src/testing-module.spec.ts packages/testing/src/application/test-application.spec.ts` to verify fixture identity, overrides, and teardown. See the [testing package](../../packages/testing/README.md) and the [Testing walkthrough](../learn/15-testing.md).

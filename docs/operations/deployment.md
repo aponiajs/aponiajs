@@ -1,32 +1,17 @@
 # Deploying an AponiaJS Application
 
-An AponiaJS application is a Bun process that answers through Elysia, or a
-handler that a serverless runtime mounts. The framework decides how a request
-becomes a response; the deployment decides how many instances exist, where state
-lives, and how traffic is drained. This page states the contract between those
-two.
+Before routing traffic to an AponiaJS application, choose who owns the listener, where state lives, and how instances leave service. This guide takes application operators from those decisions through a rollout check for a Bun server, a hosted handler, or a worker.
 
 ## The deployment contract
 
-- **Boot is atomic.** Every boot step an application declares — its migrations,
-  configuration validation, module initialization, route mounting, gateway
-  registration, and application bootstrap — finishes before the port opens. A
-  failure rejects `AponiaFactory.create`; the process exits non-zero instead of
-  serving a half-configured application.
-- **A request is answered by the compiled route table.** A listening process
-  and a serverless handler run the same `application.handle`. Guards,
-  validation, filters, and Problem Details mapping are not reimplemented by the
-  deployment.
-- **Built-in stores are process-local.** Each replica has its own sessions,
-  rate-limit counters, refresh tokens, revocations, cache,
-  queue, and outbox unless the application supplies a shared store. The state
-  matrix below names every one.
-- **Shutdown is observable on the Elysia platform.** Its readiness probe flips
-  to `503` before the server stops, so a load balancer stops routing before
-  connections are cut. Hono, H3, and Nitro mount no built-in probe; an
-  application there tracks shutdown in its own readiness route.
+1. Complete bootstrap before enabling traffic. `AponiaFactory.create` rejects if configuration validation, a startup hook, or route or gateway registration fails. If a migration runs during bootstrap, await it before listening. An uncaught startup error exits the entrypoint with a nonzero status.
+2. Choose a platform to boot the application. A listener serves the compiled routes on that platform. A delivery adapter forwards requests to `application.handle`, so guards, validation, filters, and Problem Details responses stay with the application. [HTTP platforms and delivery adapters](../platforms/adapters.md)
+3. Decide which state has to survive a restart or be visible across replicas. Built-in memory stores belong to one process. Register each shared store explicitly before raising the replica count. [State ownership](#state-ownership)
+4. Give the supervisor separate liveness and readiness signals. Enable the application's probes, then arrange for the host to remove a stopping instance from rotation. [Health and readiness](#health-and-readiness)
 
 ## Reference boot
+
+Use a Bun entrypoint when the application owns its socket. This example boots `AppModule`, enables probes, and then binds `PORT` or `3000`. The listen option enables teardown when the process receives a stop signal.
 
 ```ts
 import { AponiaFactory } from "@aponiajs/platform-elysia";
@@ -42,166 +27,114 @@ await application.listen(Number(Bun.env.PORT ?? 3000), {
 });
 ```
 
-`shutdownSignals` is opt-in because it takes ownership of the process's
-`SIGTERM` and `SIGINT`. When enabled, one signal runs the full teardown and
-then re-raises the signal so the exit status stays the signal's own. A second
-signal reaches the default action and stops the process immediately, which is
-the escape hatch for a teardown that never returns.
-
-`shutdownSignals` is available on every platform. `health` is the Elysia
-platform's option: on Hono, H3, and Nitro declare the two probes as ordinary
-controller routes and track shutdown in the readiness route itself, because
-there is no framework readiness flag there.
-
-An application that never listens — a worker or a test — still gets a complete
-teardown from `application.close()`.
+After startup, both default probe paths respond with `200` and `{ "status": "pass" }`. `shutdownSignals` opts the process into handling `SIGTERM` and `SIGINT` once `listen()` succeeds. For an application used by a worker or a test, call `application.close()` to run teardown without an HTTP listener. [Lifecycle](../build/lifecycle.md)
 
 ## Topology
 
-| Shape                     | Use it when                                            | Requirements                                                                                     |
-| ------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| Single process            | One replica, or a worker with no shared state          | Built-in stores are sufficient; still expose both probes for a supervisor                        |
-| Multiple replicas         | Horizontal scale behind a load balancer                | Shared stores for every stateful capability, or routing that keeps a client on one replica       |
-| Serverless handler        | A platform invokes one function per request            | No listening server and no shutdown signals; state is per instance unless a shared store is used |
-| Message worker            | A process consumes microservice patterns or queue jobs | Connect transports after bootstrap; drain consumers before the process exits                     |
-| WebSocket-capable process | Native Elysia sockets are part of the contract         | Sticky routing or an external publish/subscribe layer; rooms and namespaces are not emulated     |
+| Shape                     | Choose it when                                     | Deployment step                                                                                                                                                                                                           |
+| ------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Single process            | One replica can serve traffic.                     | Expose both probes. Use local stores for state you can afford to lose on restart.                                                                                                                                         |
+| Multiple replicas         | A load balancer distributes traffic.               | Share state that must be consistent across replicas. Use sticky routing only when replica affinity meets the requirement.                                                                                                 |
+| Serverless handler        | The host invokes a handler for each request.       | Export the handler the host expects. Use a shared store when state must survive across instances.                                                                                                                         |
+| Message worker            | A process consumes message patterns or queue jobs. | Use `AponiaFactory.createApplicationContext` from `@aponiajs/platform-elysia` to boot the graph without mounting HTTP routes. Stop intake and drain work before the process exits.                                        |
+| WebSocket-capable process | Clients hold long-lived connections.               | Use a platform and runtime with WebSocket support. Keep connection affinity where required. Use external publish/subscribe for messages across replicas and implement any room or namespace semantics in the application. |
 
-The same image can serve several of these shapes when configuration selects the
-mode, but a shape that needs shared state must not silently fall back to the
-in-memory default. Make the store choice explicit at registration.
+An image can support several shapes through configuration. Make the store choice part of each deployment mode so a distributed deployment cannot fall back to local memory. [Platform parity](../platforms/platform-parity.md) · [WebSocket gateways](../platforms/websockets.md)
 
 ## State ownership
 
-This table is the operational consequence of each package's default store. A
-row that names a process-local default needs a shared implementation, a broker,
-or single-replica routing before it is correct under horizontal scale.
+A request can reach a different replica from the previous one. Decide what that replica needs to know before you scale out.
 
-| Capability                  | Built-in default                      | Multi-instance requirement                                                           |
-| --------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------ |
-| Session                     | `MemorySessionStore` (process)        | A shared session store, or sticky routing while the session lives                    |
-| Rate limit                  | `MemoryRateLimitStore` (process)      | A shared counter store; otherwise each replica allows the full limit                 |
-| Cache                       | In-memory bounded store (process)     | A shared cache when a cached value must be visible to every replica                  |
-| Auth refresh and revocation | In-memory stores (process)            | Shared stores; otherwise a rotated token or revoked token is accepted elsewhere      |
-| Queue and outbox            | In-process queue and outbox (process) | A durable broker or database-backed backlog; in-flight jobs do not survive a restart |
-| Request context             | `AsyncLocalStorage` per process       | No sharing needed; correlation is per request and per process                        |
-| Devtools                    | In-process capture                    | Development only; do not expose it as a production dependency                        |
+| Capability                  | Built-in default                       | Multi-instance requirement                                                                                                                                                              |
+| --------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Session                     | `MemorySessionStore`                   | Share the session store or keep clients on one replica for the session's lifetime.                                                                                                      |
+| Rate limit                  | `MemoryRateLimitStore`                 | Share counters to enforce one limit across replicas. Each local counter otherwise allows the full limit.                                                                                |
+| Cache                       | Bounded in-memory store                | Use a shared cache when entries must be visible across replicas.                                                                                                                        |
+| Auth refresh and revocation | In-memory token stores                 | Use shared stores so token rotation and revocation take effect on every replica.                                                                                                        |
+| Queue and outbox            | In-process queue and outbox by default | Choose a durable backlog or broker when accepted work must survive a restart. The bundled SQLite adapters support persistence on disk. Coordinate consumers explicitly for shared work. |
+| Request context             | `AsyncLocalStorage` within the process | Keep context per request. Propagate the request ID when work crosses a process boundary.                                                                                                |
+| Devtools                    | In-process capture                     | Enable capture for development and use a separate production telemetry system.                                                                                                          |
+
+See [Queues and outbox](../services/queues.md) for durability, consumption, and retries.
 
 ## Configuration and secrets
 
-Configuration is validated once during boot and injected as a value. The
-process environment is the default source; a registration may replace it with a
-literal `source` for a test, or with an asynchronous factory that loads from a
-secret manager before the application starts.
+For a configuration provider declared with `provideConfiguration`, the process environment supplies the default source. A `source` record replaces the entire environment input. Use that form to supply test values. Use `provideConfigurationAsync` when an options factory must fetch secrets before boot. The factory can be asynchronous and the Standard Schema validator must return synchronously.
 
-- Precedence is explicit: a declared `source` replaces the process
-  environment. There is no implicit merge and no per-request reload.
-- The validated value is immutable for the process lifetime. Rotate a secret by
-  deploying with the new value; do not expect a live provider to reread it.
-- A schema failure is `INVALID_CONFIGURATION_VALUE` and names every issue. A
-  declaration that is not a Standard Schema is `INVALID_CONFIGURATION` with
-  `reason: "not-a-standard-schema"`.
-- Inject secrets from the platform's secret store into the environment. Do not
-  commit a secret, bake it into an image, or print a configuration record. The
-  logger is not a redaction layer.
-- Keep one configuration token per bounded context. A module that exports its
-  configuration token makes the value visible to importers; one that does not
-  keeps it private.
+- Inject production secrets from the host's secret store. Keep credentials out of source, images, validation messages, and logs.
+- Treat the validated value as a boot-time snapshot and redeploy to pick up a rotation. The provider passes through the schema's output, and the framework leaves that value unfrozen.
+- For `INVALID_CONFIGURATION_VALUE`, examine the schema's `issues` and correct the named inputs. For `INVALID_CONFIGURATION`, check `reason`. `not-a-standard-schema` means the declaration or result is invalid. `asynchronous-validation` means the validator returned a Promise or thenable. Review issue output before sharing it because the schema can include input values.
+- Use one configuration token per bounded context. Export the token when an importing module needs the value.
 
-See [Configuration](../build/configuration.md) for the declaration and visibility
-rules.
+See [Configuration](../build/configuration.md) for the declaration, validation, and visibility rules.
 
 ## Health and readiness
 
-`health: true` mounts two ordinary routes with no hook, guard, interceptor, or
-filter:
+Use liveness to decide whether an instance is answering. Use readiness to decide whether it should accept traffic. `health: true` enables both on Elysia, Hono, and H3. These routes have no route-specific guard, interceptor, or filter.
 
-| Probe     | Default path        | Status                                  | Body                                             |
-| --------- | ------------------- | --------------------------------------- | ------------------------------------------------ |
-| Liveness  | `GET /health/live`  | `200` while the process answers         | `{ "status": "pass" }`                           |
-| Readiness | `GET /health/ready` | `200` until shutdown begins, then `503` | `{ "status": "pass" }` or `{ "status": "fail" }` |
+| Probe     | Default path        | Status                                                              | Body                                             |
+| --------- | ------------------- | ------------------------------------------------------------------- | ------------------------------------------------ |
+| Liveness  | `GET /health/live`  | `200` while the process answers                                     | `{ "status": "pass" }`                           |
+| Readiness | `GET /health/ready` | `200` until shutdown begins, then `503` while the server can answer | `{ "status": "pass" }` or `{ "status": "fail" }` |
 
-Both answer `application/health+json`. Pass `{ livenessPath, readinessPath }`
-to rename them. The paths mount outside the module graph, so they do not appear
-in inspection output or generated artifacts; a controller that already claims
-one fails the boot with `DUPLICATE_ROUTE`.
+Both routes return `application/health+json` and `Cache-Control: no-store`. Set `health` to `{ livenessPath, readinessPath }` to change the paths. The probes mount outside the module graph and are absent from inspection output and generated artifacts. Boot fails with `DUPLICATE_ROUTE` if a compiled controller's `GET` route claims a probe path or if the two probe paths match.
 
-The built-in readiness signal is the application's own start and shutdown, not a
-database ping. A dependency-aware check belongs in an application route that the
-orchestrator polls by path. Do not place an authentication guard in front of a
-probe: a probe that cannot authenticate reports every replica unhealthy at once.
+Built-in readiness tracks the application lifecycle. If a dependency must be ready before you route traffic, expose a dedicated check and point the orchestrator at that route. Keep probes accessible to the supervisor on its configured network and authentication path. [Readiness and liveness](../build/lifecycle.md#readiness-and-liveness)
 
 ## Graceful shutdown
 
-`application.close()` runs one sequence whether a signal or an operator calls it,
-on every platform:
+The signal handlers and `application.close()` use the same lifecycle order on listening platforms.
 
-1. Readiness reports `fail` on the Elysia platform; the other platforms have no
-   framework readiness flag, so an application that needs a drain signal tracks
-   it in its own readiness route.
-2. `beforeApplicationShutdown` runs on every hooked provider.
-3. The server stops accepting connections and drains active requests.
+1. Readiness flips to `503` before the first shutdown hook starts. Liveness keeps answering while the instance is reachable.
+2. `beforeApplicationShutdown` runs on the hooked providers and controllers.
+3. The listener stops. `close()` defaults to closing active connections. Call `close(false)` when your shutdown path needs the listener to stop accepting new connections and wait for active work to finish.
 4. `onModuleDestroy` runs in reverse module order.
-5. `onApplicationShutdown` runs on every hooked provider.
+5. `onApplicationShutdown` runs on the hooked providers and controllers.
 
-Set the platform's termination grace period longer than the slowest expected
-request plus the teardown hooks. A hook that never settles blocks the process; a
-second signal is the operator's hard stop. Teardown failures are reported
-through the system logger and do not prevent the remaining hooks from running.
+With `shutdownSignals` enabled, the first `SIGTERM` or `SIGINT` runs teardown and then re-raises that signal to preserve its exit status. A second signal reaches the default action immediately. The system logger reports failed hooks while the remaining hooks run. A hook that never settles can still block teardown.
+
+Remove the instance from rotation and allow requests to drain before issuing a stop signal when open connections must finish. Set the host's termination grace period above the expected request and teardown time. [Stopping on a signal](../build/lifecycle.md#stopping-on-a-signal)
 
 ## Observability baseline
 
-| Signal      | Provided by                                                   | Operational note                                                        |
-| ----------- | ------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Logs        | The system logger, bootstrap decisions, and the `500` path    | Include the request ID; do not log credentials, cookies, or raw bodies  |
-| Correlation | `@aponiajs/request-context`, header `x-request-id` by default | The ID is read or generated per request and echoed unless `echo: false` |
-| Devtools    | `@aponiajs/devtools`                                          | Opt-in and development-facing; it is not a production telemetry backend |
+| Signal      | Source                                                                      | Deployment step                                                                                                   |
+| ----------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Logs        | The system logger records bootstrap decisions and unhandled route failures. | Write a structured event for each failed request with the request ID, method, route pattern, status, and latency. |
+| Correlation | `RequestContextModule` reads or generates `x-request-id` by default.        | Carry the ID through related calls. Set `echo: false` to disable the response header.                             |
+| Devtools    | `@aponiajs/devtools` captures application data when enabled.                | Restrict this tool to development and send production telemetry to the configured backend.                        |
 
-Emit one structured log line per failed request at minimum, carrying the request
-ID, method, route pattern, status, and latency. Do not put a user identifier or
-tenant identifier in a log line unless the application's data policy allows it.
+Keep credentials, cookies, and raw request bodies out of logs. Include user or tenant identifiers only when the application's data policy allows it. [Logging](../build/logging.md) · [Request context](../build/request-context.md)
 
 ## Failure modes
 
-| Symptom                                      | Likely cause                                                       | First action                                                                                     |
-| -------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| Process exits during boot                    | Configuration, provider, or route validation failed                | Read the `AponiaError` code and details; the port never opened, so this is not a traffic failure |
-| Readiness stays `503` after a deploy         | Shutdown began, or the application never completed bootstrap       | Check the boot log and whether a stop signal arrived                                             |
-| Sessions or logins disappear across replicas | The default session store is process-local                         | Register a shared session store or make routing sticky                                           |
-| Rate limits reset on every request           | Each replica owns its counter                                      | Use a shared rate-limit store                                                                    |
-| Queue jobs vanish after a restart            | The in-process queue is not durable                                | Use a durable backlog or broker, or accept the loss explicitly                                   |
-| WebSocket clients reconnect repeatedly       | A replica restarted or does not own the socket                     | Use sticky routing or an external publish/subscribe layer                                        |
-| Every request returns `500` with no detail   | An unhandled exception reached the default Problem Details mapping | Correlate the request ID with the logger; the response deliberately omits the stack and cause    |
+| Symptom                                                  | First check                                                                            | Action                                                                                                                  |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| The process exits during boot                            | Check the error code, error details, and boot log.                                     | Correct invalid configuration, a missing provider, a route collision, or a failed startup hook before enabling traffic. |
+| Readiness returns `503` after deployment                 | Check whether shutdown has started. Check the startup log if the probe cannot connect. | Confirm the instance finished booting and check for a stop signal or a failing dependency check you added.              |
+| Sessions or logins disappear across replicas             | Check the session and auth store registrations.                                        | Supply shared stores or keep session traffic on the same replica when affinity is sufficient.                           |
+| The effective rate limit changes with replica count      | Check whether each process owns a counter.                                             | Use a shared rate-limit store for a limit that applies across replicas.                                                 |
+| Queued jobs disappear after restart                      | Check whether the backlog is in memory.                                                | Use a durable backlog or broker when work must survive the process.                                                     |
+| WebSocket clients reconnect during a rollout             | Check replica restarts and load-balancer routing.                                      | Check connection affinity. Use external publish/subscribe when a message must reach sockets owned by other replicas.    |
+| A route returns a generic `500` Problem Details response | Look for a matching request ID in the application log.                                 | Diagnose the exception using the server-side stack and cause.                                                           |
 
 ## Rollout checklist
 
-- Validate the configuration in the target environment before enabling traffic.
-- Confirm the readiness and liveness paths match the orchestrator's probes.
-- Enable `shutdownSignals` and set a termination grace period above the drain
-  time.
-- Choose a shared store for every stateful row that matters at the target
-  replica count.
-- Run migrations before the new version serves traffic, and keep the previous
-  schema compatible through the rollout.
-- Smoke-test a real route, not only the probes.
-- Roll back by restoring the previous image and configuration pair; do not roll
-  back a schema change without a reverse migration.
+1. Validate configuration in the target environment. Confirm each required shared store is registered.
+2. Run migrations before the new version receives traffic. Keep the schema compatible with the previous version throughout the rollout.
+3. For a listening application, configure the supervisor's probe paths, stop signals, and termination grace period. For a hosted handler, use the host's invocation and lifecycle settings.
+4. Smoke-test both probes where enabled and send a request to a real route through the target host. For a listening deployment, confirm that stopping a replica removes it from rotation.
+5. To roll back, restore the previous image and configuration together. Reverse a schema change only with a reverse migration.
 
 ## Serverless and runtime platforms
 
-`@aponiajs/serverless` adapts the same application to a Web Fetch runtime or
-to AWS Lambda's API Gateway proxy events. The function answers one request and
-holds no listening server, so graceful shutdown belongs to the platform and the
-health probes are not the invocation contract.
+Choose the handler format the host accepts. Boot the application once at module scope and let the host own incoming traffic and shutdown.
 
-Hono and H3 are first-class platforms through
-[`@aponiajs/platform-hono` and `@aponiajs/platform-h3`](../platforms/adapters.md): each
-boots the module graph and runs Aponia's own route table on its runtime. Nitro
-owns its server, so it is a delivery adapter: boot on `@aponiajs/platform-h3`
-and export the handler `@aponiajs/nitro` builds. Nitro support is experimental while its current release is an RC.
+1. Use `toFetchHandler` from `@aponiajs/serverless` for a Web Fetch host. Use `createLambdaHandler` for AWS Lambda behind API Gateway with proxy payload version 1.0 or 2.0. Deploy the handler export without calling `application.listen()`. Traffic invokes the handler directly. [Serverless package](../../packages/serverless/README.md)
+2. To use Nitro, boot the graph on a platform such as `@aponiajs/platform-h3`. Export `toNitroHandler(application)` from a Nitro server route. Nitro owns the listener and forwards requests to the booted application, including any probe routes it exposes through that mount. The adapter supplies no probes or signal handlers of its own. Nitro support is experimental while its runtime is a release candidate. [Nitro adapter](../platforms/adapters.md#nitro)
+3. To run Hono or H3 as the primary server, use that platform package's `AponiaFactory` and call `application.listen()`. Both platforms support `health` and `shutdownSignals` on the listening path. [Platform selection](../platforms/adapters.md#platforms)
 
 ## A reference deployment
 
-`examples/reference` composes the framework the way this page describes: a
-validated configuration, a Drizzle database with a boot migration, JWT login
-with role guards, a queued audit job, and both health probes.
-Read it beside this page when wiring a real service.
+The `examples/reference` application ties together validated configuration, a boot migration on Drizzle, JSON Web Token (JWT) login with role guards, a queued audit job, and both probes. It uses an in-memory SQLite database so every run starts with fresh state.
+
+From the framework repository root, run `bun run example:reference`. With the default configuration, send `GET /public/ping` to port `3130` and expect `{ "service": "aponia-reference" }`. Then request `/health/live` and `/health/ready` and expect `200` from each. Run `bun run test:examples` to verify the example's HTTP responses, role checks, and queued audit. [Reference application](../../examples/reference/README.md) · [Elysia platform](../../packages/platform-elysia/README.md)

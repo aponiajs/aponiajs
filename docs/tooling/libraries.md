@@ -1,15 +1,16 @@
 # Authoring a Library
 
-`aponia new my-api --workspace` creates `apps/api` plus `libs/`; the default
-single-app layout is unchanged. `aponia g library <name>` writes a workspace
-library under `libs/`, registers it as a library project in `aponia-cli.json`,
-and adds the `@app/<name>` path alias to the workspace `tsconfig.json`. Add
-`--publish` for a publishable npm package; a private workspace library is
-imported through the alias, not through a package dependency.
+When several applications need the same providers, put them in a library and expose the module through one public entrypoint. Use a private workspace library for code shared in one repository. Generate a publishable package when consumers will install it from npm. This guide covers both layouts, the registration contract, and the checks before publishing.
 
 ## Workspace project and alias
 
-The generator writes one project entry shaped like `nest-cli.json`.
+Run the library generator from the workspace root. If you generated a single application and want a separate `apps/` layout, first follow [Add a workspace application](./cli.md#add-a-workspace-application).
+
+```bash
+aponia g library widgets
+```
+
+The generator writes `libs/widgets` and adds `libs/*` to the root package's workspaces. It adds the following entry under `projects` in `aponia-cli.json`, so `aponia build widgets` can find the library by name.
 
 ```json
 {
@@ -23,66 +24,47 @@ The generator writes one project entry shaped like `nest-cli.json`.
 }
 ```
 
-The root `tsconfig.json` gains two ESM mappings. An application imports
-`@app/widgets`, and `aponia build widgets` builds the library through
-`vp pack`.
+The root `tsconfig.json` maps `@app/widgets` to `libs/widgets/src/index.ts` and adds a wildcard mapping for the library directory. Import from `@app/widgets` to consume the private library's public entrypoint directly from source. Set `defaultLibraryPrefix` in `aponia-cli.json` or pass `--prefix` to choose another alias prefix. Run `aponia build widgets` when you want to build the package with Vite+.
+
+For a package that applications will install by name, generate a publishable library. With `--scope acme`, the package is named `@acme/widgets`. The generator adds a `workspace:*` dependency to the selected application's manifest. Use `--project` to choose the application in a workspace with multiple apps. The package export points to `dist/`, so run `aponia build widgets` before importing `@acme/widgets`.
 
 ```bash
 aponia g library widgets --publish --scope acme
-aponia g plugin widgets --publish --scope acme
-aponia library new widgets --kind plugin --scope acme
-aponia library check libs/widgets --publish
-aponia library publish libs/widgets
 ```
 
-`aponia library new widgets --scope acme` creates the same publishable package
-standalone, outside any Aponia workspace; add `--kind plugin` for a plugin. It
-depends only on published AponiaJS packages and can be pushed to npm
-independently.
-
-`aponia g library` and `aponia g plugin` share one package scaffold. The
-difference is the library kind and the platform declaration a plugin carries, so
-an application imports either package the same way.
+Use this command in place of the private library command, with a free `libs/widgets` destination. To create the publishable package outside a workspace, run `aponia library new widgets --scope acme` from a parent directory. It creates `widgets/` and uses published AponiaJS packages. For a plugin, use `aponia g plugin widgets --publish --scope acme` in a workspace or `aponia library new widgets --kind plugin --scope acme` outside it.
 
 ## What the generator creates
 
-| File                                 | Responsibility                                      |
-| ------------------------------------ | --------------------------------------------------- |
-| `package.json`                       | Exports, files, scripts, and framework dependencies |
-| `src/index.ts`                       | The only public barrel                              |
-| `src/<name>.module.ts`               | `forRoot` / `forRootAsync` and the module class     |
-| `src/<name>.service.ts`              | The injectable service                              |
-| `src/<name>.constants.ts`            | The options token the module provides               |
-| `src/interfaces/<name>.interface.ts` | The registration options                            |
-| Colocated `src/**/*.spec.ts`         | Bun tests                                           |
-| `test/*.conformance.ts`              | Vite+ conformance tests                             |
-| `aponia.library.json`                | The machine-readable library contract               |
-| `README.md`, `AGENTS.md`, `llms.txt` | Human and agent documentation                       |
-| `tsconfig*.json`, `vite.config.ts`   | Package build and test configuration                |
+The generator gives the package one public barrel and two test lanes. Use the generated files to decide which tokens consumers can import and which behavior your tests must verify.
 
-`tsconfig.lib.json` extends the workspace root and is the config Vite+ packs
-with, which is the Nest library convention.
+| File or directory                    | Responsibility                                                                                                                        |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `package.json`                       | Package name, scripts, dependency declarations, and publish settings.                                                                 |
+| `src/index.ts`                       | Public exports.                                                                                                                       |
+| `src/<name>.module.ts`               | The module class and its `forRoot` and `forRootAsync` methods.                                                                        |
+| `src/<name>.service.ts`              | The injectable service.                                                                                                               |
+| `src/<name>.constants.ts`            | The exported options token.                                                                                                           |
+| `src/<name>.types.ts`                | The options and factory contracts emitted by the current generator.                                                                   |
+| `tests/*.test.ts`                    | Bun tests.                                                                                                                            |
+| `tests-vp/*.conformance.ts`          | Vite+ conformance tests.                                                                                                              |
+| `aponia.library.json`                | The machine-readable library contract.                                                                                                |
+| `README.md`, `AGENTS.md`, `llms.txt` | Usage and agent guidance.                                                                                                             |
+| `tsconfig*.json`, `vite.config.ts`   | Build and test settings. The workspace form extends the root configuration through `tsconfig.lib.json`, which Vite+ uses for packing. |
 
-A plugin adds two neutral contribution files, `src/<name>.controller.ts` and
-`src/<name>.policy.ts`, beside a module that registers the controller, the
-service, the options, the `HttpPolicy` built from them, and
-`requirePlatformCapabilities("<name>", ["http"])`. It adds no `adapters/`
-directory and states no platform: a native mount belongs in a separate `adapter`
-library.
+The private scaffold sets `private: true`. Applications reach its source through the workspace alias. The publishable form adds `exports`, `files`, and `publishConfig.access: "public"`. It sets `sideEffects: false`, includes the `aponiajs` and `aponia-library` keywords, and declares `@aponiajs/common` as a peer. Leave `postinstall` out of the package manifest.
 
-A publishable package declares `exports`, `files`, `publishConfig.access`,
-`sideEffects: false`, the `aponiajs` and `aponia-library` npm keywords, and
-`@aponiajs/common` as a peer dependency. It has no `postinstall` script. A
-private workspace package keeps `private: true` and exports its source so the
-application can import it without a build step.
+The generated tests compile the module with `compileRootModule` and use `createContainer` to resolve the service. The plugin scaffold also checks its controller and policy. These tests exercise the neutral contributions without opening an HTTP server. The in-repository layout and test policies are covered by [Architecture and style](../build/architecture-and-style.md).
 
 ## The registration standard
 
-A generated module follows Nest's registration shape. `forRoot` takes literal
-options and `forRootAsync` takes a factory with injected dependencies; both
-return a `DynamicModule`, and an application imports the result:
+A library consumer needs a way to supply configuration when importing the module. `forRoot` takes literal options. `forRootAsync` lets an options factory read providers from imported modules. Both return a `DynamicModule` for the application's `imports`. This example uses the package generated as `@acme/widgets`. For the private workspace form, import `WidgetsModule` through `@app/widgets`. `ConfigModule` and `ConfigService` here represent an application module and its exported provider. The provider supplies the `greeting` field.
 
 ```ts
+import { Module } from "@aponiajs/common";
+import { WidgetsModule } from "@acme/widgets";
+import { ConfigModule, ConfigService } from "./config.module.ts";
+
 @Module({ imports: [WidgetsModule.forRoot({ greeting: "Hi" })] })
 export class AppModule {}
 
@@ -91,173 +73,110 @@ export class AppModule {}
     WidgetsModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({ greeting: config.greeting }),
+      useFactory: (config) => ({ greeting: (config as ConfigService).greeting }),
     }),
   ],
 })
 export class AsyncAppModule {}
 ```
 
-A module with options builds its registration with
-`ConfigurableModuleBuilder` in one `<name>.module-definition.ts` file. That file
-exports `ConfigurableModuleClass`, `MODULE_OPTIONS_TOKEN`, `OPTIONS_TYPE`, and
-`ASYNC_OPTIONS_TYPE`; the module class extends the generated class and its
-`forRoot`/`forRootAsync` delegate to the generated methods. `isGlobal` (or the
-package's `global`) is a definition-shaping extra: it is absent from the
-injected options and reaches only the module definition.
+With `AppModule`, the service's `greet()` method returns `Hi`. With `AsyncAppModule`, it returns the greeting supplied by `ConfigService`. The generated scaffold types injected arguments as `unknown`, so the example narrows the argument to its declared injection token's type. Its `useFactory` is synchronous. If the library needs Promise-returning factories, use the framework's shared configurable module wiring described below.
 
-The asynchronous form accepts the three Nest shapes — `useFactory`, `useClass`,
-and `useExisting` — and a Promise a factory answers is awaited before the value
-is validated, so a resolved value is refused exactly as a literal is. That
-lowering is `moduleOptionsProviders` from `@aponiajs/common`; never restate it
-per package. The options token is provided and exported, so a consumer can read
-what the registration received.
+For a configurable framework package, use `ConfigurableModuleBuilder` in `<name>.module-definition.ts`. Export `ConfigurableModuleClass`, `MODULE_OPTIONS_TOKEN`, `OPTIONS_TYPE`, and `ASYNC_OPTIONS_TYPE` from that file. Have the module extend the generated class and delegate `forRoot` and `forRootAsync` to its generated methods. Treat `isGlobal` or `global` as a definition-shaping extra. It belongs on the module definition and stays outside the injected options.
 
-`register` and `registerAsync` remain as deprecated aliases of `forRoot` and
-`forRootAsync` for one release. A registration whose options decide the provider
-list — a configuration-token module or one with a `jwt`/`oidc` arm — states that
-limit in its package guide and refuses the asynchronous form by name instead of
-accepting one that cannot work.
+The shared `moduleOptionsProviders` helper in `@aponiajs/common` handles `useFactory`, `useClass`, and `useExisting`. It awaits the result of a Promise-returning factory before validating the resolved options. Reuse that implementation for the framework's async registration contract. Provide and export the options token when consumers need to inspect the resolved value. See [Configurable modules](../build/dependency-injection.md#configurable-modules).
 
-Name the upstream package a library mirrors: `cache` mirrors
-`@nestjs/cache-manager`, `cron` mirrors `@nestjs/schedule`, `events` mirrors
-`@nestjs/event-emitter`, `http` mirrors `@nestjs/http-client`, `auth` mirrors
-`@nestjs/authentication` and `@nestjs/authorization` where they overlap,
-`database` mirrors the `@nestjs/drizzle` boundary, `queue` mirrors
-`@nestjs/bullmq`'s names, `rate-limit` mirrors `@nestjs/throttler`, and
-`microservices` mirrors `@nestjs/microservices`. `view`, `compiler`, and `mcp`
-are Aponia extensions with no Nest counterpart; they adopt the same builder surface
-but must not claim parity with a package that does not exist.
+Existing framework packages may carry `register` and `registerAsync` as deprecated compatibility aliases for `forRoot` and `forRootAsync`. Generated packages expose `forRoot` and `forRootAsync`. If options determine which providers the framework must register, document the limit in the package guide. A package that cannot support `forRootAsync` must refuse it by name. Examples include some configuration-token registrations and registrations that choose between `jwt` and `oidc` provider sets.
 
-Four of those mirrors carry their library's own class surface, not only its
-registration names:
+For an in-repository library that mirrors a Nest package, name the upstream package and document the behavior that callers can rely on.
 
-- `cron` publishes `Cron`, `Interval`, `Timeout`, `SchedulerRegistry`, and the
-  `cronJobs`/`intervals`/`timeouts` switches.
-- `auth` publishes `@CurrentUser()`/`@CurrentSession()` and registers
-  `AuthGuard` as a global `APP_GUARD` unless `globalGuard: false` is stated.
-- `http` splits `forRoot` (app-wide defaults, no client) from `register` (one
-  client), and publishes `getHttpClientToken`, `@InjectHttpClient`, and
-  `HttpClientInterceptor`.
-- `queue` publishes `@Processor`, `WorkerHost`, `@InjectQueue`, `JOB_REF`, and
-  `getQueueToken`; the processor name is the job name, and the token is
-  `AponiaQueue_<name>` rather than a broker queue.
+| Aponia library            | Nest counterpart or source of conventions                                       |
+| ------------------------- | ------------------------------------------------------------------------------- |
+| `cache`                   | `@nestjs/cache-manager`                                                         |
+| `cron`                    | `@nestjs/schedule`                                                              |
+| `events`                  | `@nestjs/event-emitter`                                                         |
+| `http`                    | `@nestjs/http-client`                                                           |
+| `auth`                    | `@nestjs/authentication` and `@nestjs/authorization` where the features overlap |
+| `database`                | `@nestjs/drizzle` for the database boundary                                     |
+| `queue`                   | `@nestjs/bullmq` for naming conventions                                         |
+| `rate-limit`              | `@nestjs/throttler`                                                             |
+| `microservices`           | `@nestjs/microservices`                                                         |
+| `view`, `compiler`, `mcp` | Aponia extensions that use the same registration conventions                    |
 
-Each package guide states the deviations that remain — no cross-process cron
-lock, no broker worker, no named-client streaming or dispatcher — next to the
-surface it publishes.
+Some libraries also expose classes or tokens patterned after those packages. Document the scope next to the public surface.
+
+- `cron` exposes `Cron`, `Interval`, `Timeout`, `SchedulerRegistry`, and the `cronJobs`, `intervals`, and `timeouts` switches. Locking is local unless an application supplies a distributed lock. [Cron](../../packages/cron/README.md)
+- `auth` exposes `@CurrentUser()` and `@CurrentSession()`. The default global guard is `AuthGuard` under `APP_GUARD`. Set `globalGuard: false` to omit it. [Auth](../../packages/auth/README.md)
+- `http` uses `forRoot` for application-wide defaults and `register` to create a client. It exports `getHttpClientToken`, `@InjectHttpClient`, and `HttpClientInterceptor`. Clients expose a response-size-bounded request API. [HTTP](../../packages/http/README.md)
+- `queue` exposes `@Processor`, `WorkerHost`, `@InjectQueue`, `JOB_REF`, and `getQueueToken`. A processor name selects the job name, and `AponiaQueue_<name>` identifies an injection token. The bundled worker runs in process. [Queue](../../packages/queue/README.md)
 
 ## Plugin packages
 
-A generated plugin uses the same registration surface as a generated library:
-`forRoot(options)` and `forRootAsync({ imports, inject, useFactory })` return a
-`DynamicModule`, and the application imports the result. What differs is the
-contribution, which is neutral and states no platform:
+Use a plugin package when the library needs to contribute routes or shared request-path behavior. The plugin uses the same package scaffold and `DynamicModule` registration methods. It adds `src/<name>.controller.ts` and `src/<name>.policy.ts`. The module registers its controller, service, and options, builds the `HttpPolicy` from those options, and calls `requirePlatformCapabilities("<name>", ["http"])`.
 
-```ts
-// src/widgets.module.ts
-return dynamicModule({
-  module: WidgetsModule,
-  id: `WidgetsModule[${key}]`,
-  instanceId: Symbol.for(`aponia.widgets:${key}`),
-  providers: [
-    provideConfiguration(options.configuration),
-    provideHttpPolicyAsync([options.configuration], (value) => buildWidgetsPolicy(value)),
-    requirePlatformCapabilities("widgets", ["http"]),
-  ],
-  controllers: [WidgetsController],
-  exports: [options.configuration],
-});
-```
+A plugin declares capabilities through providers. Keep platform imports, a `platforms` allowlist, and per-runtime adapter directories out of the plugin. If a platform lacks a required capability, boot fails with `UNSUPPORTED_PLATFORM_FEATURE` and names the package, capability, and platform. For a native mount, use a separate library of kind `adapter`.
 
-There is no platform allowlist. A registration that needs a request-path
-capability the platform lacks is refused at boot with
-`UNSUPPORTED_PLATFORM_FEATURE`, naming the package, the capability, and the
-platform. The registration key is the module identity, so one registration per
-application is the supported shape: two that share a key fail with
-`DUPLICATE_MODULE`, and two keyed registrations that both export the service make
-its read `AMBIGUOUS_PROVIDER`.
-
-[Authoring a plugin package](./plugin-packages.md) covers the neutral
-contribution contract in depth.
-
-A library's source is runtime-neutral: it imports `@aponiajs/common` and never a
-platform package or an HTTP runtime. A package that must mount a runtime value
-belongs in a separate `adapter` library; `aponia library check` refuses a runtime
-import in any other kind.
-
-The generated tests prove the registration without booting an HTTP platform:
-`compileRootModule` lowers the `DynamicModule` and `createContainer` resolves
-the service. That is the whole contract a library needs and the reason the same
-test holds on every platform.
+The standard plugin shape supports one registration per application. The keyed example in the plugin guide explains the two errors that matter when a consumer registers twice. [Authoring a plugin package](./plugin-packages.md#identity-and-one-registration-per-application)
 
 ## The library contract
 
-`aponia.library.json` is data an agent or a consumer can read without executing
-the package:
+A consumer can inspect `aponia.library.json` to see what the package provides without executing its code. This example describes the publishable `widgets` module and records the framework release it was generated against.
 
 ```json
 {
   "contractVersion": 1,
-  "name": "widgets",
+  "name": "@acme/widgets",
   "kind": "module",
-  "framework": { "aponia": "1.0.2", "bun": ">=1.4.4" },
-  "entrypoints": [{ "subpath": ".", "module": "./dist/index.mjs" }],
+  "framework": { "aponia": "1.0.3", "bun": ">=1.4.4" },
+  "entrypoints": [{ "subpath": ".", "module": "./dist/index.mjs", "types": "./dist/index.d.mts" }],
   "provides": [
     { "kind": "module", "token": "WidgetsModule" },
-    { "kind": "provider", "token": "WidgetsService" }
+    { "kind": "provider", "token": "WidgetsService" },
+    { "kind": "provider", "token": "WIDGETS_OPTIONS" }
   ],
   "requires": [],
   "security": { "network": false, "filesystem": false, "postinstall": false, "permissions": [] }
 }
 ```
 
-`kind` is `module`, `plugin`, `adapter`, or `utility`. Keep `provides` and the
-public barrel in step; `aponia library check` compares them with the package
-surface it can see.
+Use `module`, `plugin`, `adapter`, or `utility` for `kind`. Keep `name` aligned with `package.json`. Update `provides` and `src/index.ts` together so the checker can identify the tokens named by the manifest.
 
-A library's source is runtime-neutral, so the manifest states no platform
-allowlist. A library that needs a runtime keeps that runtime in
-`peerDependencies` or `devDependencies` — never in `dependencies`, which
-`aponia library check` refuses because a run-time platform dependency is how a
-library stops being portable. A package that must mount a runtime value is an
-`adapter` library, separate from the neutral module. The mount contract is
-[Authoring a plugin package](./plugin-packages.md); the cross-platform contract
-is [Platform Parity](../platforms/platform-parity.md).
+Module, plugin, and utility source must use platform-neutral imports. Keep runtime imports in an `adapter` library and declare the runtime in `peerDependencies` or `devDependencies`. The checker reports platform runtime packages in `dependencies`, including `@aponiajs/platform-elysia`, `elysia`, `hono`, and `h3`. See [Platform Parity](../platforms/platform-parity.md) for the capability contract.
 
 ## Checking a library
 
-`aponia library check [path]` validates the package manifest, the library
-manifest, the public barrel, both test lanes, and the documentation files.
-`--publish` additionally requires a non-private package with
-`publishConfig.access` set to `public`, npm keywords, a license, a semver
-version, and a peer dependency on `@aponiajs/common`. A run-time dependency on a
-platform package or runtime (`@aponiajs/platform-elysia`, `elysia`, `hono`,
-`h3`) is an issue, and a plugin that states a platform or ships an adapter is an
-issue. `--json` prints the frozen result.
+Before publishing, run the read-only library check from the workspace root. An omitted path selects the current directory.
 
-`aponia library publish [path]` runs the publish check, build, and `npm pack
---dry-run`. It stops with the exact publish command unless `--yes` is passed;
-then it runs `npm publish --access public` with the optional `--tag`.
+```bash
+aponia library check libs/widgets --publish
+```
+
+On success, look for `Library is valid:` followed by the resolved path. On failure, the CLI lists issues and exits with code `1`. Add `--json` to read `ok`, `directory`, and `issues` from one result.
+
+The checker reads both manifests and the public barrel, checks the registration methods and source boundaries for the declared kind, and looks for the two test directories and required documentation. The package checks include a `.` export and a `files` array with `dist`, `llms.txt`, and `aponia.library.json`. The private scaffold uses an alias to source, so its initial manifest needs those fields before it can pass the same check.
+
+`--publish` also checks for a non-private package, public access, the `aponiajs` and `aponia-library` npm keywords, and a license. It validates the format of a stated version. The generated publishable package uses an `@aponiajs/common` peer dependency. The checker accepts the framework dependency in `dependencies` or `peerDependencies`. The check reads the package surface. Run the tests separately to exercise behavior.
 
 ## Catalog
 
-`aponia library search <query>` searches the bundled catalog by name, kind,
-description, or tag. `--remote` adds npm packages tagged `aponia-library`, marked
-`unverified`; `--json` prints the entries. The bundled catalog remains curated
-data in this repository, not a hosted registry. Every `official` entry names a
-published workspace package, and `scripts/library-catalog.spec.ts` holds that
-invariant.
+Use `aponia library search <query>` to find packages by name, kind, description, or tag. The CLI ships a curated catalog whose `official` entries name published workspace packages. `scripts/library-catalog.spec.ts` checks that relationship.
+
+Pass `--remote` to include npm results tagged `aponia-library`. The CLI marks those entries `unverified`. Use `--json` when a tool needs the result entries as data.
 
 ## Publishing
 
-The package builds through Vite+ (`bun run build`) and publishes only `dist`,
-`llms.txt`, and `aponia.library.json` plus the manifest's normal npm files.
-`@aponiajs/common` is the runtime framework dependency; a library must not
-depend on `@aponiajs/cli` at runtime.
+A publishable library declares `dist`, `llms.txt`, and `aponia.library.json` in `files`, plus the metadata files npm includes by default. Use `@aponiajs/common` for the framework contract. Keep `@aponiajs/cli` out of runtime dependencies.
+
+From the package directory, run `bun test` and `bun run test:vite-plus`. Then run the publish preview from the workspace root.
+
+```bash
+aponia library publish libs/widgets
+```
+
+The command checks the publishable surface, runs `bun run build`, and runs `npm pack --dry-run`. On success, it prints `Library is ready to publish.` with the exact command. When you are ready to publish, add `--yes`. This runs `npm publish --access public`. Pass `--tag <tag>` to select an npm distribution tag. For a standalone package, run the same commands from that package's root without the `libs/widgets` argument.
 
 ## Documentation
 
-- [CLI reference](./cli.md)
+- [Aponia CLI](./cli.md#libraries) and [CLI package](../../packages/cli/README.md)
 - [Authoring a plugin package](./plugin-packages.md)
 - [Architecture and style](../build/architecture-and-style.md)

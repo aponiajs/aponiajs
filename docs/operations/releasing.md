@@ -1,11 +1,97 @@
 # Releasing npm Packages
 
-AponiaJS uses a synchronized version for every workspace package. Releases
-follow [Semantic Versioning 2.0.0](https://semver.org), with
-[bumpp](https://github.com/antfu/bumpp) managing version changes.
+AponiaJS publishes its framework packages as one release with a synchronized workspace version. Use this guide to choose a channel, prepare a version bump, and verify the GitHub release and npm publication. The workspace follows [Semantic Versioning 2.0.0](https://semver.org) and uses [bumpp](https://github.com/antfu/bumpp) to update versions.
 
-The release workflow publishes the 34 publishable workspace packages in
-dependency order:
+## Version Policy
+
+`1.0.0` declared the first stable public API. Alpha, beta, and release candidate channels let consumers try a new version before it reaches `latest`. Obtain explicit sign-off for any stable release. Installing a package without an explicit tag selects `latest`.
+
+| Conventional Commit                                      | Release increment |
+| -------------------------------------------------------- | ----------------- |
+| `fix:`                                                   | Patch             |
+| `feat:`                                                  | Minor             |
+| `!` after the commit type or a `BREAKING CHANGE:` footer | Major             |
+
+Use the same version in the workspace manifests and the GitHub release. Git tags add the conventional `v` prefix. For example, package version `0.2.1` uses Git tag `v0.2.1`.
+
+## Distribution Tags
+
+An npm distribution tag selects the version a consumer installs. The version determines its primary tag. The release scripts share one mapping and the workflow rejects requests outside that mapping. [Tag resolution](../../scripts/distribution-tag.ts)
+
+| Tag      | Version shape                | Persistent branch | When to use it                                                  | Install                           |
+| -------- | ---------------------------- | ----------------- | --------------------------------------------------------------- | --------------------------------- |
+| `latest` | `X.Y.Z`                      | `main`            | Stable release.                                                 | `bun add @aponiajs/common`        |
+| `rc`     | `X.Y.Z-rc.N`                 | `release/rc`      | Feature freeze with release-blocking fixes only.                | `bun add @aponiajs/common@rc`     |
+| `beta`   | `X.Y.Z-beta.N`               | `release/beta`    | Feature-complete preview for field feedback.                    | `bun add @aponiajs/common@beta`   |
+| `alpha`  | `X.Y.Z-alpha.N`              | `release/alpha`   | Early preview whose public API may change without a major bump. | `bun add @aponiajs/common@alpha`  |
+| `next`   | Alias                        | None              | Most recently published alpha, beta, or release candidate.      | `bun add @aponiajs/common@next`   |
+| `canary` | `X.Y.Z-canary.<stamp>.<sha>` | None              | Disposable automated build of `main`.                           | `bun add @aponiajs/common@canary` |
+
+- Stable versions publish only to `latest`. Prereleases use the primary tag for their version. The release gate accepts only `alpha`, `beta`, `rc`, and `canary` as prerelease identifiers.
+- After every package publishes successfully on `alpha`, `beta`, or `rc`, the workflow moves `next` to that version. Artifacts always publish under the primary tag first. Canary builds stay on `canary` and never enter the promotion sequence.
+- GitHub releases on a channel other than `latest` carry the prerelease flag. All publishable workspace packages share the same version and primary tag for the release.
+- The workflows run npm commands outside the checkout because the workspace's `devEngines.packageManager` declares Bun.
+
+## Release Branches
+
+Choose the release branch before starting a change. `bun run release:branch` checks that its primary tag agrees with the workspace version using the mapping above. Require **CI / verify** on the four persistent release branches. `next` is an npm alias and canary versions exist only inside the publishing job.
+
+1. Start a `feature/<short-kebab-description>` or `fix/<short-kebab-description>` branch from the release branch the change targets. Use `release/beta` for routine contributions, as specified by the repository guide. [Repository guide](../../AGENTS.md)
+2. Use a Conventional Commit and bump the version before pushing. After a push, open or confirm an open pull request that targets the same release branch. Use a Conventional Commit title and include the intent, affected packages, and verification results.
+3. Apply a fix on the earliest affected channel. Forward-port it through each later channel that needs the fix.
+4. For a promotion, create a dedicated branch from the source channel. Run the command for the next channel and open the pull request into that channel. For example, start from `release/alpha`, run `bun run version:beta`, and target `release/beta`. Get explicit sign-off before opening the stable release to `main`.
+
+```text
+release/alpha -> release/beta -> release/rc -> main
+```
+
+## Required Version Bump
+
+Increase the workspace version before every push. Choose the smallest valid increment for the release. Use one of these commands for a stable increment.
+
+```bash
+bun run version:patch
+bun run version:minor
+bun run version:major
+```
+
+On a prerelease branch, run its matching command to advance the counter. To promote, use the command for the destination channel. These examples show what the commands do on an existing prerelease line.
+
+```bash
+bun run version:alpha    # 1.0.0-alpha.N -> 1.0.0-alpha.N+1
+bun run version:beta     # 1.0.0-alpha.N -> 1.0.0-beta.0
+bun run version:rc       # 1.0.0-beta.N  -> 1.0.0-rc.0
+bun run version:promote  # 1.0.0-rc.N    -> 1.0.0
+```
+
+To open a prerelease line on another increment, run `bun run version:bump -- --release preminor --preid alpha --yes`. The version commands update the workspace manifests, synchronize the internal version references used when packing, refresh `bun.lock`, and verify the result. Commit their output with the change. CI alone stamps canary versions with `bun run release:canary`.
+
+Check the version and its primary tag before opening the pull request. The second tag command prints the workspace's current channel. The last one shows how `1.0.0-rc.2` resolves to `rc` with alias `next`.
+
+```bash
+bun run release:verify
+bun run release:tag
+bun run release:tag 1.0.0-rc.2
+```
+
+CI compares the workspace with the previous push or the pull request base. The current verification script rejects lower, invalid, or inconsistent versions. The contributor rule also requires an increase when the comparison would otherwise accept equality. The release workflow separately rejects an existing Git tag for the version. **CI / verify** aggregates independent version, quality, coverage, Vite+ conformance, example integration, packaging, and dependency security jobs. [CI workflow](../../.github/workflows/ci.yml) · [Release verification](../../scripts/verify-release.ts)
+
+## Automated Release Flow
+
+1. Choose the release increment and channel using the matching `version:*` command.
+2. If package contents changed, run `bun run release:dry-run` and review what each archive would contain.
+3. Build with `bun run build` and run `bun run test:generated-app` to verify the packed CLI and generated application lifecycle.
+4. Push the versioned change to its contribution branch. Review **CI / verify**, including the version and distribution tag, package contents, and high-severity dependency advisories.
+5. Merge the pull request into the matching release branch after the required checks pass.
+6. The release workflow validates the version and branch, then creates the matching `vX.Y.Z` tag and GitHub release. It marks alpha, beta, and release candidate releases as prereleases.
+7. The npm workflow requires its CodeQL analysis job before publication. It verifies the workspace, builds and packs the packages, and publishes the archives under the primary tag. It then moves `next` for alpha, beta, or release candidate builds. Resolve any open CodeQL alerts before publishing.
+8. Verify that the release has its CycloneDX software bill of materials (SBOM). Check how the release was triggered to determine whether you need to attach it separately. [Software bill of materials](#software-bill-of-materials)
+
+Use the version scripts and the workflows for package versions, Git tags, and npm tags. The automatic release workflow runs only on `release/alpha`, `release/beta`, `release/rc`, and `main`. It rejects a branch whose expected tag differs from the version's primary tag. [Release workflow](../../.github/workflows/release.yml) · [Publish workflow](../../.github/workflows/publish.yml)
+
+### Publishable packages
+
+Use this list to check that all 39 publishable packages reached npm. The `aponiajs` facade remains private. [Package catalog](../reference/packages.md)
 
 1. `@aponiajs/common`
 2. `@aponiajs/core`
@@ -47,212 +133,42 @@ dependency order:
 38. `@aponiajs/idempotency`
 39. `@aponiajs/redis`
 
-The `aponiajs` facade remains private until it exports the public framework API.
-
-## Version Policy
-
-- The stable release line is `1.0.0` (`latest`), which declares the first
-  stable public API across all 39 publishable packages.
-- Prerelease channels (`alpha`, `beta`, `rc`) are used for previews before
-  promoting to `latest`. A stable `X.Y.Z` — which npm serves as `latest` to
-  everyone who types `bun add @aponiajs/common` — needs explicit sign-off, not
-  a routine bump.
-- `fix:` commits produce a patch release.
-- `feat:` commits produce a minor release.
-- a `!` after the commit type or a `BREAKING CHANGE:` footer produces a major
-  release.
-- `1.0.0` will declare the first stable public API.
-
-Package versions, Git tags, and GitHub releases use the same version. Git tags
-use the conventional `v` prefix, for example `v0.2.1`; the package version
-remains `0.2.1`.
-
-## Distribution Tags
-
-Every published version lands on exactly one npm distribution tag, derived from
-the version itself. `scripts/distribution-tag.ts` owns that mapping, and both CI
-and the publish workflows read it, so a channel is never chosen by hand.
-
-| Tag      | Version shape                | Persistent branch | Meaning                                                                     | Install                           |
-| -------- | ---------------------------- | ----------------- | --------------------------------------------------------------------------- | --------------------------------- |
-| `latest` | `X.Y.Z`                      | `main`            | Stable release. The default install for everyone.                           | `bun add @aponiajs/common`        |
-| `rc`     | `X.Y.Z-rc.N`                 | `release/rc`      | Release candidate. Feature frozen; only release-blocking fixes remain.      | `bun add @aponiajs/common@rc`     |
-| `beta`   | `X.Y.Z-beta.N`               | `release/beta`    | Feature complete for the target version, still collecting field feedback.   | `bun add @aponiajs/common@beta`   |
-| `alpha`  | `X.Y.Z-alpha.N`              | `release/alpha`   | Early preview. The public API may still change without a major bump.        | `bun add @aponiajs/common@alpha`  |
-| `next`   | alias                        | —                 | Always points at the newest `alpha`, `beta`, or `rc`. Never a stable build. | `bun add @aponiajs/common@next`   |
-| `canary` | `X.Y.Z-canary.<stamp>.<sha>` | —                 | Automated build of `main`. Unreviewed, disposable, never promoted.          | `bun add @aponiajs/common@canary` |
-
-Rules enforced by `bun run release:verify` and the publish workflow:
-
-- A prerelease version can never take `latest`, and a stable version can never
-  be published to `alpha`, `beta`, `rc`, `next`, or `canary`.
-- Only `alpha`, `beta`, `rc`, and `canary` are accepted prerelease identifiers.
-  Any other identifier fails the release gate.
-- `next` is only ever applied as an alias after a successful `alpha`, `beta`, or
-  `rc` publication. Nothing is published to `next` directly.
-- Every npm command in the workflows runs outside the repository checkout. npm
-  refuses to run inside it because the workspace declares Bun through
-  `devEngines.packageManager`.
-- `canary` never receives the `next` alias and is never promoted to another tag.
-  Promote by cutting a real `alpha`, `beta`, or `rc`.
-- A GitHub release for any non-`latest` tag is marked as a prerelease.
-- All 34 publishable packages share one version, so all of them move to the same tag together.
-
-## Release Branches
-
-Every persistent release branch owns exactly one primary npm distribution tag:
-
-- `release/alpha` accepts only `X.Y.Z-alpha.N`.
-- `release/beta` accepts only `X.Y.Z-beta.N`.
-- `release/rc` accepts only `X.Y.Z-rc.N`.
-- `main` accepts only stable `X.Y.Z` releases after explicit sign-off.
-
-`bun run release:branch` enforces that mapping in the release workflow. A
-version-derived dist-tag remains the source of truth; the branch is an
-additional guard and can never override the version.
-
-Feature and fix branches start from the release branch they target and open a
-pull request back into it. The release line is on the beta channel, so
-`release/beta` is the default. Promote forward with a dedicated branch and
-version transition:
-
-```text
-release/alpha -> release/beta -> release/rc -> main
-```
-
-For example, branch from `release/alpha`, run `bun run version:beta`, and open
-the promotion pull request into `release/beta`. Apply a fix first to the least
-mature affected channel, then forward-port it through every more mature channel
-that also needs it. Do not back-merge a less mature channel into a more mature
-one without the matching version transition.
-
-Protect all four release branches with the **CI / verify** check. `next` has no
-branch because it is an alias, and canary versions have no branch because CI
-stamps them without committing them.
-
-## Required Version Bump
-
-Every push must increase the workspace version. Choose the smallest valid
-SemVer increment before pushing:
-
-```bash
-bun run version:patch
-bun run version:minor
-bun run version:major
-```
-
-Prerelease channels use the matching commands, which advance the current
-prerelease counter or start one from the current stable version:
-
-```bash
-bun run version:alpha    # 1.0.0-alpha.N -> 1.0.0-alpha.N+1
-bun run version:beta     # 1.0.0-alpha.N -> 1.0.0-beta.0
-bun run version:rc       # 1.0.0-beta.N  -> 1.0.0-rc.0
-bun run version:promote  # 1.0.0-rc.N    -> 1.0.0
-```
-
-To open a prerelease line on a different increment, call the underlying command
-directly, for example
-`bun run version:bump -- --release preminor --preid alpha --yes`.
-
-Canary versions are never produced locally or committed. CI stamps them with
-`bun run release:canary`, which derives `X.Y.Z-canary.<stamp>.<sha>` from the
-committed version and the commit being built.
-
-These commands update every package manifest, refresh Bun's dependency
-lockfile, synchronize the versions Bun uses when packing internal workspace
-dependencies, and verify that package versions remain synchronized. Commit the
-generated changes with the rest of the work.
-
-Print the channel a version would publish to at any time:
-
-```bash
-bun run release:tag
-bun run release:tag 1.0.0-rc.2
-```
-
-CI compares the pushed version with the previous push (or pull request base) and
-fails when it is unchanged, lower, invalid, or inconsistent. Configure the
-repository's branch protection rules to require the **CI / verify** check before
-merging into any persistent release branch. That final gate aggregates isolated
-version, quality, coverage, Vite+ conformance, example integration, packaging,
-and dependency-security jobs so one failure does not hide results from the
-other lanes.
-
-## Automated Release Flow
-
-1. Select the increment and channel with the matching `version:*` command.
-2. Run `bun run release:dry-run` when package contents changed.
-3. Run `bun run test:generated-app` to verify the packed CLI and generated
-   application lifecycle.
-4. Push the commit and let CI validate the SemVer increase, package contents,
-   high-severity dependency advisories, and the distribution tag the version
-   resolves to.
-5. Merge the pull request into the matching release branch.
-6. The release workflow creates the matching `vX.Y.Z` tag and GitHub release,
-   marking it as a prerelease for every non-`latest` channel.
-7. The npm publish workflow verifies, builds, packs, and publishes the 34
-   publishable packages in dependency order under the resolved tag, then moves the
-   `next` alias when the channel is `alpha`, `beta`, or `rc`.
-8. A separate job, on a `release` event, generates the CycloneDX SBOM and
-   attaches it to the GitHub release.
-
-The release workflow runs only for `release/alpha`, `release/beta`,
-`release/rc`, and `main`, and rejects a version whose derived tag does not match
-the branch. Do not edit package versions, create release tags, or move
-distribution tags by hand.
+The workflow publishes in archive path order. It currently publishes `@aponiajs/core` before `@aponiajs/compiler`, a core dependency. Use the workflow logs for the actual order and the results of each publish. [Publish workflow](../../.github/workflows/publish.yml)
 
 ## Canary Flow
 
-The **Publish canary build** workflow runs on a weekday schedule and on manual
-dispatch, and only from `main`. It stamps `X.Y.Z-canary.<stamp>.<sha>` into the
-manifests, runs the quality gate, and publishes under the `canary` tag. The
-stamped version is never committed, never tagged in Git, and never promoted to
-another distribution tag.
+Use **Publish canary build** for an automated preview of `main`. It runs on a weekday schedule or manual dispatch from `main`. The workflow derives `X.Y.Z-canary.<stamp>.<sha>` from the committed version and commit, stamps the manifests inside CI, and runs the workspace quality and audit commands before publishing under `canary`.
+
+The stamped version stays inside the build. Canary builds create no Git commit or tag and receive no `next` alias. Cut a regular prerelease for a version that needs promotion. The publish policy for open CodeQL alerts also applies to canary builds. Check it before manual dispatch because the canary workflow does not declare the release workflow's CodeQL job dependency. [Canary workflow](../../.github/workflows/canary.yml)
 
 ## Software Bill of Materials
 
-`bun run release:sbom [path]` reads `bun.lock` and writes a CycloneDX 1.5
-document to `sbom.cdx.json` by default. The document lists every package the
-lockfile resolved — name, version, purl, and the lockfile integrity as a
-SHA-512 or weaker hash, hex-encoded as CycloneDX requires — plus every workspace
-member with its manifest version. The serial number is derived from the sorted
-component list, so one lockfile produces one document identifier on any machine.
+Use the software bill of materials (SBOM) to see what the release resolved from `bun.lock`. Run `bun run release:sbom` to write `sbom.cdx.json`, or pass a path to choose another destination.
 
-The input is the lockfile rather than the manifests, so the document describes
-what was installed. The publish workflow's `sbom` job runs only for a GitHub
-release, with `contents: write` for that job alone, and runs
-`gh release upload`; a `workflow_dispatch` publish therefore ships packages
-without an attached SBOM. The document is assembled with the CycloneDX
-project's own library, so the shape is the specification's rather than one this
-repository invented.
+The CycloneDX 1.5 document records every resolved dependency's name, version, package URL (purl), and available lockfile integrity hash. It encodes SHA-512 and other supported hashes in hex and includes each workspace member at its manifest version. The sorted component list determines the serial number, so the same lockfile yields the same document identifier across machines. The generator uses the CycloneDX project's own library.
+
+The `sbom` job runs when a published-release event triggers the npm workflow. It uses job-scoped `contents: write` to attach the file with `gh release upload`. The automated release uses the workflow's `GITHUB_TOKEN` to create the GitHub release, so that event does not start a second run. For that path or a manual npm dispatch, generate the file from the release checkout and attach it separately. [SBOM generator](../../scripts/sbom.ts) · [GitHub workflow triggers](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow#triggering-a-workflow-from-a-workflow)
 
 ## npm Authentication
 
-Prefer npm trusted publishing. Configure the GitHub trusted publisher for each
-package with:
+Configure trusted publishing for each public npm package so the workflow can authenticate with short-lived OpenID Connect (OIDC) credentials. Use these values in the npm trusted publisher settings.
 
-- organization: `aponiajs`
-- repository: `aponiajs`
-- workflow: `publish.yml`
-- environment: `npm`
-- allowed action: `npm publish`
+| Field          | Value         |
+| -------------- | ------------- |
+| Organization   | `aponiajs`    |
+| Repository     | `aponiajs`    |
+| Workflow       | `publish.yml` |
+| Environment    | `npm`         |
+| Allowed action | `npm publish` |
 
-The workflow grants only `contents: read` and `id-token: write`. Trusted
-publishing uses short-lived OIDC credentials and automatically associates
-provenance with public packages.
+The publish job uses `contents: read` and `id-token: write`. Trusted publishing associates provenance with public package archives.
 
-For the first publication, before trusted publishing can be configured, create
-an `npm` GitHub environment, add an `NPM_TOKEN` environment secret, run the
-workflow once, configure trusted publishing for every package, and then remove
-the token.
+For a package's first publication, create the `npm` GitHub environment and add `NPM_TOKEN` as an environment secret. Run the workflow once, configure trusted publishing for each package, then remove the bootstrap token.
 
 ## Manual Publishing
 
-The **Publish npm packages** workflow remains available for recovery. Enter the
-expected package version so the workflow can reject an accidental mismatch.
+Use the **Publish npm packages** workflow to retry a release that failed before uploading any archives. Select the release ref and enter its expected package version so `bun run release:verify` can reject a mismatch. Leave the tag input on `auto` to use the version-derived channel. An explicit tag must be one of the version's allowed tags. The workflow publishes to the primary tag first and applies aliases afterward.
 
-Leave the tag input on `auto` so the channel is derived from the version. A
-tag entered by hand is only accepted when the version allows it, so a manual run
-cannot move a prerelease onto `latest`. The workflow runs the full quality gate,
-packs each workspace, and publishes the resulting archives in dependency order.
+For a partial publication, check the logs and npm to see which package versions and aliases reached the registry. Every retry starts with the first archive, and npm rejects an already-published package version. Correct the failure and use a new synchronized version through the normal release flow to publish the full set.
+
+Before dispatching a retry, verify the intended ref locally with `bun run release:verify` and `bun run release:tag`. The workflow runs the same CodeQL analysis and workspace checks as an automatic release. [Publish workflow](../../.github/workflows/publish.yml) · [Release chapter](../learn/16-releasing.md)

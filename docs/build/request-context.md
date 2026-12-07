@@ -1,20 +1,10 @@
 # Request Context
 
-A handler receives a `RouteContext`, and an enhancer receives an `ExecutionContext`.
-Both are arguments passed by the framework, and both stop being available the
-moment execution leaves the route. A service that a controller delegates to, a
-repository a service delegates to, and downstream business logic run during an
-in-flight request but cannot access the request or a correlation identifier without
-threading arguments through every intermediate signature.
-
-`RequestContextModule` establishes an opt-in per-request store backed by Node's
-`AsyncLocalStorage`. It extracts or generates a correlation request ID, echoes it on
-the response, and exposes the in-flight context through the injectable
-`RequestContextService`.
+Use request context when a service needs the current request or a correlation ID. `RequestContextModule` creates a store for each HTTP request with `AsyncLocalStorage` from `node:async_hooks`. A service can read the store across asynchronous calls without adding request parameters to every method between the controller and the service.
 
 ## Enabling it
 
-Import `RequestContextModule.forRoot(options?)` into your root module:
+Import `RequestContextModule.forRoot()` from `@aponiajs/core`. The platform reads or generates a request ID, opens the store, and echoes the ID on the response by default.
 
 ```ts
 import { Module } from "@aponiajs/common";
@@ -26,29 +16,19 @@ import { RequestContextModule } from "@aponiajs/core";
 export class AppModule {}
 ```
 
-The module exports `RequestContextService`, making it injectable anywhere in the
-application's module graph. Every platform installs the registration on its own
-request phase, so the same module works on Elysia, Hono, H3, and Nitro. Applications that do not import `RequestContextModule`
-pay no overhead: no hooks run, no headers are added, and no storage is entered.
+The module exports `RequestContextService`. The module that injects the service must import the registration or receive the export through its imports. If the root imports the registration, the root's own providers can inject it. Feature modules follow the same [provider visibility rules](./dependency-injection.md).
 
-`forRoot()` returns one shared registration per normalized header. `AuthModule`
-and `TenantModule` both import it; repeated calls with the same header return the
-same module, provider, and `AsyncLocalStorage`. The first call's `generate` and
-`echo` options win. Use one request-context registration per application: two
-different headers would create two storages that a single
-`RequestContextService` token cannot disambiguate.
+Elysia, Hono, and H3 install the registration in their own request pipeline. Nitro uses the pipeline of the application it wraps. Without a registration, the platform skips the correlation header and the `AsyncLocalStorage` store.
 
-The platform finds the owning module even when an intermediate module does not
-re-export `RequestContextService`, so a request-scoped provider still resolves in
-an `AuthModule` + `TenantModule` composition.
+Use one registration per application. Calls with the same header name after lowercase normalization reuse the same module, service, and store within the process. The first call determines `generate` and `echo`. This lets modules such as `AuthModule` and `TenantModule` reuse the default registration. Different headers create separate stores under one service token, so a module that sees both exports can fail to resolve `RequestContextService` with `AMBIGUOUS_PROVIDER`. The platform can discover a registration inside an imported module even when an intermediate module keeps the service private.
 
 ## Reading the context in services
 
-Inject `RequestContextService` into any provider and call `current()`:
+Call `current()` when the service can also run during startup or in a background job. The method returns the context in the current async chain or `undefined` when the chain has no store. A service can use optional access to support both cases.
 
 ```ts
 import { Injectable } from "@aponiajs/common";
-import { RequestContextService } from "@aponiajs/platform-elysia";
+import { RequestContextService } from "@aponiajs/core";
 
 @Injectable()
 export class OrderService {
@@ -65,21 +45,15 @@ export class OrderService {
 }
 ```
 
-When called outside an active HTTP request (such as during boot or inside a background
-timer), `current()` safely returns `undefined` without throwing.
+During a request, `processOrder()` returns its correlation ID and URL. Use the scoped accessor when access must end at the response boundary, including for work that inherits the asynchronous store.
 
 ### The safe accessor
 
-`scoped()` returns a `Scoped<RequestContext>` whose `get()` refuses a read after
-the request boundary. The request scope is opened when the platform enters the
-request and released at the response; a captured handle or a request-scoped
-provider resolved with the ended context throws `STALE_LIFETIME`. `current()`
-keeps its compatibility behavior, and `release()` ends a request's lifetime;
-both release sites are idempotent.
+`scoped()` returns a `Scoped<RequestContext>` handle. It throws `MISSING_REQUEST_CONTEXT` if there is no store. The platform opens the lifetime at request entry and releases it at the end of request handling. An async task that inherited the store can still read it with `current()` after that point. Calling `scoped()` in such a task, reading a captured handle, or resolving a request-scoped provider with the ended context throws `STALE_LIFETIME`.
 
 ```ts
 import { Injectable } from "@aponiajs/common";
-import { RequestContextService } from "@aponiajs/platform-elysia";
+import { RequestContextService } from "@aponiajs/core";
 
 @Injectable()
 export class AuditService {
@@ -91,20 +65,15 @@ export class AuditService {
 }
 ```
 
-The container's accessor and its open-check are installed together, so a
-request-scoped resolution after the response fails loudly instead of writing into
-a stale cache map. See [Compiler invariants](./invariants.md) for the full
-lifetime contract.
+`release()` ends the lifetime and is idempotent. The lifetime check also protects the container's request cache from reuse after the response. See [Compiler invariants](./invariants.md).
 
 ## Stashing values with injection tokens
 
-`RequestContext` supports typed per-request key-value storage using `InjectionToken<T>`.
-A guard or interceptor can stash a resolved identity or tenant, and a downstream service
-can read it:
+Use a shared `InjectionToken<T>` when a guard or interceptor produces a value that a downstream service needs. `RequestContext.set()` saves the value for the current request. `RequestContext.get()` returns the value typed by the same token, or `undefined` before the value has been set.
 
 ```ts
-import { createToken, type CanActivate, type ExecutionContext, Injectable } from "@aponiajs/common";
-import { RequestContextService } from "@aponiajs/platform-elysia";
+import { createToken, type CanActivate, Injectable } from "@aponiajs/common";
+import { RequestContextService } from "@aponiajs/core";
 
 export const CURRENT_USER = createToken<{ id: string; role: string }>("auth.user");
 
@@ -112,17 +81,13 @@ export const CURRENT_USER = createToken<{ id: string; role: string }>("auth.user
 export class AuthGuard implements CanActivate {
   constructor(private readonly context: RequestContextService) {}
 
-  canActivate(execution: ExecutionContext): boolean {
+  canActivate(): boolean {
     const current = this.context.current();
     current?.set(CURRENT_USER, { id: "user-42", role: "admin" });
     return true;
   }
 }
-```
 
-A service reading the stored value:
-
-```ts
 @Injectable()
 export class ProfileService {
   constructor(private readonly context: RequestContextService) {}
@@ -134,9 +99,11 @@ export class ProfileService {
 }
 ```
 
+The guard uses a fixed identity to demonstrate storage. When the guard runs on the request, `getProfile()` can read that identity. Each request has its own values, so another request reading the same token sees only its own entry. See [Declaring enhancers](./enhancers.md#declaring-enhancers).
+
 ## Options
 
-`RequestContextModule.forRoot()` accepts an optional `RequestContextModuleOptions` object:
+Pass a `RequestContextModuleOptions` object to `forRoot()` to use a header name already configured at your gateway or to supply a generator.
 
 ```ts
 RequestContextModule.forRoot({
@@ -146,28 +113,22 @@ RequestContextModule.forRoot({
 });
 ```
 
-| Option     | Type           | Default             | Description                                                                                                        |
-| ---------- | -------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `header`   | `string`       | `"x-request-id"`    | The HTTP request header to read the incoming ID from. Normalized to lowercase.                                     |
-| `generate` | `() => string` | `crypto.randomUUID` | A generator function called when the header is missing, empty, or invalid.                                         |
-| `echo`     | `boolean`      | `true`              | When `true`, sets the resolved request ID on the response header. When `false`, response headers remain untouched. |
+| Option     | Type           | Default                         | Behavior                                                                                             |
+| ---------- | -------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `header`   | `string`       | `"x-request-id"`                | Names the request header to read and the response header to echo. The framework lowercases the name. |
+| `generate` | `() => string` | `randomUUID` from `node:crypto` | Supplies an ID for a missing, empty, or invalid incoming value.                                      |
+| `echo`     | `boolean`      | `true`                          | Echoes the resolved ID when enabled. Set `false` to keep the ID available only in the store.         |
 
 ### Header sanitization and security
 
-Incoming request IDs are validated before use:
-
-- Must consist only of printable ASCII characters between `0x21` (`!`) and `0x7E` (`~`).
-- Must not contain whitespace, newlines (`\n`), carriage returns (`\r`), or control characters.
-- Must not exceed 255 characters in length.
-
-Any incoming header failing these requirements is discarded and replaced with a newly
-generated ID.
+The registration rejects control characters, then trims surrounding whitespace. The trimmed ID must contain 1 to 255 printable ASCII characters from `0x21` (`!`) through `0x7E` (`~`), so a space inside the ID causes rejection. A missing or rejected header is replaced with a generated ID.
 
 ## Deliberate scope and boundaries
 
-- **Provider Scopes integration:** `RequestContextModule` supplies the ambient request execution context that powers `Scope.REQUEST` providers. Within an active request, request-scoped providers instantiate once and remain cached for that request.
-- **Error handling:** When a route handler throws, the default Problem Details error
-  mapping executes within the request lifecycle, ensuring the correlation header
-  is preserved on error responses (including `500 Internal Server Error`).
-- **Isolation:** Each asynchronous request executes in its own storage context.
-  Concurrent requests never see each other's state.
+| Concern             | Contract                                                                                                                                                                                                                      |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Provider lifetime   | With the module enabled, the ambient context supplies the key for `Scope.REQUEST` resolution. A request-scoped provider is cached for that request. The platforms can also resolve scoped HTTP providers without this module. |
+| Error responses     | The platform sets the correlation header within the request lifecycle. The header remains available on error responses, including a default `500` Problem Details response.                                                   |
+| Concurrent requests | Each asynchronous request gets its own store and its own values.                                                                                                                                                              |
+
+Run `bun test packages/core/src/hooks/request-context.spec.ts packages/platform-elysia/src/request-context/request-context.spec.ts` to verify request isolation and correlation behavior. See the [core package](../../packages/core/README.md) and [dependency injection guide](./dependency-injection.md).

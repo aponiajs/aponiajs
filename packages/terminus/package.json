@@ -1,6 +1,6 @@
 {
   "name": "@aponiajs/terminus",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Nest-compatible Terminus health checks and indicators for AponiaJS.",
   "keywords": [
     "aponia",

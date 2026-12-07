@@ -1,31 +1,26 @@
 # Build
 
-Application structure, the module graph, and the runtime pieces every AponiaJS
-application composes. Read this category when designing a module boundary,
-choosing where a provider belongs, or wiring a lifecycle, configuration, or
-testing concern.
+Use these guides when you need to organize an AponiaJS application, share a dependency across features, or add behavior to the request lifecycle. For a first application, follow the [learning path](../learn/README.md).
 
 ## When to read what
 
-| Page                                                  | Answers                                                                      |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------- |
-| [Architecture and style](./architecture-and-style.md) | How an application and the framework are laid out, named, and reviewed       |
-| [Dependency injection](./dependency-injection.md)     | Tokens, visibility, providers, and the error codes raised on failure         |
-| [Configuration](./configuration.md)                   | Declaring configuration, validating it once at boot, and injecting the value |
-| [Lifecycle](./lifecycle.md)                           | The five provider hooks, shutdown, and the readiness and liveness probes     |
-| [Request context](./request-context.md)               | Per-request async local storage, request identifiers, and injectable context |
-| [Execution enhancers](./enhancers.md)                 | Guards, interceptors, and exception filters on a route's hooks               |
-| [Logging](./logging.md)                               | Logger configuration and the bootstrap log lines                             |
-| [Testing an application](./testing.md)                | Exercising a real application through `application.handle` and the test kit  |
-| [Compiler invariants](./invariants.md)                | Scoped lifetimes, borrow views, typestate, and linear consumption            |
-| [Files](./files.md)                                   | Uploaded files, named downloads, and serving static assets                   |
-| [Views and HTML templates](./views.md)                | Blade layouts, sections, components, props, and shared data                  |
-| [Migrating from NestJS](./migrating-from-nest.md)     | The package, authoring, validation, error, and CLI mapping from NestJS       |
+| Page                                                  | Use it to                                                                                         |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| [Architecture and style](./architecture-and-style.md) | Decide where a feature belongs, how to name its files, and which framework package owns a change. |
+| [Dependency injection](./dependency-injection.md)     | Register a provider, share it across module boundaries, or diagnose a failed lookup.              |
+| [Configuration](./configuration.md)                   | Validate environment values at startup and make the result available to services.                 |
+| [Lifecycle](./lifecycle.md)                           | Initialize resources, close them in order, and report readiness and liveness.                     |
+| [Request context](./request-context.md)               | Carry a request identifier or other request-local data through asynchronous work.                 |
+| [Execution enhancers](./enhancers.md)                 | Run guards, interceptors, filters, pipes, or middleware around a handler.                         |
+| [Logging](./logging.md)                               | Configure the logger and identify where a startup or request failure was reported.                |
+| [Testing an application](./testing.md)                | Send a request to a booted application and replace dependencies in tests.                         |
+| [Compiler invariants](./invariants.md)                | Limit access to temporary resources, coordinate shared state, or enforce valid state transitions. |
+| [Files](./files.md)                                   | Accept an upload, return a named download, or serve static assets.                                |
+| [Views and HTML templates](./views.md)                | Render HTML with Blade layouts, sections, components, props, and shared data.                     |
+| [Migrating from NestJS](./migrating-from-nest.md)     | Move one feature at a time and check differences in boot, validation, and tooling.                |
 
 ## Start here
 
-Read [Architecture and style](./architecture-and-style.md) first, then
-[dependency injection](./dependency-injection.md). The remaining pages follow
-the capability an application is adding.
+Start with [Architecture and style](./architecture-and-style.md) to place a feature and [Dependency injection](./dependency-injection.md) to connect it to the rest of the application. For the platform choice and deployment adapters, see [HTTP platforms and delivery adapters](../platforms/adapters.md).
 
 Return to the [documentation index](../README.md).

@@ -1,100 +1,115 @@
 # Devtools
 
-`@aponiajs/devtools` serves a read-only view of what a running AponiaJS
-application is: the graph it compiled, the routes it serves, the stages each
-route runs, the lines it logged, and the requests it answered. It is a leaf
-package an application opts into on purpose; nothing in the framework depends on
-it.
+Inspect a running AponiaJS application when you need to find a route, check its
+pipeline, or understand what the module graph contains. `@aponiajs/devtools`
+adds read-only diagnostics under `/__devtools` on the application's own HTTP
+server. Enable it explicitly and restrict who can reach the surface.
 
 ## Use it
 
-```ts
-import { Module } from "@aponiajs/common";
-import { DevtoolsModule } from "@aponiajs/devtools";
+Install the package in an existing AponiaJS application.
 
-@Module({
-  imports: [DevtoolsModule.forRoot({ enabled: Bun.env.NODE_ENV !== "production" })],
-})
-export class AppModule {}
+```bash
+bun add @aponiajs/devtools
 ```
 
-The surface answers under `/__devtools` on the address the application already
-answers on, so it is reachable wherever the application is and it answers
-through `application.handle(new Request(...))` as well as `listen()`. There is
-no second server and no port option.
+Import `DevtoolsModule.forRoot` before booting the application. This example
+uses an in-process request to look up one compiled route with request capture
+and system logging disabled.
 
-`enabled: false` is an inert module: no provider, no controller, and therefore
-no route. The framework never reads an environment variable to choose its own
-behaviour; registration is the opt-in and `enabled` is the switch.
+```ts
+import { Controller, Get, Module } from "@aponiajs/common";
+import { DevtoolsModule } from "@aponiajs/devtools";
+import { AponiaFactory } from "@aponiajs/platform-elysia";
+
+@Controller("widgets")
+class WidgetsController {
+  @Get()
+  list(): string {
+    return "ok";
+  }
+}
+
+@Module({
+  imports: [DevtoolsModule.forRoot({ enabled: Bun.env.NODE_ENV !== "production", capture: false })],
+  controllers: [WidgetsController],
+})
+export class AppModule {}
+
+const application = await AponiaFactory.create(AppModule, { logger: false });
+const response = await application.handle(new Request("http://localhost/__devtools/routes"));
+console.log(response.status, await response.text());
+await application.close();
+```
+
+Run the file with `bun run src/main.ts` in development. The response is `200`
+and the JSON route list includes `GET /widgets`. With `NODE_ENV=production`
+the example returns `404`. That environment check belongs to the registration
+above. `enabled: false` leaves the module inert, with no provider or controller.
+If you call `listen()`, use the same address and port as the application to
+open `/__devtools` in a browser.
 
 ## Endpoints
 
-| Path                   | Answers                                                            |
-| ---------------------- | ------------------------------------------------------------------ |
-| `/__devtools`          | the HTML page                                                      |
-| `/__devtools/meta`     | contract version, the boot release, artifact stamps                |
-| `/__devtools/graph`    | the compiled modules, providers, controllers, routes, and gateways |
-| `/__devtools/routes`   | every compiled plan and callback route the boot recorded           |
-| `/__devtools/flow`     | each route's stages and filters                                    |
-| `/__devtools/aot`      | the build verdict for the project, when the record carries one     |
-| `/__devtools/logs`     | the bounded log stream, read from a cursor                         |
-| `/__devtools/requests` | the bounded request record, read from a cursor                     |
+| Path                   | Returns                                                                                                    |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `/__devtools`          | An HTML page for inspecting the application                                                                |
+| `/__devtools/meta`     | The contract version, boot release, and artifact stamps                                                    |
+| `/__devtools/graph`    | The compiled modules, providers, controllers, routes, and gateways                                         |
+| `/__devtools/routes`   | Compiled route plans and callback routes that boot recorded                                                |
+| `/__devtools/flow`     | The stages and filters for each recorded route                                                             |
+| `/__devtools/aot`      | The ahead-of-time build verdict when the record includes one                                               |
+| `/__devtools/logs`     | The bounded log stream, read from a cursor when a recordable logger is available. Returns `404` otherwise. |
+| `/__devtools/requests` | The bounded request history, read from a cursor                                                            |
 
-Every endpoint is a `GET`. A path the surface does not own is `404`; a non-`GET`
-request through the router is also `404`, because the surface mounts explicit
-routes rather than a wildcard. `handleDevtoolsRequest`, the dispatcher behind the
-mount, still answers `405` for a non-`GET` request when it is handed one
-directly.
+Every endpoint is a `GET`. An unknown path or another HTTP method sent through
+the router returns `404`. A direct call to `handleDevtoolsRequest` with another
+HTTP method returns `405`.
 
 ## Options
 
-| Option      | Meaning                                                                                                                                                                              |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `enabled`   | whether the surface mounts at all                                                                                                                                                    |
-| `authorize` | a predicate run before every endpoint; `false` answers `401` with `cache-control: no-store` and no handler runs                                                                      |
-| `logger`    | the logger whose lines `/logs` records. Pass the object the factory received; `false` or omitted publishes no stream                                                                 |
-| `capture`   | what `/requests` records: `enabled`, `headers`, `body`, `bodyLimit`, `redact`. `false` is shorthand for `{ enabled: false }` and still serves `/requests`, answering an empty record |
+Configure access and capture before mounting the surface. Without an
+`authorize` predicate, Devtools allows requests that reach the controller.
+Request capture can include headers and body text, so limit what you keep to
+what you need for investigation.
+
+| Option      | Effect                                                                                                                                                                           |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`   | Mounts the surface when true.                                                                                                                                                    |
+| `authorize` | Runs before each endpoint handler. Returning `false` produces `401` with `cache-control: no-store`.                                                                              |
+| `logger`    | Pass the same logger object you gave the factory to select it explicitly. Omitting this option uses an observed system logger when available. Set `false` to disable the stream. |
+| `capture`   | Controls `enabled`, `headers`, `body`, `bodyLimit`, and header names to `redact`. Set `false` to keep `/requests` available with an empty history.                               |
 
 ## How it is neutral
 
-The surface is a controller and the request record is a
-`RequestLifecycleHook` (`onRequest`, `onResponse`, `onError`). Every payload is
-projected from the neutral boot record the platform publishes — compiled plans,
-callback routes, global enhancers, interceptor halves, and gateway plans — so the
-same registration answers the same way on `@aponiajs/platform-elysia`,
-`@aponiajs/platform-hono`, `@aponiajs/platform-h3`, and the Web Fetch serverless
-handler. No source file imports a platform package, and
-`scripts/plugin-standard.spec.ts` holds that.
+The HTTP surface is a controller. A `RequestLifecycleHook` uses `onRequest`,
+`onResponse`, and `onError` to record requests. The platform publishes a shared
+boot record with compiled route plans, callback routes, global enhancers,
+interceptor halves, and gateway plans. The diagnostics read that record.
 
-`test/platform-parity.spec.ts` in the package boots the same registration on all
-four and asserts the same statuses, contract version, route list, HTML page, and
-`404` for an unknown path.
+The same registration works on Elysia, Hono, H3, and the serverless Web Fetch
+handler. The platform parity test checks statuses, the contract version, the
+route list, the HTML page, and unknown paths on each. The plugin standard guard
+checks that the package imports no platform runtime. [Platform parity](../platforms/platform-parity.md)
 
 ## Documented degradations
 
-These are stated rather than hidden, and none of them branches on a platform
-name — each is a fact of the neutral record:
+- `/flow` lists compiled validation, guards, interceptor halves, binding,
+  handler, and filters. Native hooks supplied by a plugin, including `derive`,
+  `resolve`, `transform`, `beforeHandle`, and `afterHandle`, are outside the
+  boot record.
+- `/routes` and `/flow` cover compiled plans and recorded callback routes.
+  Routes attached directly to the native application are outside that record.
+- The request history stores captured bodies as received text. The module's
+  lifecycle hook supplies no `store` or request-scoped `state` snapshots.
+- Failure records use the response's available error message or the platform's
+  mapped exception message when available. Otherwise the entry reports the
+  status.
+- Use one registration per application. Enabled registrations share a fixed
+  module identity. Importing two raises `DUPLICATE_MODULE`.
 
-- **Contributed native hooks are not reported.** A plugin's own `derive`,
-  `resolve`, native `transform`, `beforeHandle`, or `afterHandle` contribution is
-  not part of the neutral boot record. `/flow` publishes a route's compiled plan
-  stages — validation, guards, interceptor halves, binding, handler, filters —
-  and no contributed-hook stage.
-- **Routes mounted outside the graph are not reported.** `/routes` and `/flow`
-  describe the plans and callback routes the boot recorded. A route registered
-  directly on a native application is absent, and `/routes` no longer reads a
-  native route table.
-- **A non-`GET` request through the router answers `404`.** Mounting explicit
-  routes replaces the dispatcher's `405` on that path; the dispatcher itself
-  still answers `405`.
-- **Request bodies are stored as the text that arrived**, not as the parsed
-  value. `store` and request-scoped `state` snapshots are not recorded.
-- **A mapped exception's message appears when the platform publishes one.** The
-  neutral record carries `mappedExceptions` where the boot has it; the failure
-  entry otherwise states the status and no message.
-- **Two registrations under distinct keys** are two graph nodes; each serves the
-  surface at the same prefix, so the boot refuses the duplicate route. One
-  registration per application is the supported shape.
+Devtools requires the platform's `http` capability. A platform without it
+refuses the registration with `UNSUPPORTED_PLATFORM_FEATURE`.
 
 ## Verification
 
@@ -104,11 +119,12 @@ bunx --bun vp test packages/devtools/test
 bun run --cwd examples/devtools test
 ```
 
-The Bun lane boots real applications and drives the surface through
-`application.handle`; the Vite+ lane pins the published types.
+The Bun lane boots applications and drives requests through `application.handle`.
+The Vite+ lane checks the published types.
 
 ## Related
 
+- [Package README](../../packages/devtools/README.md)
 - [Devtools chapter](../learn/14-devtools.md)
 - [Platform parity](../platforms/platform-parity.md)
 - [Plugin package authoring](../tooling/plugin-packages.md)

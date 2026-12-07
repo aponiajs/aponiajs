@@ -1,27 +1,28 @@
 # Services
 
-Opt-in service packages an application registers in its module graph. Read this
-category when adding authentication, persistence, messaging,
-or a served protocol. Each page states the contract the package
-enforces and the store or transport the application still owns.
+Add a service package when an AponiaJS application needs to protect a route,
+store data, run background work, exchange messages, or serve a protocol. Each
+package is opt-in. The guides show where to register it and which storage,
+transport, or deployment decisions belong to the application.
 
 ## When to read what
 
-| Page                                          | Answers                                                                |
-| --------------------------------------------- | ---------------------------------------------------------------------- |
-| [Authentication and authorization](./auth.md) | Bearer JWT, OIDC discovery, refresh rotation, revocation, and guards   |
-| [Jobs and the outbox](./queues.md)            | In-process jobs, retries, dead letters, and the transactional outbox   |
-| [Database](./database.md)                     | The Drizzle boundary, repositories, and ordered SQL migrations         |
-| [GraphQL](./graphql.md)                       | A neutral GraphQL endpoint, its validated path, and injected resolvers |
-| [Microservices](./microservices.md)           | Message patterns, CBOR client and server, and optional broker adapters |
-| [Model Context Protocol (MCP)](./mcp.md)      | Endpoint policy, the official SDK server, and the session lifecycle    |
-| [OpenAPI](./openapi.md)                       | Serving a document for an application's routes and what it reflects    |
-| [Devtools](./devtools.md)                     | The opt-in API served on the application's own route table             |
+| Page                                          | Read it to                                                                                                                                             |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [Authentication and authorization](./auth.md) | Protect a route with bearer tokens, roles, and permissions. Configure OpenID Connect, refresh rotation, or revocation when the application needs them. |
+| [Jobs and the outbox](./queues.md)            | Run work in the application process, retry failed jobs, and deliver recorded messages in order.                                                        |
+| [Database](./database.md)                     | Register a Drizzle client, group writes in a transaction, and apply SQL migrations in order.                                                           |
+| [GraphQL](./graphql.md)                       | Mount a GraphQL Yoga endpoint and resolve fields through injected services.                                                                            |
+| [Microservices](./microservices.md)           | Dispatch a request or event to a controller and choose an in-process or broker transport.                                                              |
+| [Model Context Protocol (MCP)](./mcp.md)      | Expose tools, resources, and prompts over HTTP or standard input and output.                                                                           |
+| [OpenAPI](./openapi.md)                       | Publish a document that describes the application's compiled HTTP routes.                                                                              |
+| [Devtools](./devtools.md)                     | Inspect the module graph, routes, logs, and request history during development.                                                                        |
 
 ## Start here
 
-Read [Authentication and authorization](./auth.md) for the request-scoped
-security model, then the page for the service being added. Every page names the
-store or transport the application must supply beyond one instance.
+If this is your first feature package, see how a module makes providers visible
+before importing a registration. For HTTP services, check the platform and
+capability requirements before deploying. [Modules](../learn/03-modules.md) ·
+[Platform parity](../platforms/platform-parity.md)
 
 Return to the [documentation index](../README.md).

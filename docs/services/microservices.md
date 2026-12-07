@@ -1,52 +1,63 @@
 # Microservices
 
-An Aponia application can answer messages beside its HTTP routes. A controller
-method decorated with `@MessagePattern()` answers a request; `@EventPattern()`
-observes an event. The boot compiles both into one immutable handler table, and
-a transport delivers messages to it.
+Use a message handler when another component needs to request data or notify
+your service of an event over a transport. In AponiaJS, `@MessagePattern()`
+handles a request and returns a reply. `@EventPattern()` handles an event.
+Elysia's `AponiaFactory` compiles the handlers at startup and connects the
+configured transports. The application owns broker provisioning and access
+policy.
+
+Install the package. Start with the in-memory transport to check both handlers
+in one process before connecting a broker.
+
+```bash
+bun add @aponiajs/microservices
+```
 
 ```ts
 import { Controller, EventPattern, MessagePattern, Module, Payload } from "@aponiajs/common";
+import { InMemoryTransport } from "@aponiajs/microservices";
 import { AponiaFactory } from "@aponiajs/platform-elysia";
-import { createMicroserviceServer, natsTransport } from "@aponiajs/microservices";
 
 @Controller("orders")
 class OrdersController {
   @MessagePattern("orders.findOne")
   findOne(@Payload("id") id: string) {
-    return this.orders.findById(id);
+    return { id, found: true };
   }
 
   @EventPattern("orders.created")
-  created(@Payload("id") id: string) {
-    this.audit.record(id);
+  created(@Payload("id") id: string): void {
+    console.log(`Recorded order ${id}`);
   }
 }
 
 @Module({ controllers: [OrdersController] })
 class AppModule {}
 
-const server = createMicroserviceServer({
-  transport: natsTransport({ servers: ["nats://127.0.0.1:4222"] }),
-  subscriptions: [{ destination: "orders.requests", consumerGroup: "orders" }],
-  target: "orders",
-  replyDestinations: ["orders.replies.orders-1"],
-});
-
+const transport = new InMemoryTransport();
 const application = await AponiaFactory.create(AppModule, {
-  microservices: [server],
+  logger: false,
+  microservices: [transport],
 });
+console.log(await transport.send("orders.findOne", { id: "42" }));
+await transport.emit("orders.created", { id: "42" });
+await application.close();
 ```
 
-Handlers are ordinary controller instances and inject services the same way
-HTTP handlers do. A handler receives the whole payload by default, or the
-property `@Payload("key")` names. Patterns accept a number and are normalized
-with `String()`, so `@MessagePattern(7)` answers `send(7)`.
+Run the file with `bun run src/main.ts`. The request returns
+`{ id: "42", found: true }` and the event handler prints `Recorded order 42`.
+The methods can inject providers through their controller's constructor.
+A handler can receive the whole payload or bind a single property with
+`@Payload("key")`. Numeric patterns use their string form, so
+`@MessagePattern(7)` answers `send(7)`. A request for an unregistered request
+pattern fails with `UNKNOWN_MESSAGE_PATTERN`.
 
 ## Two layers
 
-The application boot accepts a `MicroserviceTransport` from
-`@aponiajs/common`:
+Pass a `MicroserviceTransport` from `@aponiajs/common` to the application.
+The immutable handler table is compiled once per boot. The boot hands the
+transport a dispatcher through `subscribe` and calls `close` during shutdown.
 
 ```ts
 interface MicroserviceTransport {
@@ -56,21 +67,18 @@ interface MicroserviceTransport {
 }
 ```
 
-`@aponiajs/microservices` implements that contract twice. `InMemoryTransport`
-serves one process. `createMicroserviceServer` wraps a broker `Transport` — an
-SDK-neutral seam with `connect`, `publish`, `subscribe`, and `close` — and adds
-envelope decoding, target checks, reply allowlists, in-flight limits, and
-settlement decisions. `createMicroserviceClient` wraps the same seam and adds
-correlation, timeouts, and pending-call bounds.
-
-The broker seam is deliberately smaller than the boot contract: a client and a
-server share one adapter, while each application owns its own boot transport.
-An adapter publishes and receives bytes, nothing more.
+`InMemoryTransport` implements the boot contract directly. For a broker,
+`createMicroserviceServer` implements the boot contract by wrapping a broker
+`Transport`. The broker seam connects, publishes bytes, subscribes, and closes.
+The server adds envelope decoding, target checks, reply allowlists, in-flight
+limits, and settlement decisions. `createMicroserviceClient` uses the same
+broker seam and adds reply correlation, timeouts, and pending-call bounds.
 
 ## Wire contract
 
-Every message is a CBOR v1 envelope with strict keys, a 1 MiB limit, depth 32,
-and a 100,000-item bound:
+Broker messages use Concise Binary Object Representation (CBOR) v1 envelopes.
+An envelope accepts only the declared keys, up to 1 MiB, 32 nesting levels, and
+100,000 items.
 
 ```ts
 type Outbound =
@@ -93,17 +101,34 @@ type Outbound =
     };
 ```
 
-A reply names the request identifier and carries either `value` or a
-`{ code, message }` failure. The client accepts only a reply whose identifier
-is pending, so an unrelated or duplicated delivery is acknowledged and
-discarded. The server answers a malformed request with
-`INVALID_MICROSERVICE_ENVELOPE` only when its identifier and reply destination
-are readable and the destination is allowed.
+A reply matches the request ID and carries a `value` or a `{ code, message }`
+failure. The client acknowledges and discards replies whose IDs are no longer
+pending. For a malformed request, the server can return
+`INVALID_MICROSERVICE_ENVELOPE` if it can read the request ID and the reply
+destination and that destination is allowed.
 
 ## Request and reply
 
+To run the same controller across processes, start a NATS server and install
+its SDK with `bun add nats`. Keep the controller, `AppModule`, and factory
+import from the first example. Replace the `InMemoryTransport` import and the
+code after `AppModule` with the server and client below. The client and server
+also work from separate processes with the same destinations.
+
 ```ts
-import { createMicroserviceClient } from "@aponiajs/microservices";
+import {
+  createMicroserviceClient,
+  createMicroserviceServer,
+  natsTransport,
+} from "@aponiajs/microservices";
+
+const server = createMicroserviceServer({
+  transport: natsTransport({ servers: ["nats://127.0.0.1:4222"] }),
+  subscriptions: [{ destination: "orders.requests", consumerGroup: "orders" }],
+  target: "orders",
+  replyDestinations: ["orders.replies.orders-1"],
+});
+const application = await AponiaFactory.create(AppModule, { microservices: [server] });
 
 const client = createMicroserviceClient({
   transport: natsTransport({ servers: ["nats://127.0.0.1:4222"] }),
@@ -114,25 +139,27 @@ const client = createMicroserviceClient({
 });
 
 await client.connect();
-const order = await client.send("orders.findOne", { id: "42" });
+console.log(await client.send("orders.findOne", { id: "42" }));
 await client.emit("orders.created", { id: "42" });
+await client.close();
+await application.close();
 ```
 
-`send` returns the handler's value and rejects with `MicroserviceCallError`
-when the reply fails, the request times out, the client has no pending capacity,
-or the transport cannot publish. `emit` waits only for the broker to accept the
-event; a broker event has no response.
+`send` returns the handler's value and rejects with `MicroserviceCallError` for
+a failed reply, a timeout (`MICROSERVICE_REQUEST_TIMEOUT`), a full pending-call
+queue (`MICROSERVICE_CLIENT_OVERLOADED`), or a publish failure. `emit` resolves
+when the adapter completes its publish operation. The event handler sends no
+reply, so `emit` gives no confirmation that the handler ran.
 
-The client subscribes to `replySubscription` when a broker separates the reply
-publication destination from the subscription that receives it. Google Pub/Sub
-is the case that needs it: `replyTo` names the reply topic, and
-`replySubscription` names this client's own subscription.
+Set `replySubscription` when the broker publishes and consumes replies through
+different resources. In Google Pub/Sub, `replyTo` names the topic and
+`replySubscription` names this client's subscription to that topic.
 
 ## Adapters
 
-Each broker SDK is an optional peer. Install the framework package and only the
-SDK the service uses; a missing peer fails at `connect` with
-`MICROSERVICE_TRANSPORT_UNAVAILABLE` and names the package.
+Install the SDK for the adapter you choose. Each is an optional peer. A missing
+peer raises `MICROSERVICE_TRANSPORT_UNAVAILABLE` when `connect` runs and reports
+the missing package.
 
 | Factory                    | Transport           | SDK                    |
 | -------------------------- | ------------------- | ---------------------- |
@@ -146,73 +173,73 @@ SDK the service uses; a missing peer fails at `connect` with
 | `azureServiceBusTransport` | `azure-service-bus` | `@azure/service-bus`   |
 | `grpcTransport`            | `grpc`              | `@grpc/grpc-js`        |
 
-Every adapter validates its own options before a connection opens, loads its SDK
-only inside `connect`, tracks its subscriptions, and is terminal after
-`close`. Connection strings, credentials, payloads, and SDK causes never reach
-an error message or a structured detail.
+Adapters validate options before opening a connection and load their SDKs in
+`connect`. Their errors omit connection strings, credentials, payloads, and SDK
+causes. Choose a transport based on its delivery and settlement behavior.
 
-Broker behavior differs where the protocol does:
-
-- MQTT uses QoS 1 with a persistent session and cannot acknowledge manually;
-  the SDK settles a delivery when its message event is handled.
-- RabbitMQ maps a `nack` to requeue and uses publisher confirms.
-- Kafka commits the next offset only after a reply is published. A `nack`
-  pauses the partition without committing past the failure; the lane resumes
-  after restart. Topics must pre-exist.
+- MQTT uses quality of service (QoS) 1 and a persistent session. The SDK
+  settles deliveries when it handles the message event.
+- RabbitMQ requeues a negatively acknowledged (`nack`) delivery and uses
+  publisher confirms.
+- Kafka commits the next offset after a reply is published. A `nack` pauses
+  the partition without committing its offset. The partition resumes on
+  restart. Create topics before connecting.
 - Redis Streams acknowledges with `XACK` and reclaims stale pending entries
-  with `XAUTOCLAIM`. Envelopes are base64 in stream fields because Redis
-  returns bulk strings as text.
-- SQS long-polls and deletes after a reply; a `nack` makes the message visible
-  immediately. The 256 KiB SQS limit applies.
-- Pub/Sub publishes to a topic and consumes a subscription; ack follows a
-  successful reply and nack returns the delivery.
-- Service Bus completes or abandons a peek-lock message and renews the lock
-  while the handler runs.
-- gRPC is a direct connection rather than a broker: one transport hosts the
-  generic Aponia service with `listen` and the other dials it with `address`.
-  A client publishes with the unary `Publish` and receives with a
-  server-streaming `Subscribe`; replies travel back over that stream.
+  with `XAUTOCLAIM`. It encodes envelope bytes as base64 text in stream fields.
+- Amazon Simple Queue Service (SQS) long-polls and deletes a message after a
+  reply. A `nack` makes it immediately visible again. The adapter uses a
+  256 KiB limit.
+- Pub/Sub publishes to a topic and receives through a subscription. A
+  successful reply triggers an acknowledgement. A `nack` returns the delivery.
+- Azure Service Bus completes or abandons a peek-lock message. It renews the
+  lock while the handler runs.
+- gRPC connects directly. Configure `listen` on the service host and `address`
+  on the peer. The client publishes with unary `Publish` and receives replies
+  over the server-streaming `Subscribe` call.
 
-The framework never provisions topics, queues, exchanges, subscriptions, or
-dead-letter queues. Cloud reply destinations are operator-provisioned, and each
-client should own a distinct reply destination.
+Provision topics, queues, exchanges, subscriptions, and dead-letter resources
+before deployment. Give each cloud client its own reply destination.
 
 ## Targets and isolation
 
-`target` separates services that share a broker. A server answers a request
-only when the envelope names its target; it replies
-`INVALID_MICROSERVICE_MESSAGE` for another target. An event for another target
-is dropped without invoking a handler.
+Set `target` when services share a broker so a server can check the intended
+recipient before dispatch. A request for another target receives
+`INVALID_MICROSERVICE_MESSAGE`. An event for another target is discarded.
 
-`replyDestinations` is an exact allowlist. When it is set, the server publishes
-a reply only to a member, so a producer cannot redirect answers to an arbitrary
-queue. Deployments that accept untrusted producers should always set it.
-`consumerGroup` maps to a NATS queue group, an MQTT shared subscription, a
-Kafka or Redis consumer group, or a Pub/Sub subscription identity. Events are
-load-balanced, never broadcast.
+Set `replyDestinations` to the exact names the server may reply to, especially
+when producers are outside your trust boundary. `consumerGroup` maps to NATS
+queue groups, MQTT shared subscriptions, Kafka and Redis consumer groups, or
+Pub/Sub subscription identities. Grouped events are load-balanced.
 
 ## Lifecycle
 
-The boot starts transports after all providers and controllers exist and after
-`onApplicationBootstrap`, so the first message cannot reach a half-built graph.
-`application.close()` closes transports after the native server stops and before
-module-destroy hooks. A transport that refuses to start fails the boot, and the
-transports already started are closed first.
+Transports start after providers, controllers, and `onApplicationBootstrap`
+finish. A start failure aborts the boot and closes transports that already
+started. `application.close()` closes transports after the native server stops
+and before module-destroy hooks.
 
-A broker transport is terminal after `close`: a second `connect` refuses with
-`MICROSERVICE_TRANSPORT_UNAVAILABLE`. `InMemoryTransport` is reusable after its
-application ends.
+After closing a broker transport, create a fresh one for the next connection.
+Reconnecting the closed instance raises `MICROSERVICE_TRANSPORT_UNAVAILABLE`.
+An `InMemoryTransport` can be reused once its application closes.
 
 ## Security and limits
 
-Authentication, authorization, and payload validation belong to the service,
-not to the envelope. A transport accepts what its broker accepted; a service
-that accepts untrusted producers must authorize before dispatch and should
-validate each handler's input.
+Authorize producers before dispatch and validate each handler's input. The
+message envelope defines a wire format. Access control belongs to the broker
+and the application.
 
-Defaults are a `default` target, 10-second connect, 30-second request timeout,
-1 MiB envelope, 1,000 in-flight messages, 1,000 pending calls, and a 5-second
-close budget. No adapter claims exactly-once delivery, transactions, managed
-dead-letter routing, or global ordering. Only decorated controllers contribute
-handlers; a controller declared through the low-level descriptor API carries no
-message metadata.
+Defaults are the `default` target, a 10-second connection timeout, a
+30-second request timeout, a 1 MiB envelope, 1,000 in-flight deliveries,
+1,000 pending calls, and a 5-second server close budget. Delivery semantics
+follow the transport. Treat duplicate delivery as possible and use the broker
+for any dead-letter routing or ordering guarantees it supports. Only decorated
+controllers contribute message metadata to the handler table.
+
+## Verification
+
+```bash
+bun test packages/microservices
+```
+
+[Package README](../../packages/microservices/README.md) ·
+[Jobs and the Outbox](./queues.md) · [Platform parity](../platforms/platform-parity.md)

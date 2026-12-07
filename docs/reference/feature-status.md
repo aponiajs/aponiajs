@@ -1,81 +1,60 @@
 # Feature Status
 
-This page records the completeness of each package in the `1.0.0` (`latest`)
-release. A feature is complete only when its package, public API, Bun tests
-(and Vite+ conformance when the package ships a runtime import surface),
-documentation, and release manifest all exist. Complete describes the
-implementation and its test lanes; distributed stores (`@aponiajs/redis`,
-`@aponiajs/database`) or external brokers should still be backed appropriately
-for production workloads.
+Use this page to check whether a package has a complete implementation and which deployment capabilities you must supply. For publication status and install commands, see the [package catalog](./packages.md).
 
-All 39 publishable packages ship together under `1.0.0` (`latest`). See
-[Packages](./packages.md) for the complete package catalog and install commands.
+A package is **Complete** when it has a public interface, Bun tests, documentation, and a release manifest. Framework runtime packages also have Vite+ conformance tests. Bun tooling tests cover the CLI, the schematic collection, and the `create-aponia` entrypoint. For production, provision and operate the Redis instances, databases, and brokers your application uses.
 
-The delivery adapter `@aponiajs/nitro`
-is complete and superseded: it translates a runtime envelope to
-`application.handle` and add no routing. Nitro is a delivery adapter rather than
-a platform because it owns its server; boot on `@aponiajs/platform-h3` beside
-it.
+`@aponiajs/nitro` is a complete delivery adapter for an existing application. It forwards the runtime request to `application.handle` and leaves routing to the booted platform. For new applications on Nitro, boot directly on `@aponiajs/platform-h3`. See [Runtime adapters](../platforms/adapters.md) and [Deployment](../operations/deployment.md).
 
-| Package                     | Status   | Evidence                                                                         |
-| --------------------------- | -------- | -------------------------------------------------------------------------------- |
-| `@aponiajs/common`          | Complete | decorators, descriptors, tokens, errors, WebSockets                              |
-| `@aponiajs/compiler`        | Complete | scoped lifetimes, borrow views, typestate, linear consumption                    |
-| `@aponiajs/core`            | Complete | graph, visibility, scopes, container                                             |
-| `@aponiajs/platform-elysia` | Complete | routes, validation, enhancers, gateways, versioning                              |
-| `@aponiajs/platform-h3`     | Complete | H3 host over the shared kernel                                                   |
-| `@aponiajs/platform-hono`   | Complete | Hono host over the shared kernel                                                 |
-| `@aponiajs/cli`             | Complete | project and resource generators, library check, MCP                              |
-| `@aponiajs/schematics`      | Complete | Nest-shaped collection, schemas, factories, copied templates                     |
-| `create-aponia`             | Complete | `bun create aponia` entrypoint                                                   |
-| `@aponiajs/testing`         | Complete | test applications, overrides, teardown                                           |
-| `@aponiajs/devtools`        | Complete | opt-in page, routes, requests, MCP                                               |
-| `@aponiajs/openapi`         | Complete | registered document and validated metadata                                       |
-| `@aponiajs/cors`            | Complete | registered policy and validated configuration                                    |
-| `@aponiajs/cron`            | Complete | registered scheduler and validated jobs                                          |
-| `@aponiajs/graphql`         | Complete | registered endpoint and injected schema factory                                  |
-| `@aponiajs/mcp`             | Complete | official SDK endpoint, validated policy, request gate, session lifecycle         |
-| `@aponiajs/cache`           | Complete | bounded cache, TTL, store contract                                               |
-| `@aponiajs/events`          | Complete | in-process events and listeners                                                  |
-| `@aponiajs/http`            | Complete | SSRF-safe client and response validation                                         |
-| `@aponiajs/rate-limit`      | Complete | guard, fixed window, shared store contract                                       |
-| `@aponiajs/security`        | Complete | headers, CSP nonce, CSRF                                                         |
-| `@aponiajs/session`         | Complete | signed sessions and store contract                                               |
-| `@aponiajs/auth`            | Complete | JWT, OIDC, refresh rotation, revocation; in-memory stores in tests               |
-| `@aponiajs/queue`           | Complete | jobs, retries, dead letters, outbox, durable store contract                      |
-| `@aponiajs/database`        | Complete | Drizzle boundary, repositories, SQL migrations; SQLite and live PostgreSQL lanes |
-| `@aponiajs/compression`     | Complete | Brotli and gzip negotiation                                                      |
-| `@aponiajs/microservices`   | Complete | message patterns, CBOR client/server, nine broker adapters; six live-tested      |
-| `@aponiajs/view`            | Complete | Blade layouts, components, props, slots, and shared data                         |
-| `@aponiajs/serverless`      | Complete | Web Fetch and AWS Lambda adapters                                                |
-| `@aponiajs/nitro`           | Complete | Nitro 3 RC delivery adapter                                                      |
-| `@aponiajs/config`          | Complete | `.env` loading, variable expansion, `registerAs`, and schema validation          |
-| `@aponiajs/cqrs`            | Complete | `CommandBus`, `QueryBus`, `EventBus`, `@Saga`, and `AggregateRoot`               |
-| `@aponiajs/mapped-types`    | Complete | `PartialType`, `PickType`, `OmitType`, and `IntersectionType`                    |
-| `@aponiajs/serve-static`    | Complete | `ServeStaticModule` static file and SPA fallback serving                         |
-| `@aponiajs/terminus`        | Complete | `TerminusModule`, `HealthCheckService`, HTTP, memory, and disk health indicators |
-| `@aponiajs/metrics`         | Complete | Zero-dep Prometheus exposition, HTTP latency histograms, and runtime gauges      |
-| `@aponiajs/opentelemetry`   | Complete | `@opentelemetry/api` tracing, W3C `traceparent` propagation, and server spans    |
-| `@aponiajs/idempotency`     | Complete | `Idempotency-Key` deduplication, `409` conflict guard, and response replay       |
-| `@aponiajs/redis`           | Complete | Distributed Redis stores for cache, rate-limit, session, auth, idempotency, cron |
+| Package                     | Status   | Evidence                                                                                                                                  |
+| --------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `@aponiajs/common`          | Complete | Decorators, descriptors, injection tokens, errors, and WebSocket contracts                                                                |
+| `@aponiajs/compiler`        | Complete | Scoped lifetimes, borrow views, typestate machines, and linear consumption                                                                |
+| `@aponiajs/core`            | Complete | Module graph compilation, provider visibility, and dependency injection scopes                                                            |
+| `@aponiajs/platform-elysia` | Complete | Elysia routes, validation, enhancers, gateways, and versioning                                                                            |
+| `@aponiajs/platform-h3`     | Complete | H3 host backed by the shared framework kernel                                                                                             |
+| `@aponiajs/platform-hono`   | Complete | Hono host backed by the shared framework kernel                                                                                           |
+| `@aponiajs/cli`             | Complete | Project and resource generation, library checks, and MCP feature generation                                                               |
+| `@aponiajs/schematics`      | Complete | Nest-shaped collection, per-schematic schemas and factories, and copied templates                                                         |
+| `create-aponia`             | Complete | Project creation through the `bun create aponia` entrypoint                                                                               |
+| `@aponiajs/testing`         | Complete | Application test boots, provider overrides, and teardown                                                                                  |
+| `@aponiajs/devtools`        | Complete | Opt-in inspection of routes, requests, and diagnostics                                                                                    |
+| `@aponiajs/openapi`         | Complete | OpenAPI document mounted by registration with validated metadata                                                                          |
+| `@aponiajs/cors`            | Complete | Cross-origin request policy built from validated configuration                                                                            |
+| `@aponiajs/cron`            | Complete | Registered scheduler with validated job definitions                                                                                       |
+| `@aponiajs/graphql`         | Complete | GraphQL endpoint with a schema built by an injected factory                                                                               |
+| `@aponiajs/mcp`             | Complete | HTTP and standard input/output transports backed by the official SDK, request checks, and transport cleanup                               |
+| `@aponiajs/cache`           | Complete | Bounded cache, expiration, and a replaceable store                                                                                        |
+| `@aponiajs/events`          | Complete | Typed events and listeners within one process                                                                                             |
+| `@aponiajs/http`            | Complete | Outbound request destination checks and response validation                                                                               |
+| `@aponiajs/rate-limit`      | Complete | Fixed-window guard with a replaceable counter store                                                                                       |
+| `@aponiajs/security`        | Complete | Security headers, Content Security Policy nonces, and cross-site request forgery protection                                               |
+| `@aponiajs/session`         | Complete | Signed session identifiers and a replaceable session store                                                                                |
+| `@aponiajs/auth`            | Complete | JSON Web Tokens, OpenID Connect, refresh rotation, and revocation with in-memory stores in tests                                          |
+| `@aponiajs/queue`           | Complete | Jobs, retries, dead letters, a transactional outbox, and a durable store contract                                                         |
+| `@aponiajs/database`        | Complete | Drizzle integration, repositories, and migrations with SQLite and live PostgreSQL test lanes                                              |
+| `@aponiajs/compression`     | Complete | Response encoding negotiation for Brotli and gzip                                                                                         |
+| `@aponiajs/microservices`   | Complete | Message patterns, a Concise Binary Object Representation (CBOR) client and server, nine transport adapters, and six live transport checks |
+| `@aponiajs/view`            | Complete | Blade layouts, components, props, slots, and shared template data                                                                         |
+| `@aponiajs/serverless`      | Complete | Delivery adapters for Web Fetch and AWS Lambda                                                                                            |
+| `@aponiajs/nitro`           | Complete | Request forwarding for Nitro 3 release candidates                                                                                         |
+| `@aponiajs/config`          | Complete | `.env` loading, variable expansion, named configuration with `registerAs`, and schema validation                                          |
+| `@aponiajs/cqrs`            | Complete | `CommandBus`, `QueryBus`, `EventBus`, `@Saga`, and `AggregateRoot`                                                                        |
+| `@aponiajs/mapped-types`    | Complete | Data transfer object composition with `PartialType`, `PickType`, `OmitType`, and `IntersectionType`                                       |
+| `@aponiajs/serve-static`    | Complete | Static files and single-page application fallback through `ServeStaticModule`                                                             |
+| `@aponiajs/terminus`        | Complete | `TerminusModule`, `HealthCheckService`, and HTTP, memory, and disk health indicators                                                      |
+| `@aponiajs/metrics`         | Complete | Prometheus exposition, HTTP latency histograms, and runtime gauges without a Prometheus client dependency                                 |
+| `@aponiajs/opentelemetry`   | Complete | Server spans and W3C `traceparent` propagation through `@opentelemetry/api`                                                               |
+| `@aponiajs/idempotency`     | Complete | `Idempotency-Key` deduplication, `409` on conflicts, and response replay                                                                  |
+| `@aponiajs/redis`           | Complete | Shared Redis stores for cache, rate limits, sessions, authentication, idempotency, and cron locks                                         |
 
 ## Known gaps
 
-- Distributed queue brokers are optional peer adapters: `@aponiajs/microservices`
-  ships NATS, MQTT, RabbitMQ, Kafka, Redis Streams, SQS, Pub/Sub, and Service
-  Bus transports, and the framework never provisions their topics, queues, or
-  subscriptions. A SQLite outbox table ships as `SqliteOutboxStore`; draining it
-  into a broker is the application's relay, not the queue's.
-- Distributed revocation, refresh, session, rate-limit, cache, idempotency, and
-  cron lock stores are provided by `@aponiajs/redis` (opt-in); the built-in
-  default stores remain process-local.
-- MVC adapters for Express or Fastify are not provided; Elysia is the default
-  HTTP platform, and Hono, H3, and Nitro are first-class platforms beside it.
-- WebSocket transport extraction is not part of this release: gateways run on
-  every platform, through Elysia's native socket and through `hono/bun` or
-  `crossws` elsewhere, and Socket.IO namespaces, adapter-managed rooms, and
-  acknowledgement callbacks are not emulated on any of them.
-- MCP supports the `2024-11-05` through `2025-11-25` handshakes and
-  `server/discover`; full `2026-07-28` multi round-trip and cache-hint support
-  is not claimed.
-- `strictCodegen` remains opt-in rather than the default.
+- **Distributed queue brokers.** Messaging transports are optional. The operator provisions topics, queues, and subscriptions. `SqliteOutboxStore` persists outbox entries, and the application provides the relay when those entries must reach a broker. [Microservices](../services/microservices.md) · [Jobs and outbox](../services/queues.md)
+- **Shared stores.** Built-in stores are process-local. Register `@aponiajs/redis` stores to share revocations, refresh tokens, sessions, rate limits, cache, idempotency state, or cron locks across replicas. [Redis package guide](../../packages/redis/AGENTS.md)
+- **MVC adapters.** The HTTP platforms are Elysia, Hono, and H3. Express and Fastify applications need a migration to one of those platforms. [Runtime adapters](../platforms/adapters.md)
+- **WebSocket transport.** Each platform owns its upgrade path. Elysia uses its native WebSocket support, Hono uses `hono/bun`, and H3 uses `crossws`. The gateway protocol has no Socket.IO namespaces, adapter-managed rooms, or acknowledgement callbacks. A standalone production WebSocket transport is outside this release. [WebSockets](../platforms/websockets.md)
+- **Model Context Protocol revisions.** By default, the official server SDK negotiates legacy `initialize` handshakes from `2024-11-05` through `2025-11-25` and answers `server/discover` for modern clients. AponiaJS tests the `2025-06-18` handshake. Full `2026-07-28` multi-round-trip and cache-hint support is outside the documented framework contract. [Model Context Protocol](../services/mcp.md)
+- **Strict code generation.** Set `strictCodegen: true` in the Elysia factory options to fail bootstrap with `UNSAFE_CODE_GENERATION` when a compiled route cannot use a generated invoker. [CLI reference](../tooling/cli.md)
+
+Run `bun test scripts/feature-status.spec.ts scripts/docs-claims.spec.ts` to verify the package coverage and required status entries. See the [API reference](./api.md) for public package exports.

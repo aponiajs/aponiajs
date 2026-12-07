@@ -1,15 +1,220 @@
 # Migrating from NestJS
 
-AponiaJS keeps the authoring model Nest teaches — decorators, modules, providers,
-guards, interceptors, filters, pipes — and runs it on Elysia instead of Express
-or Fastify. Most application code moves by changing imports; the places it does
-not are listed below.
+Move one feature at a time. Keep its module and service boundaries, choose an AponiaJS platform, then update the route contracts and verify the feature through the managed application. Use the package and tooling mappings below for a standard application or a workspace.
+
+## Packages
+
+Start with the framework imports and the packages the first feature needs. Choose an equivalent by the responsibility it owns. Infrastructure such as an existing database client can stay behind the application's providers.
+
+| NestJS dependency or responsibility                      | AponiaJS entrypoint                                                                                                                                          |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@nestjs/common`                                         | `@aponiajs/common` for decorators and shared contracts.                                                                                                      |
+| `@nestjs/core`                                           | `@aponiajs/core` for the container and graph. Import the application factory from the platform.                                                              |
+| `@nestjs/platform-express` or `@nestjs/platform-fastify` | `@aponiajs/platform-elysia`, `@aponiajs/platform-hono`, or `@aponiajs/platform-h3`.                                                                          |
+| `@nestjs/config`                                         | `@aponiajs/config` for `.env`, namespaces, and `ConfigService`, or `provideConfiguration` from `@aponiajs/common` for direct injection of a validated value. |
+| `@nestjs/swagger`                                        | `@aponiajs/openapi`.                                                                                                                                         |
+| `@nestjs/terminus`                                       | `@aponiajs/terminus` for health indicators and aggregated checks. Use the `health: true` option for the platform's readiness and liveness probes.            |
+| `@nestjs/websockets`                                     | Gateway decorators in `@aponiajs/common` and socket types from the selected platform.                                                                        |
+| `@nestjs/bull` or `@nestjs/bullmq`                       | `@aponiajs/queue` for process-local jobs.                                                                                                                    |
+| TypeORM or Prisma                                        | Adapt the existing client behind a provider or use `@aponiajs/database` for Drizzle.                                                                         |
+
+See [Published packages](../reference/packages.md) for the full catalog and [@aponiajs/terminus](../../packages/terminus/README.md) for the health indicators.
+
+## Boot
+
+Replace the factory import in `main.ts` while keeping `AppModule` as the root. The managed factory compiles the graph and mounts the application before `listen()` opens a port.
+
+```ts
+import { AponiaFactory } from "@aponiajs/platform-elysia";
+import { AppModule } from "./app.module.ts";
+
+const app = await AponiaFactory.create(AppModule);
+await app.listen(3000);
+```
+
+After the boot succeeds, existing controller paths are available on port `3000`. During migration, a local duplicate registration fails with `DUPLICATE_PROVIDER`, and an unreachable dependency fails with `MISSING_PROVIDER`. Check the importing module and the provider's export first. See [Dependency injection](./dependency-injection.md#failures).
+
+Boot lowers decorated classes into frozen descriptors. Applications and generators can also supply the descriptors directly with `defineModule` and the platform's controller helpers, such as `defineControllerRoutes` on Elysia. Both forms use the same module graph and provider resolution. See the [descriptor example](../../examples/descriptors/README.md).
+
+If a library already uses `forRoot()`, return `dynamicModule({ module, providers })`. The helper derives `id` from the class name and creates an `instanceId`. Callers may supply either field explicitly. A registration may also return `Promise<DynamicModule>`. The Elysia application, its native boot, its standalone context, and `LazyModuleLoader` await it. Passing an unresolved async import to the synchronous `compileRootModule` raises `INVALID_MODULE`.
+
+### Choosing the runtime
+
+Import the factory from the package that owns your chosen runtime. Each platform binds its own host. For example, to serve the same module on Hono, use this entrypoint.
+
+```ts
+import { AponiaFactory } from "@aponiajs/platform-hono";
+import { AppModule } from "./app.module.ts";
+
+const app = await AponiaFactory.create(AppModule);
+await app.listen(3000);
+```
+
+| Need                                     | Use                                                                               |
+| ---------------------------------------- | --------------------------------------------------------------------------------- |
+| An HTTP application on Elysia            | `AponiaFactory.create` from `@aponiajs/platform-elysia`.                          |
+| An HTTP application on Hono or H3        | `AponiaFactory.create` from `@aponiajs/platform-hono` or `@aponiajs/platform-h3`. |
+| A worker or command without a listener   | `AponiaFactory.createApplicationContext` from `@aponiajs/platform-elysia`.        |
+| Nitro, Web Fetch, or AWS Lambda delivery | Boot on a platform, then forward requests through its delivery adapter.           |
+
+See [Platform parity](../platforms/platform-parity.md) for the behavior each runtime supports and [HTTP platforms and delivery adapters](../platforms/adapters.md#delivery-adapters) for the forwarding options.
+
+## The application object
+
+`AponiaFactory.create` returns a managed application with `handle`, `tryHandle`, `listen`, `getUrl`, `get`, `getHttpAdapter`, `getHttpServer`, and `close`. Prefer factory options for settings you already know at boot. The configuration methods record changes for `init()`. If any were recorded, `init()` runs boot again with the merged settings. An unsupported platform capability raises `UNSUPPORTED_PLATFORM_FEATURE`. Nitro and serverless delivery adapters forward requests to the managed application through their own smaller interfaces.
+
+| NestJS operation                     | How to migrate it                                                                                                                                                      |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NestFactory.create(AppModule)`      | Call `AponiaFactory.create(AppModule)` from the chosen platform.                                                                                                       |
+| `app.init()`                         | Call `app.init()` after setting managed application options through methods. With no surface changes, the existing boot is reused.                                     |
+| `app.listen(port)`                   | Call `app.listen(port)`. It resolves to the managed application.                                                                                                       |
+| `app.getUrl()`                       | Call `app.getUrl()` after listening. An earlier call raises `APPLICATION_NOT_LISTENING`.                                                                               |
+| `app.getHttpAdapter().getInstance()` | Call `app.getHttpAdapter()` to access the runtime's application object directly.                                                                                       |
+| `app.getHttpServer()`                | Read the native server after `listen()`. On Hono and H3 it is the Bun server.                                                                                          |
+| `app.enableShutdownHooks()`          | Call `app.enableShutdownHooks()` or pass `{ shutdownSignals: true }` to `listen()`.                                                                                    |
+| `app.useGlobalGuards(...)`           | Use the same method. `useGlobalInterceptors`, `useGlobalPipes`, and `useGlobalFilters` are also available.                                                             |
+| `app.setGlobalPrefix("api")`         | Set `app.setGlobalPrefix("/api")` or pass `prefix: "/api"` to the factory.                                                                                             |
+| URI versioning                       | Declare the version with `@Version()` on the controller or method. The platform mounts its `/vN` path.                                                                 |
+| Header or custom versioning          | Use `app.enableVersioning({ type: "header", header: "x-api-version" })` or `{ type: "custom", extractor }`. The `versioning` factory option accepts the same settings. |
+| `app.enableCors(options?)`           | Call `app.enableCors(options?)` or set `cors` in the factory options.                                                                                                  |
+| Security headers                     | Call `app.useSecurityHeaders(options?)` once, before `init()`.                                                                                                         |
+| `app.useBodyParser(...)`             | Set `maxBodyBytes` on Hono or H3. On Elysia, use the native runtime's body handling.                                                                                   |
+| `app.use(middleware)`                | Register `AponiaMiddleware` with a module's `configure(consumer)` or mount a native plugin.                                                                            |
+| `app.useWebSocketAdapter(adapter)`   | Choose the platform that supplies the gateway binding.                                                                                                                 |
+| `app.useLogger(logger)`              | Call `app.useLogger(logger)`. Use `flushLogs()` for buffered logs.                                                                                                     |
+| `app.resolve(token)`                 | Use `app.get(token)` for singletons visible to the root. Scoped lookup belongs in an active request or a module reference with a context id.                           |
+| `app.close()`                        | Call `app.close()` to shut down. Repeated calls are safe.                                                                                                              |
+
+## What maps directly
+
+Keep the module, controller, and service declarations. `@Module`, `@Controller`, `@Injectable`, `@Inject`, `@UseGuards`, `@UseInterceptors`, `@UseFilters`, `@UsePipes`, `@SetMetadata`, `applyDecorators`, `@Catch`, `@Body`, `@Query`, `@Param`, `@Headers`, `@Ip`, `@All`, `@Header`, `@HttpCode`, and HTTP method decorators use familiar names. `@Injectable()` enables emitted constructor types and can specify a scope. Module exports still determine provider visibility.
+
+Provider objects keep `provide` with `useClass`, `useValue`, `useFactory`, or `useExisting`. A class registered through decorators can use reflected dependencies. Give a hand-written descriptor its dependencies explicitly. `ConfigurableModuleBuilder` generates the registration methods and options token. The shared lowering uses `design:paramtypes` for factory class dependencies and awaits options before validating them. Use the plugin package's `forRoot` method in new code. Where a legacy `register` alias is documented, it delegates to that method. See [Configurable modules](./dependency-injection.md#configurable-modules).
+
+## Injection scopes
+
+Keep the numeric `Scope` constants used in Nest. `Scope.DEFAULT` is `0`, `Scope.TRANSIENT` is `1`, and `Scope.REQUEST` is `2`. Replace legacy Aponia strings `"singleton"`, `"transient"`, and `"request"`. The compatibility reader normalizes them and warns once per spelling.
+
+Request scope follows the dependency chain to providers and controllers. Request-scoped and transient instances skip the application lifecycle hooks. To share a request-scoped provider for a group of requests, set `{ scope: Scope.REQUEST, durable: true }`. Register a `ContextIdStrategy` with `ContextIdFactory.apply(...)` to map requests onto one parent context id for the durable provider.
+
+`REQUEST`, `CONTEXT`, and `INQUIRER` are injectable tokens from `@aponiajs/core`. They identify the active request object, its context, and the provider that asked for the dependency. Use `ContextIdFactory.create()` or `ContextIdFactory.getByRequest(request)` to obtain a context id. `ModuleRef.registerRequestByContextId(request, contextId)` associates a request with that id. See [Scopes](./dependency-injection.md#scopes).
+
+## Module reference
+
+If a provider needs to resolve dependencies dynamically, inject `ModuleRef` from `@aponiajs/common`. The class is also re-exported from `@aponiajs/core`.
+
+| Call                                             | Lookup or construction                                                                                                                                                                              |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get(X)`                                         | Resolves from the receiving module. An unreachable token raises `MISSING_PROVIDER`.                                                                                                                 |
+| `get(X, { strict: false })`                      | Starts lookup from the root module and uses root visibility.                                                                                                                                        |
+| `get(X, { each: true })`                         | Returns a frozen array of matches declared in the receiving module, its reachable imports, and global modules, including private providers. Use `strict: false` with `each` to start from the root. |
+| `resolve(X)`                                     | Resolves in a fresh context sub-tree.                                                                                                                                                               |
+| `resolve(X, contextId)`                          | Resolves in the sub-tree identified by `contextId`.                                                                                                                                                 |
+| `create(X, contextId?)`                          | Constructs a fresh instance for a visible class provider outside the cache. For request scope, pass a context id or call it within an active request.                                               |
+| `registerRequestByContextId(request, contextId)` | Makes `REQUEST` resolve to that request under the supplied id.                                                                                                                                      |
+
+Use `resolve` and a context id to read a request-scoped provider outside the original request flow. A lookup that requires an active context raises `MISSING_REQUEST_CONTEXT` when one is unavailable.
+
+## Lifecycle events
+
+Keep `onModuleInit`, `onApplicationBootstrap`, `beforeApplicationShutdown`, `onModuleDestroy`, and `onApplicationShutdown` on the module classes, controllers, and singleton providers that own resources. Startup visits deeper imports and globals first and the root last. Within a module, hooks follow the module's own order. Shutdown reverses module order. A startup hook that throws rejects boot. A shutdown hook that throws is logged and later hooks still run. Install process signal handlers with `enableShutdownHooks()` or the `listen` option. See [Lifecycle](./lifecycle.md) for order and probe behavior.
+
+## Enhancements
+
+Keep global enhancer registrations under `APP_GUARD`, `APP_INTERCEPTOR`, `APP_FILTER`, and `APP_PIPE`. Multiple registrations of one token run in declaration order, and an array expands at its declaration. These four tokens are the exception to the duplicate-provider rule.
+
+The tokens declare enhancer registrations. Retrieving one through `application.get(APP_GUARD)` or `ModuleRef.get(APP_GUARD)` raises `MISSING_PROVIDER`. The declaring module resolves each class entry. A request-scoped record such as `{ provide: APP_GUARD, useClass: Guard, scope: Scope.REQUEST }` resolves in its declaring module for each HTTP request. See [Application-level tokens](./enhancers.md#application-level-tokens) for the combined route order.
+
+## Common surface
+
+Check replacements for built-in Nest helpers in `@aponiajs/common`. It exports `HttpException`, `IntrinsicException`, built-in exceptions such as `BadRequestException`, `ValidationPipe`, `StandardSchemaValidationPipe`, `ClassSerializerInterceptor`, `@SerializeOptions`, `StreamableFile`, `VersioningType`, and `VERSION_NEUTRAL`.
+
+`HttpStatus.CREATED` has the numeric value `201`. `@HttpStatus()` also binds the platform's response-status helper. For an RFC 9457 Problem Details response, use `HttpError` from `@aponiajs/common` or its re-export in `@aponiajs/platform-elysia`. A migrated `HttpException` carries its own status and response body. See [Errors](../learn/11-errors.md) for the selection order.
+
+## What changes
+
+Update controllers and runtime integrations after the graph boots. These adaptations change what the client sends or receives, so verify them route by route.
+
+1. **Declare each validation boundary.** Replace `class-validator` decorators and groups with a Standard Schema validator such as Zod, Valibot, or ArkType, or a supported TypeBox schema. Put create, update, and path parameter schemas in separate `@Validation()` classes or pass the raw schemas directly to the route. A declared route schema rejects invalid input with HTTP `422`. `ValidationPipe` reads Standard Schema from the parameter's model metadata. Parameters without such a validator pass through. A pipe validation failure defaults to HTTP `400`. Check the [validation guide](../learn/07-validation.md) and [platform-specific error bodies](../platforms/platform-parity.md).
+2. **Bind the fields the handler needs.** `@Req()` returns the Web `Request`. Use `@Context()` for the entire context. A handler with no parameter decorators can instead declare one context parameter. Annotate with Elysia's `HandlerContext` for native additions or the shared `PlatformRouteContext` on Hono and H3. Return a value or a `Response`, throw `HttpError`, or use `@HttpStatus()` to set the response status. See [Request parameters](../learn/06-request-parameters.md).
+3. **Adapt enhancers to the AponiaJS contract.** Use `interceptBefore` and `interceptAfter` for Nest interceptor behavior. The platform awaits Promise results. Port RxJS-based interception to these hooks and use the documented [streaming surface](./files.md) for streamed responses. Filters can answer with plain values. See [Execution enhancers](./enhancers.md).
+4. **Check the response shape.** `HttpError` and `httpErrors` return `application/problem+json` without the stack or cause. The default route boundary logs an unhandled exception and returns `500` when no filter or native error path answers it. Native Elysia uses its status path for exceptions with a status, including `HttpException`.
+5. **Bind session and host data explicitly.** `@Session()` from `@aponiajs/session` injects the loaded session or a named field. `@HostParam()` injects the host and `@HostParam("tenant")` reads its first label. Route host matching stays with the runtime or application middleware.
+6. **Derive mapped input schemas.** `partialSchema`, `pickSchema`, `omitSchema`, and `intersectSchema` call supported `partial`, `pick`, `omit`, and `extend` combinators on the validator. An unsupported operation raises `INVALID_VALIDATION_MODEL`. Put a derived schema in its own model. See [Validation](../learn/07-validation.md).
+7. **Move environment parsing to configuration.** Inject a Standard Schema result with `defineConfiguration` and `provideConfiguration`. The provider reads `process.env` by default and raises `INVALID_CONFIGURATION_VALUE` for bad input. Use `ConfigModule` when moving `.env` loading or namespaced settings. See [Configuration](./configuration.md).
+8. **Replace host-specific middleware and plugins.** Module middleware uses `AponiaMiddleware`. Register Elysia plugins with `PluginModule` or `definePlugin`. Use `HandlerContext` to type the plugin fields that a controller reads. Hono and H3 run compiled routes on their own routers. Nitro forwards to the platform you booted. See [Native Elysia plugins](../platforms/native-plugins.md).
+
+## Testing
+
+Port a feature test before migrating the next feature. `Test.createTestingModule` from `@aponiajs/testing` builds the module graph. Send requests through `application.handle` to verify the response without binding a port.
+
+| NestJS test operation                                                        | AponiaJS test operation                                                                                                                              |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Test.createTestingModule({ ... })`                                          | Import `Test` from `@aponiajs/testing`.                                                                                                              |
+| `.overrideProvider(X).useValue(value)`                                       | Use `useValue`, `useClass`, `useFactory({ factory, inject })`, or `useExisting` as appropriate.                                                      |
+| `.overrideGuard`, `.overrideInterceptor`, `.overrideFilter`, `.overridePipe` | Keep the same override methods.                                                                                                                      |
+| `.overrideModule(X).useValue(...)`                                           | Replace the module by class reference. The override rewrites compiled definitions and leaves `forwardRef` imports untouched.                         |
+| `.useMocker(token => ...)`                                                   | Supply a mock for the token. Returning `undefined` leaves the token alone.                                                                           |
+| `.setLogger(logger)`                                                         | Set the logger used by `createAponiaApplication`.                                                                                                    |
+| `.compile()`                                                                 | Await `.compile()` before reading providers or creating the application.                                                                             |
+| `moduleRef.get(X)`                                                           | Use `.get(X)` for an ordinary provider and `.resolve(X, contextId?)` for request scope. Omitting the context id creates a fresh sub-tree.            |
+| `moduleRef.createNestApplication()`                                          | Call `moduleRef.createAponiaApplication(options?)`.                                                                                                  |
+| `await app.init()`                                                           | Call `await app.init()` when mounting was deferred with `deferInit: true`. `handle()` and `listen()` also mount a deferred application on first use. |
+| `request(app.getHttpServer()).get("/x")`                                     | Call `application.handle(new Request("http://localhost/x"))`.                                                                                        |
+
+`HttpAdapterHost.httpAdapter` is `undefined` immediately after `compile()`. See [Testing an application](./testing.md) for an executable test and teardown.
+
+## CLI
+
+Move project metadata before generating code. Install the CLI, then translate the relevant fields from `nest-cli.json` into `aponia-cli.json`. Keep project names, `root`, `sourceRoot`, `entryFile`, and per-project settings aligned with the existing directories. Use AponiaJS schematics for the migrated application. The verified Nest defaults are TypeScript, `sourceRoot: "src"`, `entryFile: "main"`, `exec: "node"`, empty `projects` and `generateOptions`, and `monorepo: false`. Nest defaults to a `tsc` builder with optional `configPath`, empty `plugins` and `assets`, and disabled `webpack` and `manualRestart`. See [CLI configuration](../tooling/cli.md#configuration) for supported fields and Bun defaults.
+
+```bash
+bun add --global @aponiajs/cli
+```
+
+| NestJS CLI                     | AponiaJS CLI                                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `nest new`                     | `aponia new` or `bun create aponia`                                                              |
+| `nest generate resource users` | `aponia generate resource users`                                                                 |
+| `nest generate module users`   | `aponia generate module users`                                                                   |
+| `nest generate library shared` | `aponia g library shared` for a workspace library, or add `--publish` for a publishable package. |
+
+If your Nest workspace already uses `apps/` and `libs/`, keep those roots and configure each project in `aponia-cli.json`. If you are expanding a standard AponiaJS application, preview `aponia g app admin --dry-run` before running `aponia g app admin`. The first addition moves the original application's source, `scripts/`, `test/`, and `dist/` where present under `apps/<original>`. It records both projects with `monorepo: true`. The original stays the default project, and root application scripts delegate to its new directory. Root dependencies and Bun configuration stay at the workspace root. The CLI rejects occupied targets, symbolic link directories, and relative imports crossing from moved files to files that stay at the root. Check custom script paths and tooling references after the move.
+
+Preview component generation with a specific project before writing files.
+
+```bash
+aponia generate resource users --project admin --dry-run
+```
+
+Check that the listed `CREATE` and `UPDATE` paths are in the `admin` project. Run the same command without `--dry-run` when the plan is correct. Command flags take precedence over the selected project's `generateOptions`. Project options take precedence over root `generateOptions`.
+
+The `--collection` flag takes precedence over `collection` in `aponia-cli.json`. When no collection is set, or the file sets `@aponiajs/schematics`, the CLI uses its native templates. Explicit `--collection @aponiajs/schematics` loads the Nest-compatible collection factories. A selected custom collection resolves its `collection.json` and runs the named factory. A missing collection or schematic fails the command. Use collection code from a workspace you trust. See [Generate](../tooling/cli.md#generate) for flags and precedence.
+
+## Not available
+
+Express and Fastify middleware depend on their original host APIs. Port those integrations to module middleware or to the native host you select. WebSocket gateways send the documented `{ event, data }` envelope. Socket.IO namespaces, rooms, and acknowledgement callbacks need an application-owned transport. Elysia exposes its native `ElysiaWS` type, while Hono and H3 expose `GatewaySocket` with `emit`. A WebSocket gateway needs a host that handles upgrades. See [WebSocket gateways](../platforms/websockets.md) for supported hosts.
+
+Use [Microservices](../services/microservices.md) for message transports, [Delivery adapters](../platforms/adapters.md#delivery-adapters) for Web Fetch and AWS Lambda, and [Views](./views.md) for Blade templates.
+
+## Documented deviations
+
+The application conventions carry over with the following differences in ownership, infrastructure, and tools.
+
+| NestJS convention                                                                                        | AponiaJS convention                                                                                                                                               |
+| -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APP_GUARD`, `APP_INTERCEPTOR`, `APP_PIPE`, `APP_FILTER`, and `ModuleRef` are defined in `@nestjs/core`. | Definitions live in `@aponiajs/common` to preserve the dependency direction. `@aponiajs/core` re-exports them.                                                    |
+| The surveyed official libraries build from `lib/`.                                                       | The framework workspace builds from `src/` with one public barrel at `src/index.ts`.                                                                              |
+| Contracts may live in an `interfaces/` directory, a flat interface file, or a local `*.types.ts`.        | Type-only contracts use `interfaces/<original-basename>.interface.ts` by owner. Runtime values used across the implementation and contracts get a constants file. |
+| Memory refresh-token and revocation stores appear as examples.                                           | AponiaJS ships bounded `memory-refresh-token.store.ts` and `memory-revocation.store.ts`. Applications own distributed storage.                                    |
+| Jest and Supertest commonly exercise an application.                                                     | The default lane uses Bun and `application.handle`, with a separate Vite+ conformance lane for this framework.                                                    |
+| The standard starter follows Nest's runtime and testing defaults.                                        | Bun is the default. `--type esm` and `--type cjs` opt into compatible starters with Vitest and Jest, respectively.                                                |
+| `HttpStatus` is a status enum.                                                                           | `HttpStatus` provides the numeric status set and the parameter decorator.                                                                                         |
+| `SwaggerModule` exposes static helpers.                                                                  | `@aponiajs/openapi` has a static surface and mounts the document through module registration.                                                                     |
 
 ## Verified sources
 
-Everything in this page was read from the sources below, fetched on 2026-11-24.
-Pin the same revisions when checking a later claim, because a page path and a
-package export both move.
+These references were pinned on 2026-11-24. Use the revisions when verifying a NestJS path, signature, or default from this guide.
 
 | Source                                                                | Revision                                                                                                                                | What it pins                                              |
 | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
@@ -17,14 +222,11 @@ package export both move.
 | [`nestjs/nest`](https://github.com/nestjs/nest) v11.1.6               | [`35c3ded6dbf3f23f917ae88d0ed966932788cae6`](https://github.com/nestjs/nest/commit/35c3ded6dbf3f23f917ae88d0ed966932788cae6)            | `Scope`, `ModuleRef`, lifecycle ordering, testing builder |
 | `@nestjs/cli` 12.0.15                                                 | [`32eaf76c7de0f8fbb63d4a313d5109c0308c1115`](https://github.com/nestjs/nest-cli/commit/32eaf76c7de0f8fbb63d4a313d5109c0308c1115)        | `aponia-cli.json` defaults and builder names              |
 
-The numeric `Scope` values below were read from
-`@nestjs/common@11.1.6/interfaces/scope-options.interface.d.ts`; the package
-declares `DEFAULT = 0`, `TRANSIENT = 1`, and `REQUEST = 2`.
+`@nestjs/common@11.1.6/interfaces/scope-options.interface.d.ts` declares `DEFAULT = 0`, `TRANSIENT = 1`, and `REQUEST = 2`.
 
 ## Documentation paths
 
-These are the paths that exist at the pinned documentation revision. Several
-older links moved; use these, not the ones a pre-v12 article prints.
+Look up the following files in the pinned Nest documentation revision. The paths reflect that tree, including the application pages that older articles list under `content/techniques/`.
 
 ### Fundamentals
 
@@ -49,9 +251,6 @@ older links moved; use these, not the ones a pre-v12 article prints.
 | Application context     | `content/application-context.md`                                        |
 
 ### Application, data, HTTP, and security
-
-The old `content/techniques/` directory no longer exists. These are the working
-pages.
 
 | Topic              | Path                                                               |
 | ------------------ | ------------------------------------------------------------------ |
@@ -97,8 +296,7 @@ pages.
 
 ## Verified library matrix
 
-Each row names the published version and the commit its npm manifest records.
-`gitHead` is absent for two packages, so their release tag is stated instead.
+Match the Nest package you are replacing to its version and recorded commit. For releases whose npm manifests omit `gitHead`, use the listed release tag.
 
 | Nest package             | Version | Commit                                                    |
 | ------------------------ | ------- | --------------------------------------------------------- |
@@ -119,382 +317,27 @@ Each row names the published version and the commit its npm manifest records.
 | `@nestjs/locks`          | 0.0.6   | `0bfefc49f97b55526746f207aff646a2d6a02501`                |
 | `@nestjs/drizzle`        | 0.0.2   | `9df9a39d89e7c6091d63b1018f3d548997b87881`                |
 
-Verified API facts that the mapping depends on:
+When reviewing a library migration, check the public exports at that revision.
 
-- `@nestjs/http-client` exports `HttpClientModule`, `HTTP_CLIENT_MODULE_OPTIONS`,
-  `getHttpClientToken`, `HttpClient`, `HttpClientInterceptor`,
-  `HttpClientFactoryOptions`, `HttpClientOptionsFactory`,
-  `HttpResponse`, `HttpClientError`, and `toHttpException`. It replaces the
-  Axios-based `@nestjs/axios`.
-- `@nestjs/authentication` exports `AuthenticationModule`,
-  `AUTHENTICATION_MODULE_OPTIONS`, `AuthenticationGuard`, `@Public`,
-  `@Authenticate`, `@CurrentUser`, `@CurrentSession`, `SignInService`,
-  `TokenService`, `PasswordHasher`, `SessionService`, `SessionCookieProvider`,
-  `MfaService`, `OidcService`, `MagicLinkService`, `EmailVerificationService`,
-  `ApiKeyProvider`, `JwtBearerProvider`, `AuthenticationRegistry`, and
-  `AuthenticationEvents`.
-- `@nestjs/authorization` exports `AuthorizationModule`,
-  `AUTHORIZATION_MODULE_OPTIONS`, `AuthorizationGuard`,
-  `AuthorizationService`, `AuthorizationError`, `AuthorizationEvents`, and its
-  decorator set.
-- `@nestjs/locks` exports `LocksModule`, `LOCKS_MODULE_OPTIONS`, `Locks`, `Lock`,
-  `LocksContext`, `@OnOneInstance`, and `@WithoutOverlapping`.
-- `@nestjs/drizzle` exports its module from `dist/index.js` and no
-  `MODULE_OPTIONS_TOKEN`; verify its registration methods before adopting a
-  repository API. This release keeps Aponia's Drizzle boundary and does not
-  claim an API this revision does not state.
-
-## Packages
-
-| NestJS                     | AponiaJS                                      |
-| -------------------------- | --------------------------------------------- |
-| `@nestjs/common`           | `@aponiajs/common`                            |
-| `@nestjs/core`             | `@aponiajs/core`                              |
-| `@nestjs/platform-express` | `@aponiajs/platform-elysia` (Elysia)          |
-| `@nestjs/config`           | `provideConfiguration` from `platform-elysia` |
-| `@nestjs/swagger`          | `@aponiajs/openapi`                           |
-| `@nestjs/terminus`         | `health: true` on the Elysia application      |
-| `@nestjs/websockets`       | gateway decorators in `@aponiajs/common`      |
-| `@nestjs/bull`             | `@aponiajs/queue` (process-local)             |
-| TypeORM or Prisma layer    | `@aponiajs/database` (Drizzle)                |
-
-## Boot
-
-```ts
-// NestJS
-const app = await NestFactory.create(AppModule);
-await app.listen(3000);
-
-// AponiaJS
-const app = await AponiaFactory.create(AppModule);
-await app.listen(3000);
-```
-
-`AponiaFactory.create` compiles the decorated classes into frozen descriptors
-before anything mounts, so a duplicate token, an unresolved dependency, or a
-cycle fails the boot instead of the first request. The same descriptors can be
-written by hand with `defineModule` and `defineController`, which is what makes
-generated code and decorator code equal at runtime.
-
-A `forRoot()`-style registration returns `dynamicModule({ module, providers })`.
-The helper derives `id` from the class name and a fresh `instanceId`, so a
-Nest-shaped registration does not have to state the two Aponia-only identity
-fields; passing either one still overrides the derivation. A `forRoot()` may
-return `Promise<DynamicModule>`; both boot paths, `createApplicationContext`,
-and `LazyModuleLoader` await it. Calling the synchronous `compileRootModule`
-with such an import refuses with `INVALID_MODULE`.
-
-### Choosing the runtime
-
-`AponiaFactory` imported from `@aponiajs/platform-elysia` boots Elysia, the way
-`NestFactory.create` boots Express. Another runtime states its adapter, either
-positionally or as an option:
-
-```ts
-import { AponiaFactory, honoAdapter } from "@aponiajs/platform-hono";
-
-const app = await AponiaFactory.create(AppModule, honoAdapter());
-await app.listen(3000);
-```
-
-| NestJS                                                | AponiaJS                                                                                                                       |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `NestFactory.create(AppModule)`                       | `AponiaFactory.create(AppModule)`                                                                                              |
-| `NestFactory.create(AppModule, new ExpressAdapter())` | `AponiaFactory.create(AppModule, elysiaAdapter())`                                                                             |
-| `NestFactory.create(AppModule, new FastifyAdapter())` | `AponiaFactory.create(AppModule, honoAdapter())`, or `h3Adapter()`                                                             |
-| `NestFactory.createApplicationContext(AppModule)`     | `AponiaFactory.createApplicationContext(AppModule)` from `@aponiajs/platform-elysia`, for a worker or command with no listener |
-
-## The application object
-
-The Elysia, Hono, and H3 platforms return the same managed application surface —
-`handle`, `tryHandle`, `listen`, `getUrl`, `get`, `getHttpAdapter`,
-`getHttpServer`, `close`, and every Nest configuration method in the table below.
-A configuration method records its state and `init()` re-runs the boot once; the
-factory options remain the descriptor path and state the same configuration
-without a re-run. Where a runtime cannot state what a method describes, the
-method still exists and fails with `UNSUPPORTED_PLATFORM_FEATURE` rather than
-being silently absent.
-
-The delivery adapters (`@aponiajs/nitro` and
-`@aponiajs/serverless`) keep their narrower documented surface. Each forwards a
-request to an application already booted on a platform and adds no application
-members of its own.
-
-| NestJS                                                             | AponiaJS                                                                                                                                   |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `await NestFactory.create(AppModule)`                              | `await AponiaFactory.create(AppModule)`; the graph is compiled, mounted, and started during the call                                       |
-| `app.init()`                                                       | `app.init()`; a method called after `create` is applied when `init()` runs, and a boot with nothing configured is never re-run             |
-| `app.listen(port)`                                                 | `app.listen(port)`; resolves with the application itself                                                                                   |
-| `app.getUrl()`                                                     | `app.getUrl()`; throws `APPLICATION_NOT_LISTENING` before `listen`                                                                         |
-| `app.getHttpAdapter()`                                             | `app.getHttpAdapter()`; the runtime's own application object, so there is no `.getInstance()` step                                         |
-| `app.getHttpServer()`                                              | `app.getHttpServer()`; the runtime's server — the bound Bun server on Hono and H3, Elysia's own on Elysia — absent until `listen`          |
-| `app.enableShutdownHooks()`                                        | `app.enableShutdownHooks()`; the same effect as `listen(port, { shutdownSignals: true })`                                                  |
-| `app.useGlobalGuards(...)`                                         | `app.useGlobalGuards(...)`; also `useGlobalInterceptors`, `useGlobalPipes`, `useGlobalFilters`                                             |
-| `app.setGlobalPrefix("api")`                                       | `app.setGlobalPrefix("/api")`; the factory's `prefix` option states the same thing without a re-run                                        |
-| `app.enableVersioning({ type: VersioningType.URI })`               | `@Version()` on the controller or handler; the URI mount needs no option                                                                   |
-| `app.enableVersioning({ type: VersioningType.HEADER, header })`    | `app.enableVersioning({ type: "header", header: "x-api-version" })`, or the factory's `versioning` option                                  |
-| `app.enableVersioning({ type: VersioningType.CUSTOM, extractor })` | `app.enableVersioning({ type: "custom", extractor })`                                                                                      |
-| `app.enableCors(options?)`                                         | `app.enableCors(options?)`; the factory's `cors` option states the same policy                                                             |
-| `app.useSecurityHeaders(options?)`                                 | `app.useSecurityHeaders(options?)`; must be called once, before `init()`                                                                   |
-| `app.useBodyParser(...)`                                           | not provided; the platform reads the body once, and `maxBodyBytes` bounds it                                                               |
-| `app.use(middleware)`                                              | a module's `configure(consumer)` with `AponiaMiddleware`, or a native plugin                                                               |
-| `app.useWebSocketAdapter(adapter)`                                 | the runtime adapter passed to `AponiaFactory.create`                                                                                       |
-| `app.useLogger(logger)`                                            | `app.useLogger(logger)`; also `flushLogs()` for the buffered-log call a migration carries                                                  |
-| `app.resolve(token)`                                               | `app.get(token)` for a singleton; a request-scoped provider is resolved inside its request and fails `MISSING_REQUEST_CONTEXT` outside one |
-| `app.close()`                                                      | `app.close()`; idempotent                                                                                                                  |
-
-## Testing
-
-| NestJS                                                                          | AponiaJS                                                                                 |
-| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `Test.createTestingModule({ ... })`                                             | `Test.createTestingModule({ ... })` from `@aponiajs/testing`                             |
-| `.overrideProvider(X).useValue(value)`                                          | the same, plus `useClass`, `useFactory`, and `useExisting`                               |
-| `.overrideProvider(X).useFactory({ factory, inject })`                          | the same options shape                                                                   |
-| `.overrideProvider(X).useClass(cls)`                                            | the same                                                                                 |
-| `.overrideGuard` / `.overrideInterceptor` / `.overrideFilter` / `.overridePipe` | the same four names                                                                      |
-| `.overrideModule(X).useValue(...)`                                              | the same; the match is by reference, and a dynamic module's factory is not re-run        |
-| `.useMocker(token => ...)`                                                      | the same; `undefined` leaves that provider as it is                                      |
-| `.setLogger(logger)`                                                            | the same; it is the logger `createAponiaApplication` installs                            |
-| `.compile()`                                                                    | `.compile()`, asynchronous                                                               |
-| `moduleRef.get(X)`                                                              | `.get(X)`; a request-scoped provider needs `.resolve`                                    |
-| `moduleRef.resolve(X, contextId?)`                                              | `.resolve(X, contextId?)`; no context id creates a fresh sub-tree                        |
-| `moduleRef.createNestApplication()`                                             | `moduleRef.createAponiaApplication(options?)`                                            |
-| `await app.init()`                                                              | `await app.init()`; `handle()` and `listen()` also initialize it on first use            |
-| `request(app.getHttpServer()).get("/x")`                                        | `application.handle(new Request("http://localhost/x"))`; no port and no test HTTP client |
-
-`HttpAdapterHost.httpAdapter` is `undefined` immediately after `compile()`,
-exactly as Nest documents.
-
-## What maps directly
-
-`@Module`, `@Controller`, `@Injectable`, `@Inject`, `@UseGuards`,
-`@UseInterceptors`, `@UseFilters`, `@UsePipes`, `@SetMetadata`,
-`applyDecorators`, `@Catch`,
-`@Body`, `@Query`, `@Param`, `@Headers`, `@Ip`, `@All`, `@Header`,
-`@HttpCode`, and the HTTP method decorators keep their names and meaning. The
-lifecycle interfaces keep theirs too:
-`onModuleInit`, `onApplicationBootstrap`, `beforeApplicationShutdown`,
-`onModuleDestroy`, `onApplicationShutdown`.
-
-`@Injectable()` is optional and stays a no-op; it exists so
-`emitDecoratorMetadata` records constructor types. Providers are resolved by
-token, and a provider that is not exported from its module is invisible to an
-importer — the same visibility rule Nest enforces.
-
-Provider object literals keep their Nest shape: `{ provide, useClass, useValue,
-useFactory, useExisting, inject? }` is accepted and lowered to the canonical
-provider. A decorated `useClass` without `inject` infers its constructor
-dependencies; a descriptor written by hand states `inject`.
-
-`ConfigurableModuleBuilder` generates the `forRoot`/`forRootAsync` pair and the
-options token a configurable module exposes; `forFeature` declares one named
-feature registration of a module. A factory may return the options object or a
-Promise for it; the boot awaits the factory before providers that inject the
-options token resolve, and runs the same validation on the resolved value as on
-a literal. `useClass` and `useExisting` are both lowered by the shared
-`moduleOptionsProviders`, and a factory class's constructor dependencies come
-from `design:paramtypes`.
-
-Aponia's plugin packages name their canonical registration `forRoot`, matching
-the Nest library convention. The beta `register` spelling remains as a
-deprecated alias that delegates to `forRoot`, so a migration can rename call
-sites at its own pace; new code uses `forRoot`.
-
-## Injection scopes
-
-`Scope` uses Nest's numeric values: `Scope.DEFAULT` is `0`, `Scope.TRANSIENT`
-is `1`, and `Scope.REQUEST` is `2`. The legacy strings `"singleton"`,
-`"transient"`, and `"request"` are accepted for one release, lowered on read,
-and reported once per spelling with a deprecation warning.
-
-`@Injectable({ scope: Scope.REQUEST })` constructs one instance per request.
-A request-scoped dependency bubbles outward along the injection chain, so a
-provider or controller that reaches one is request-scoped whatever it declares.
-Request-scoped and transient instances run no lifecycle hooks, because they do
-not exist when the hooks run.
-
-`{ scope: Scope.REQUEST, durable: true }` marks a durable provider. A registered
-`ContextIdStrategy` attaches a parent context id to each request's child id;
-every request the strategy maps to one parent shares that provider's subtree.
-Register the strategy with `ContextIdFactory.apply(...)`.
-
-`REQUEST`, `CONTEXT`, and `INQUIRER` are injectable tokens from
-`@aponiajs/core`. `REQUEST` is the active request object, `CONTEXT` is the
-active context, and `INQUIRER` is the provider that asked for the dependency.
-`ContextIdFactory.create()`, `getByRequest(request)`, and
-`ModuleRef.registerRequestByContextId(request, contextId)` are the context-id
-surface.
-
-## Module reference
-
-`ModuleRef` matches Nest:
-
-| Call                                             | Behavior                                                                                      |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| `get(X)`                                         | resolves what the receiving module can see; a token it cannot reach raises `MISSING_PROVIDER` |
-| `get(X, { strict: false })`                      | resolves from the whole graph                                                                 |
-| `get(X, { each: true })`                         | returns every instance of the token                                                           |
-| `resolve(X)`                                     | builds a fresh sub-tree                                                                       |
-| `resolve(X, contextId)`                          | shares the sub-tree a context id names                                                        |
-| `create(X)`                                      | constructs a class without caching it; a request-scoped class needs a context                 |
-| `registerRequestByContextId(request, contextId)` | makes `REQUEST` answer that request under the id                                              |
-
-`get` cannot retrieve a scoped provider, exactly as Nest states: use `resolve`.
-
-## Lifecycle events
-
-Lifecycle hooks run once per hooked module class, provider, or controller.
-`onModuleInit` and `onApplicationBootstrap` order modules by distance from the
-root — deepest imports and global modules first, the root last — and keep each
-module's own declaration order. `beforeApplicationShutdown`, `onModuleDestroy`,
-and `onApplicationShutdown` reverse the module order, so the root tears down
-before the modules it imports. Request-scoped and transient instances are
-excluded from every pass.
-
-A hook that throws while starting fails the boot; a hook that throws while
-stopping is reported through the system logger and the remaining hooks still
-run. `enableShutdownHooks()` or `listen(port, { shutdownSignals: true })` is the
-opt-in that installs the signal handler.
-
-## Enhancements
-
-`APP_GUARD`, `APP_INTERCEPTOR`, `APP_FILTER`, and `APP_PIPE` keep their names and
-meaning. A module may declare the same token more than once; every registration
-runs in declaration order. An array under the token is expanded where it was
-declared, so its entries run at that position. These four tokens are the only
-ones exempt from the duplicate-provider rule.
-
-The `APP_*` tokens are pseudo-providers: they name a set of enhancers, so
-`application.get(APP_GUARD)` and `ModuleRef.get(APP_GUARD)` refuse with
-`MISSING_PROVIDER` instead of answering one instance. A class entry resolves in
-the module that declared it; a class no module provides fails with
-`MISSING_PROVIDER` rather than being constructed with no dependencies.
-`{ provide: APP_GUARD, useClass: Guard, scope: Scope.REQUEST }` resolves the
-registration in its declaring module for each HTTP request. See the
-[enhancers guide](./enhancers.md#application-level-tokens) for order and scope.
-
-## Common surface
-
-`@aponiajs/common` exports `HttpException`, `HttpStatus`, `IntrinsicException`,
-the built-in exception classes (`BadRequestException`, `NotFoundException`, and
-the rest), `ValidationPipe`, `StandardSchemaValidationPipe`,
-`ClassSerializerInterceptor`, `@SerializeOptions`, `StreamableFile`,
-`VersioningType`, and `VERSION_NEUTRAL`.
-
-`HttpStatus` is Nest's numeric status set and Aponia's parameter decorator at
-once: `HttpStatus.CREATED` is `201`, and `@HttpStatus()` still names the
-platform's response-status parameter. Nest has no parameter decorator with that
-name, so this is the one namespace collision recorded here.
-
-`HttpError` stays the RFC 9457 subclass in `@aponiajs/common` and is re-exported
-from `@aponiajs/platform-elysia`. A migrated `HttpException` is accepted by the
-default boundary through its `status` and `getResponse()` members; a filter that
-wants Problem Details catches it and answers `HttpError`.
-
-## What changes
-
-**Validation is not class-validator.** A route declares a Standard Schema
-validator (Zod, Valibot, ArkType) or an Elysia/TypeBox schema, either directly or
-through a `@Validation()` model class. One model is one schema: create, update,
-and path contracts are separate classes rather than one DTO with groups.
-`ValidationPipe` reads the Standard Schema a `@Validation()` model carries; a
-parameter whose type is not a model passes through.
-
-**Handlers receive the Elysia context.** `@Req()` gives the platform-neutral
-`RouteContext`; the handler's second argument is the native Elysia context when a
-route needs plugin decorators. There is no manual reply object: return a value, throw `HttpError`, or set a
-status through `@HttpStatus()`.
-
-**Interceptors and filters use plain values.** A returned Promise is awaited.
-There is no RxJS in the runtime; a generator result is not supported where Nest
-would stream an Observable. An interceptor declares `interceptBefore` and
-`interceptAfter` rather than `intercept(context, next)`.
-
-**Errors are RFC 9457 Problem Details by default.** `HttpError` and
-`httpErrors` answer `application/problem+json` with no stack or cause. Any other
-thrown value becomes a `500` through the system logger unless a filter answers
-it first. A thrown `HttpException` is declined by the default mapping and
-answered by Elysia through its own status path.
-
-`@Session()` is available from `@aponiajs/session`: it injects the session the
-plugin loaded, or one field of its data. `@HostParam()` injects the request
-host, and `@HostParam("tenant")` injects its first label; the framework does not
-route by subdomain.
-
-**Mapped DTO types call your validator's own combinators.**
-`partialSchema`, `pickSchema`, `omitSchema`, and `intersectSchema` call the
-validator's own `partial`/`pick`/`omit`/`extend`; a validator that exposes no
-such operation is refused with `INVALID_VALIDATION_MODEL` rather than
-approximated. The one-schema-per-class rule still holds: the derived schema is
-its own `@Validation()` class.
-
-**Configuration is validated once.** A module declares its schema; the value is
-parsed at boot and fails with `INVALID_CONFIGURATION_VALUE`. No package reads
-`process.env` on the application's behalf.
-
-**The web layer is a platform.** Elysia is the default: native plugins mount
-through `PluginModule` and `definePlugin`, and a handler can read what a plugin
-adds when the controller's context type names it. On Hono, H3, and Nitro the
-kernel serves the route and `PlatformRouteContext` states the request fields;
-Elysia plugins, `HandlerContext` merging, and Eden types are not carried there.
-Express middleware and Nest's `NestMiddleware` are replaced by `AponiaMiddleware`
-over the same route plan, or by a native plugin when the behavior is genuinely
-request-scoped.
-
-## Documented deviations
-
-| Nest                                                                                                             | AponiaJS                                                                                                            | Why                                                                                                                                                              |
-| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `APP_GUARD`, `APP_INTERCEPTOR`, `APP_PIPE`, and `APP_FILTER` are defined in `@nestjs/core`                       | defined in `@aponiajs/common` and re-exported from `core/src/constants.ts`                                          | the one-way `common ← core` direction forbids moving the definition (the first namespace deviation)                                                              |
-| `ModuleRef` is defined in `@nestjs/core`                                                                         | defined in `@aponiajs/common` and re-exported from `@aponiajs/core`                                                 | the same one-way direction; the second namespace deviation                                                                                                       |
-| `@nestjs/*` libraries build from `lib/`                                                                          | this workspace builds from `src/`                                                                                   | the published barrel is `src/index.ts`, and the repository's own guards enforce it                                                                               |
-| Nest types a contract as `interfaces/<name>.interface.ts`, a flat `<name>.interface.ts`, or a local `*.types.ts` | mirrored, one file per original basename: `interfaces/<original-basename>.interface.ts`                             | a merged interface file would invent a contract Nest does not have, and a `*.types.ts` that emits runtime values is split into `interfaces/` plus `constants.ts` |
-| `common/constants.ts` holds the `APP_*` names                                                                    | no `common/src/constants.ts`; the values live in their defining modules and `core/src/constants.ts` re-exports them | one canonical declaration, placed where the dependency direction allows it                                                                                       |
-| a memory refresh-token and revocation store are examples only                                                    | `memory-refresh-token.store.ts` and `memory-revocation.store.ts` ship as the bounded built-in stores                | the framework guarantees a working default while a distributed store stays the application's                                                                     |
-| Jest and Supertest                                                                                               | Bun's test runner, `application.handle`, and a mirror Vite+ lane                                                    | Bun is the documented runtime; the Vite+ lane is the Aponia-only conformance lane                                                                                |
-| Bun-first generated applications                                                                                 | `--type esm\|cjs` and `--test-runner vitest\|jest` are opt-in modes                                                 | the root guide requires Bun for the documented runtime and package manager                                                                                       |
-| `HttpStatus` is only an enum                                                                                     | `HttpStatus` is Nest's numeric set and Aponia's parameter decorator                                                 | the parameter decorator predates the exception surface and stays compatible                                                                                      |
-| Swagger's `SwaggerModule` is a static class                                                                      | `@aponiajs/openapi` exposes a static surface and keeps its module registration                                      | Aponia mounts routes through its own module graph                                                                                                                |
-
-## CLI
-
-| NestJS CLI                     | AponiaJS CLI                        |
-| ------------------------------ | ----------------------------------- |
-| `nest new`                     | `aponia new` / `bun create aponia`  |
-| `nest generate resource users` | `aponia generate resource users`    |
-| `nest generate module`         | `aponia generate module`            |
-| `nest generate library`        | `aponia g library <name> --publish` |
-
-The verified `@nestjs/cli` defaults are `language: "ts"`, `sourceRoot: "src"`,
-`entryFile: "main"`, `exec: "node"`, `projects: {}`, `monorepo: false`,
-`compilerOptions.builder: { type: "tsc", options: { configPath } }`,
-`compilerOptions.webpack: false`, `compilerOptions.plugins: []`,
-`compilerOptions.assets: []`, `compilerOptions.manualRestart: false`, and
-`generateOptions: {}`. `aponia-cli.json` follows that interface; `collection`
-names `@aponiajs/schematics`, and the Bun command replaces `exec`.
-
-## Not available
-
-Express- or Fastify-specific middleware is out of scope for this release;
-message transports are available through `@aponiajs/microservices`, and Web
-Fetch and AWS Lambda adapters through `@aponiajs/serverless`. Blade views and
-templates are available through `@aponiajs/view`. WebSocket
-gateways speak the documented JSON envelope rather than Socket.IO namespaces,
-rooms, or acknowledgement callbacks; on Hono, H3, and Nitro the socket is a
-`GatewaySocket` with `emit`, and on Elysia it is the native `ElysiaWS`.
+- `@nestjs/http-client` is the successor to `@nestjs/axios`. Its public surface includes `HttpClientModule`, `HTTP_CLIENT_MODULE_OPTIONS`, `getHttpClientToken`, `HttpClient`, `HttpClientInterceptor`, `HttpClientFactoryOptions`, `HttpClientOptionsFactory`, `HttpResponse`, `HttpClientError`, and `toHttpException`.
+- `@nestjs/authentication` exports `AuthenticationModule`, `AUTHENTICATION_MODULE_OPTIONS`, `AuthenticationGuard`, `@Public`, `@Authenticate`, `@CurrentUser`, `@CurrentSession`, `SignInService`, `TokenService`, `PasswordHasher`, `SessionService`, `SessionCookieProvider`, `MfaService`, `OidcService`, `MagicLinkService`, `EmailVerificationService`, `ApiKeyProvider`, `JwtBearerProvider`, `AuthenticationRegistry`, and `AuthenticationEvents`.
+- `@nestjs/authorization` exports `AuthorizationModule`, `AUTHORIZATION_MODULE_OPTIONS`, `AuthorizationGuard`, `AuthorizationService`, `AuthorizationError`, `AuthorizationEvents`, and decorators.
+- `@nestjs/locks` exports `LocksModule`, `LOCKS_MODULE_OPTIONS`, `Locks`, `Lock`, `LocksContext`, `@OnOneInstance`, and `@WithoutOverlapping`.
+- `@nestjs/drizzle` exports its module from `dist/index.js`. Verify registration calls in that entrypoint when porting a repository. AponiaJS's Drizzle integration is documented in [Database](../services/database.md).
 
 ## Checklist
 
-1. Replace the framework, platform, and config imports.
-2. Move DTOs to `@Validation()` classes and declared route schemas.
-3. Replace manual replies with return values, `HttpError`, or `@HttpStatus()`.
-4. Replace `Scope` strings with `Scope.DEFAULT`, `Scope.REQUEST`, and
-   `Scope.TRANSIENT`; keep `durable` only on a request-scoped provider.
-5. Replace a global enhancer list under one `APP_*` token with repeated
-   registrations only if the declaration order matters; both run the same way.
-6. Point Swagger at `@aponiajs/openapi` and Terminus-style checks at a route of
-   your own beside `health: true` on the Elysia platform.
-7. Replace the ORM layer with `@aponiajs/database` or keep it behind providers.
-8. Run `bun run check` and `bun run test:coverage`; a missing
-   `design:paramtypes` shows up as an empty route plan, so check the
-   application's own `tsconfig.json` first.
+1. Choose the platform and boot one migrated module. Make a valid request and check its status and response body.
+2. Check exported providers and scopes. Verify request isolation where state is request-scoped, and use `durable` only with `Scope.REQUEST`.
+3. Migrate request schemas, replies, middleware, and enhancers. Exercise an invalid payload, a refused request, and an unhandled error. Confirm that global enhancers run in the intended order.
+4. Migrate opt-in integrations such as OpenAPI, health checks, and the database. Exercise each integration through the ported feature.
+5. Check the application's `tsconfig.json` for `experimentalDecorators` and `emitDecoratorMetadata`. Bun reads the configuration for the current working directory. With the wrong decorator mode a decorated route can answer `404`.
+6. Run your application's checks and tests. For this framework workspace, run the repository gates below.
+
+```bash
+bun run check
+bun run test:coverage
+bun run test:vite-plus
+```
+
+See [@aponiajs/core](../../packages/core/README.md) for the container, [@aponiajs/cli](../../packages/cli/README.md) for project generation, and [Testing an application](./testing.md) for test setup.

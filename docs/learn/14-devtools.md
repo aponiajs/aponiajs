@@ -1,46 +1,37 @@
 # 14 · Devtools
 
-**Use when:** you need to see what a running application compiled, serves, logged, or answered, in development.
+**Use when:** you need to inspect the module graph or route plans of the application you are running.
 
-The devtools surface answers what your running application actually is: the
-graph it compiled, the routes it serves, the stages each route runs, the lines
-it logged, and the requests it answered. Turn it on deliberately in development.
+When a route behaves differently than expected, inspect the module graph and route plans the application is actually serving. Devtools exposes those records and request handling stages through a read-only page and HTTP endpoints.
+
+The [generated Bun starter](./02-install-and-generate.md) already registers Devtools. Start it with `APONIA_DEVTOOLS=true bun run dev` to enable that registration. If your application was created without Devtools, install it with `bun add @aponiajs/devtools` and add the following registration to your root module's `imports`. Start that application with `NODE_ENV=development` to enable it.
 
 ```ts
 import { Module } from "@aponiajs/common";
 import { DevtoolsModule } from "@aponiajs/devtools";
 
 @Module({
-  imports: [DevtoolsModule.forRoot({ enabled: Bun.env.NODE_ENV !== "production" })],
+  imports: [DevtoolsModule.forRoot({ enabled: Bun.env.NODE_ENV === "development" })],
 })
 export class AppModule {}
 ```
 
-Nothing is mounted while `enabled` is false. While it is true, the surface is a
-controller under `/__devtools` on the address the application already answers,
-and it reports from the neutral boot record, so the same registration works on
-`@aponiajs/platform-elysia`, `@aponiajs/platform-hono`,
-`@aponiajs/platform-h3`, and the serverless Web Fetch handler.
+With `enabled: true`, `DevtoolsModule.forRoot()` registers a controller under `/__devtools` on the application's existing address. With `enabled: false`, a request to that path returns `404` when no other route claims it. The registration reads the platform's shared boot record and works on Elysia, Hono, H3, and the serverless Web Fetch handler. The module's `authorize` option controls access, and `capture` controls which request data it records.
 
-Open `/__devtools` for the page, or read the endpoints directly:
+Open `/__devtools` on the running application. Start with the route list to verify the method and path. Then inspect the flow for that route to see the order of its compiled stages. Each endpoint below accepts `GET`.
 
-| Path                   | Answers                                                                  |
-| ---------------------- | ------------------------------------------------------------------------ |
-| `/__devtools/meta`     | contract version, boot release, artifact stamps                          |
-| `/__devtools/graph`    | the compiled modules, providers, controllers, routes, gateways           |
-| `/__devtools/routes`   | the compiled plans and callback routes                                   |
-| `/__devtools/flow`     | each route's validation, guards, interceptors, binding, handler, filters |
-| `/__devtools/aot`      | the build verdict for the project                                        |
-| `/__devtools/logs`     | the log stream, read from a cursor                                       |
-| `/__devtools/requests` | the request record, read from a cursor                                   |
+| Path                   | What to inspect                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------------ |
+| `/__devtools/meta`     | Contract version, framework release, and artifact stamps.                            |
+| `/__devtools/graph`    | Compiled modules, providers, controllers, routes, and gateways.                      |
+| `/__devtools/routes`   | Compiled route plans and controller callback routes recorded at boot.                |
+| `/__devtools/flow`     | A route's validation, guards, interceptors, parameter binding, handler, and filters. |
+| `/__devtools/aot`      | The ahead-of-time build verdict, when available.                                     |
+| `/__devtools/logs`     | Log entries since a cursor, when registration supplies the application's logger.     |
+| `/__devtools/requests` | Captured request records since a cursor.                                             |
 
-Two limits are stated rather than hidden. A plugin's own contributed hooks — a
-`derive`, a `resolve`, a native `beforeHandle` — are not part of the neutral
-record, so `/flow` reports the compiled plan's stages and not those
-contributions. And a route mounted directly on a native application, outside the
-module graph, is not reported by `/routes` or `/flow`.
+The flow describes the compiled route plan. A plugin's own `derive` and native `beforeHandle` hooks are outside that record. Routes registered directly on the native application are outside both the route list and the flow.
 
-`DevtoolsModule.forRoot({ enabled })` is the only registration; there is no
-plugin option, and no platform package appears in this package's source.
+Run `bun run example:devtools` from the repository root and open `http://localhost:3110/__devtools`. The example sends startup logs to the same logger it gives the module. For authorization, request capture, and endpoint payloads, see the [Devtools guide](../services/devtools.md) and the [package README](../../packages/devtools/README.md).
 
-Next: [15 · Testing](./15-testing.md) · Deep dive: [devtools](../services/devtools.md)
+**Previous** [13 · Native plugins](./13-native-plugins.md) · **Next** [15 · Testing](./15-testing.md)

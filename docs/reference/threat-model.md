@@ -1,79 +1,54 @@
 # Threat Model
 
-This page records what the framework defends against, where each defense lives,
-and what it deliberately leaves to the application. It is the internal half of
-the external security review: a reviewer can trace every claim to code and tests.
+Use this page when reviewing an application or deployment. It identifies where trust changes, which framework controls apply, and which decisions the application or operator owns. For vulnerability reporting, see the [security policy](../../SECURITY.md).
 
 ## Trust boundaries
 
-- **Client to application.** Untrusted HTTP and WebSocket input crosses here.
-  Validation, authentication, rate limiting, CSRF, CORS,
-  and security headers are the controls.
-- **Application to dependency.** The container resolves providers; a module sees
-  only what its imports export.
-- **Application to outbound service.** The HTTP client crosses here with SSRF
-  checks, timeouts, response bounds, and redirect re-validation.
-- **Application to operator surfaces.** Devtools and MCP expose compiled state;
-  both are opt-in.
-- **Process to shared state.** Stores are process-local by default; a deployment
-  replaces them with shared implementations.
+| Boundary                                | What crosses it                                                         | Controls to review                                                                                                                                      |
+| --------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client to application                   | Untrusted HTTP requests and WebSocket connections                       | Input validation, authentication, rate limits, cross-site request forgery (CSRF) protection, cross-origin resource sharing (CORS), and security headers |
+| Application to dependency               | Provider tokens resolved through the container                          | Module imports and exports determine provider visibility. Application code owns authorization decisions.                                                |
+| Application to outbound service         | Requests to an external destination and responses from that destination | Server-side request forgery (SSRF) checks, timeouts, bounded reads, and redirect validation                                                             |
+| Operator to diagnostic or tool endpoint | Requests to Devtools or the Model Context Protocol (MCP) endpoint       | Explicit registration, restricted access, and application-defined authorization                                                                         |
+| Process to shared state                 | Session, cache, and other store data                                    | Built-in stores keep state in one process. Operators supply shared implementations where replicas need to agree.                                        |
 
 ## Threats and controls
 
-| Threat                            | Control                                                                                                 | Where                                                         |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Forged or expired access token    | Signature, issuer, audience, and algorithm checks; unknown `kid` refused                                | [`auth`](../../packages/auth/AGENTS.md)                       |
-| Refresh-token replay              | Rotation consumes the old token; a replayed token is refused; families can be revoked                   | [`auth`](../../packages/auth/AGENTS.md)                       |
-| Session fixation                  | `SessionService.regenerate` deletes the old id before issuing a new one                                 | [`session`](../../packages/session/AGENTS.md)                 |
-| Cross-site request forgery        | Signed double-submit cookie token, unsafe methods only, explicit exclusions                             | [`security`](../../packages/security/AGENTS.md)               |
-| Cross-site WebSocket hijacking    | `origins` allowlist on the handshake, refused before upgrade                                            | [`websockets.md`](../platforms/websockets.md)                 |
-| Request floods and brute force    | Fixed-window rate limiting with standard headers and `Retry-After`                                      | [`rate-limit`](../../packages/rate-limit/AGENTS.md)           |
-| SSRF through user-supplied URLs   | Scheme, credential, hostname, and address checks; validated address pinned; every redirect re-validated | [`http`](../../packages/http/AGENTS.md)                       |
-| Oversized responses               | Bounded response body read with a hard limit                                                            | [`http`](../../packages/http/AGENTS.md)                       |
-| Leaked internals in errors        | Problem Details without stack or cause; unexpected failures become `500`                                | [`errors`](../learn/11-errors.md)                             |
-| Ambiguous dependency resolution   | Graph compile rejects duplicates, cycles, unexported tokens, and ambiguity                              | [`dependency-injection.md`](../build/dependency-injection.md) |
-| Unauthorized devtools access      | Opt-in registration, disabled in production by configuration                                            | [`devtools.md`](../services/devtools.md)                      |
-| Agent tools that mutate a project | MCP is read-only by default; write and exec need explicit flags                                         | [`mcp.md`](../services/mcp.md)                                |
-| Cache stampede                    | `wrap` shares one factory run per key                                                                   | [`cache`](../../packages/cache/AGENTS.md)                     |
+| Threat                                       | Framework control                                                                                                                                                                                                           | Where to review it                                              |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Forged or expired access token               | The verifier checks the signature, expiration, issuer, audience, and algorithm as applicable. An unknown key identifier (`kid`) is rejected.                                                                                | [Auth package guide](../../packages/auth/AGENTS.md)             |
+| Refresh-token replay                         | Rotation consumes the old token. Replay is refused, and the application can revoke a token family.                                                                                                                          | [Auth package guide](../../packages/auth/AGENTS.md)             |
+| Session fixation                             | `SessionService.regenerate` deletes the old session identifier and issues a new one.                                                                                                                                        | [Session package guide](../../packages/session/AGENTS.md)       |
+| Cross-site request forgery                   | Opt-in signed double-submit protection checks unsafe methods, subject to explicit exclusions.                                                                                                                               | [Security package guide](../../packages/security/AGENTS.md)     |
+| Cross-site WebSocket hijacking               | With `origins` configured, a missing or disallowed `Origin` receives `403` before upgrade.                                                                                                                                  | [WebSockets](../platforms/websockets.md)                        |
+| Request floods and brute-force attempts      | A fixed-window guard sets `RateLimit-*` headers. An exhausted bucket receives `429` and `Retry-After`.                                                                                                                      | [Rate-limit package guide](../../packages/rate-limit/AGENTS.md) |
+| Outbound requests to disallowed destinations | The HTTP client checks the scheme, credentials, hostname, and resolved address. By default, it pins the validated address. It revalidates each redirect it follows.                                                         | [HTTP package guide](../../packages/http/AGENTS.md)             |
+| Oversized outbound responses                 | The HTTP client enforces a hard limit while reading the response body.                                                                                                                                                      | [HTTP package guide](../../packages/http/AGENTS.md)             |
+| Internal details exposed by HTTP errors      | The default exception mapping returns a `500` Problem Details response for unexpected failures. It omits the stack and cause.                                                                                               | [Errors](../learn/11-errors.md)                                 |
+| Invalid or ambiguous dependency resolution   | The compiler rejects duplicate declarations, cycles, invalid exports, and ambiguous resolutions. Providers remain visible only within the module graph's visibility rules.                                                  | [Dependency injection](../build/dependency-injection.md)        |
+| Unauthorized Devtools access                 | Set `enabled: false` in production. If you enable Devtools, use `authorize` to check each request. A predicate that denies access returns `401`.                                                                            | [Devtools](../services/devtools.md)                             |
+| Unauthorized MCP operations                  | The HTTP transport rejects disallowed origins and configured host mismatches with `403`. Use MCP guards at the registration, class, or method level to authorize protected tool calls, resource reads, and prompt requests. | [Model Context Protocol](../services/mcp.md)                    |
+| Cache stampede                               | `wrap` shares one factory run per key in the process.                                                                                                                                                                       | [Cache package guide](../../packages/cache/AGENTS.md)           |
 
 ## Residual risks
 
-- **Version negotiation is a path rewrite at the fetch boundary.** Header and
-  media-type strategies rewrite a request to the version's `/vN` mount before
-  routing, so those versions stay reachable by URI as well. A version no
-  handler declared answers `400`; a route mounted outside the version prefix,
-  and every unversioned route, is forwarded untouched. OpenAPI and inspection
-  still name the versioned paths.
-- **Built-in stores are process-local.** Sessions, rate limits, cache, refresh
-  tokens, revocations, and the queue backlog do not share state
-  between processes. A multi-instance deployment must supply shared stores.
-- **The queue is not a broker.** A durable store keeps a backlog across a
-  restart, but nothing claims a job, so one consumer owns one backlog.
-- **Rate limiting is a fixed window.** A burst at a window boundary can exceed
-  the intended average; the bound is per window, not a token bucket.
-- **Password policy is the application's.** `PasswordService` hashes and
-  verifies; it does not enforce length, breach checks, or rotation.
-- **No WAF or proxy hardening is bundled.** Headers, CORS, and limits are
-  application-level controls; a deployment still owns its edge.
-- **A message transport authenticates nobody.** `@aponiajs/microservices`
-  validates the envelope, target, and reply allowlist, and can bound in-flight
-  work, but it does not identify a caller or validate a handler's payload. A
-  service exposed beyond a trusted network must authenticate the producer and
-  authorize the pattern before dispatch.
-- **A gateway, not the adapter, authenticates a serverless call.**
-  `@aponiajs/serverless` translates the API Gateway or Web Fetch envelope into
-  the application's own request; authorizer policy, CORS, and timeouts stay at
-  the gateway or in the application.
-- **The dependency audit is advisory at high severity.** A vulnerability below
-  that threshold or one disclosed after a release is not automatically blocked.
+- **Versioned route exposure.** Header, media type, and custom negotiation rewrite requests to the handler's `/vN` mount before routing. The mounted URL remains directly reachable and runs the same route-level controls. Include both URL forms in proxy policies. A request for an unavailable version of a matched route receives `400` with `API_VERSION_NOT_FOUND`. Routes outside the configured application prefix and routes with no versioned match pass through unchanged. OpenAPI and application inspection list the mounted versioned paths. [Elysia adapter guide](../../packages/platform-elysia/AGENTS.md)
+- **Store isolation.** The built-in stores for sessions, rate limits, cache, refresh tokens, revocations, and the queue backlog are process-local. Supply shared stores where several instances must agree on state. [Feature status](./feature-status.md)
+- **Queue ownership.** A durable store can preserve a backlog across restarts. Run one consumer per backlog because the queue lacks cross-process job claiming. [Jobs and outbox](../services/queues.md)
+- **Window boundaries.** The request limit applies to each fixed window. Consecutive windows can admit a short burst above the intended average. [Rate-limit package guide](../../packages/rate-limit/AGENTS.md)
+- **Password policy.** `PasswordService` hashes and verifies passwords. The application sets length and rotation rules and decides when to check for breached passwords. [Authentication](../services/auth.md)
+- **Edge controls.** The deployment owns TLS termination, reverse-proxy hardening, and any web application firewall (WAF). Framework headers, CORS, and request limits apply at the application layer. [Deployment](../operations/deployment.md)
+- **Message authentication and authorization.** `@aponiajs/microservices` validates the envelope, checks the target and reply allowlist, and can bound concurrent work. The application validates handler payloads. For services exposed beyond a trusted network, authenticate producers and authorize message patterns before dispatch. [Microservices](../services/microservices.md)
+- **Serverless access control.** `@aponiajs/serverless` converts an API Gateway event or Web Fetch request into a request for the application. Configure authorizers, CORS, and timeouts at the gateway or in the application. [Deployment](../operations/deployment.md)
+- **Dependency advisories.** Release automation runs the dependency audit at the high-severity threshold. Monitor reports below that threshold and advisories published after a release. [Security policy](../../SECURITY.md)
 
 ## Review checklist
 
-1. Confirm every public route has an authentication decision.
-2. Confirm WebSocket gateways that a browser reaches declare `origins`.
-3. Confirm devtools are disabled in production and MCP capabilities are granted
-   deliberately.
-4. Confirm stores are shared where more than one instance serves traffic.
-5. Confirm outbound URLs are not user-controlled without the client's SSRF
-   policy, and that `allowPrivateNetworks` stays off.
-6. Confirm secrets are at least 32 characters and rotated with `keys`.
+1. Decide which public routes need authentication and verify the policy on each one.
+2. Declare an `origins` allowlist on each WebSocket gateway accessible from a browser.
+3. Disable Devtools in production. Require deliberate authorization for MCP tools that read protected data, write, or execute commands.
+4. Configure shared stores for state that multiple application instances must see.
+5. Send user-controlled outbound URLs through the HTTP client's destination checks and leave `allowPrivateNetworks` off for those requests.
+6. Use local JWT secrets of at least 32 characters. Rotate signing keys through `keys` and select the active one with `activeKid`.
+
+Run `bun test packages/auth packages/session packages/security packages/rate-limit packages/http packages/mcp packages/devtools` from the workspace root to check the package controls. The [deployment guide](../operations/deployment.md) covers runtime and shared-store decisions.

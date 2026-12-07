@@ -1,24 +1,44 @@
 # GraphQL
 
-`@aponiajs/graphql` serves a GraphQL endpoint for an Aponia application, with the
-mount path read from a validated configuration. The endpoint is a neutral
-`HttpPolicy`: `graphql-yoga` owns the schema, the resolver results, the error
-shapes, and GraphiQL, and the policy matches the declared path and delegates the
-request, so the same registration answers the same query on every platform.
+Add a GraphQL endpoint when clients need to query selected fields from services
+in your AponiaJS application. `@aponiajs/graphql` mounts a GraphQL Yoga handler
+on a validated path and gives the schema factory access to injected providers.
+Yoga owns schema execution, response errors, and GraphiQL.
 
 ## Use it
 
-Register the endpoint in the module that owns the schema, and inject the
-providers its resolvers need:
+Install the endpoint package, its GraphQL peer, and Zod for the configuration
+schema used below.
+
+```bash
+bun add @aponiajs/graphql graphql zod
+```
+
+Define the path configuration shown in the next section in `src/config.ts`.
+Export your resolver's dependencies from a feature module and list that module
+in `GraphQLModule.forRoot({ imports })`. The factory runs during startup and
+receives the providers named in `inject`. A resolver can close over those
+providers.
 
 ```ts
-import { Module } from "@aponiajs/common";
+import { Injectable, Module } from "@aponiajs/common";
 import { GraphQLModule } from "@aponiajs/graphql";
+import { AponiaFactory } from "@aponiajs/platform-elysia";
 import { GraphQLConfig } from "./config.ts";
-import { UserService } from "./users.service.ts";
+
+@Injectable()
+class UserService {
+  all(): readonly string[] {
+    return ["ada"];
+  }
+}
+
+@Module({ providers: [UserService], exports: [UserService] })
+class UsersModule {}
 
 const graphql = GraphQLModule.forRoot({
   configuration: GraphQLConfig,
+  imports: [UsersModule],
   inject: [UserService],
   useFactory: (users) => ({
     typeDefs: `type Query { users: [String] }`,
@@ -28,27 +48,29 @@ const graphql = GraphQLModule.forRoot({
 
 @Module({ imports: [graphql] })
 export class AppModule {}
-```
-
-```ts
-import { AponiaFactory } from "@aponiajs/platform-elysia";
-import { AppModule } from "./app.module.ts";
 
 const application = await AponiaFactory.create(AppModule);
 await application.listen(Number(Bun.env.PORT ?? 3000));
 ```
 
-A resolver reaches injected services through the factory closure, so a query is
-served by a provider the container constructed rather than a module-level
-constant. `imports` lists the modules whose exports the factory may inject, and
-`inject` names the tokens it receives.
+Save the application above as `src/main.ts`. With the default configuration,
+start it with `bun run src/main.ts` and query the endpoint.
+
+```bash
+curl http://localhost:3000/graphql \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"{ users }"}'
+```
+
+The request returns `200` with `{"data":{"users":["ada"]}}`. The resolver reads
+the list from the injected `UserService`. You can also return a prebuilt schema
+from `useFactory` as `{ schema }`.
 
 ## The validated configuration
 
-The configuration carries one field, `path`, and the module sets the plugin's
-`path` and yoga's `graphqlEndpoint` from it. A non-default endpoint is declared
-once, so the `404` a raw plugin answers when only one of the two is set cannot
-happen through this package.
+Set `GRAPHQL_PATH` to change where clients send queries. Declare it once and
+let the module use the same value for the request policy and Yoga's endpoint.
+Save this declaration as `src/config.ts` for the example above.
 
 ```ts
 import { defineConfiguration } from "@aponiajs/common";
@@ -62,38 +84,39 @@ export const GraphQLConfig = defineConfiguration(
 );
 ```
 
-The module provides this token itself and exports it, so the application reads
-the same validated value back through `application.get(GraphQLConfig)`. `source`
-overrides what the schema validates — a literal record instead of the
-environment — which is what a test passes.
+The module provides and exports the validated `GraphQLConfig` token. Pass a
+literal `source` to `forRoot` when a test needs an input other than the process
+environment. [Configuration](../build/configuration.md)
 
 ## Endpoint precedence
 
-The endpoint is a request policy, not a mounted route. It answers the declared
-path before routing, so it runs on every platform and every method. A controller
-at the same path is reached only for paths the policy declines; no
-`DUPLICATE_ROUTE` is raised.
+The `HttpPolicy` checks the declared path for every HTTP method before
+controller routing. If a controller shares the path, the policy gets the
+request first and the router raises no `DUPLICATE_ROUTE`. The endpoint requires
+`http` and `streaming`. A platform missing either capability raises
+`UNSUPPORTED_PLATFORM_FEATURE` at boot. Apply endpoint protections through Yoga
+or a policy that runs before the endpoint. Controller guards, interceptors,
+and exception filters run only when the router dispatches to a controller.
+[Platform parity](../platforms/platform-parity.md)
 
 ## One registration per application
 
-A registration is one graph node with one identity. Two registrations sharing a
-key are `DUPLICATE_MODULE`; two under distinct keys each contribute a policy, and
-the first matching policy answers. Both modules export the same configuration
-token, so reading it back raises `AMBIGUOUS_PROVIDER`. One registration per
-application is the supported shape.
+Use one registration with one endpoint path. The `key` defaults to `"graphql"`.
+Registrations with the same key raise `DUPLICATE_MODULE`. Distinct keys
+contribute separate policies and the first matching policy answers. Reading a
+configuration token exported by both registrations raises `AMBIGUOUS_PROVIDER`.
 
-`aponia build` declines a module whose `imports` name a registration — a
-`DynamicModule` is a runtime value rather than a declared class — and the boot
-lowers that root from its decorators. The endpoint still serves; what the decline
-costs is the lowering, not the query.
+An import of this dynamic registration causes `aponia build` to decline
+ahead-of-time lowering for the importing module. The application lowers the
+root from its decorators at startup and serves the endpoint. [Build](../tooling/cli.md#build)
 
 ## Errors
 
-Every refusal of the configuration is `AponiaError` with
-`INVALID_CONFIGURATION_VALUE` and `{ configuration, issues }`. The issue list is
-total: every field that fails is reported rather than the first. A resolver
-failure is yoga's own answer: a `200` with partial `data` and an `errors` entry,
-and neither the thrown message nor a stack outside the payload yoga declares.
+A rejected configuration value raises `INVALID_CONFIGURATION_VALUE` with
+`{ configuration, issues }`. The issue list includes every invalid field the
+schema reports. When a resolver fails, Yoga can return `200` with partial
+`data` and an `errors` entry. The default Yoga error masking keeps unexpected
+exception messages and stacks out of that response.
 
 ## Verification
 

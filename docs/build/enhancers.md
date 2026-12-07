@@ -1,24 +1,16 @@
 # Execution Enhancers
 
-Guards, interceptors, and exception filters run before, around, and after a
-route's handler. Aponia compiles them into Elysia's own per-route lifecycle
-hooks, so nothing wraps the handler: the compiled invoker a route registers is
-the same function with or without them, and a build-time generated invoker is
-substituted exactly as it is on a route that declares none.
+Use an execution enhancer when behavior belongs around a controller method. A guard decides whether the request may reach the handler. An interceptor runs work before or after the handler. An exception filter turns a thrown value into a response. On Elysia, the platform attaches enhancers to per-route hooks and keeps the original compiled invoker, including a generated invoker when one is available.
 
 ## The three kinds
 
-| Kind             | Contract          | Elysia hook                   | Runs                                       |
-| ---------------- | ----------------- | ----------------------------- | ------------------------------------------ |
-| Guard            | `CanActivate`     | `beforeHandle`                | Before the handler; may refuse the request |
-| Interceptor      | `Interceptor`     | `beforeHandle`/`afterHandle`  | Around the handler                         |
-| Exception filter | `ExceptionFilter` | the route-local `error` array | When the handler or a guard threw          |
+| Kind             | Contract          | Elysia hook                      | Purpose                                                          |
+| ---------------- | ----------------- | -------------------------------- | ---------------------------------------------------------------- |
+| Guard            | `CanActivate`     | `beforeHandle`                   | Permit or refuse the request.                                    |
+| Interceptor      | `Interceptor`     | `beforeHandle` and `afterHandle` | Run work around the handler and optionally transform its result. |
+| Exception filter | `ExceptionFilter` | Route-local `error` array        | Produce a response for an exception.                             |
 
-`Reflector` is provided by the application boot, so a guard or interceptor can
-inject it without a module declaring it. A module that does declare it keeps its
-own instance.
-
-Their contracts live in `@aponiajs/common` and are platform-neutral:
+The contracts come from `@aponiajs/common` and work across platforms.
 
 ```ts
 interface CanActivate {
@@ -35,28 +27,24 @@ interface ExceptionFilter {
 }
 ```
 
-Guards and interceptors are handed an `ExecutionContext`; a filter is handed an
-`ArgumentsHost`, because it is not asked which class or handler threw.
+`ExecutionContext` gives guards and interceptors access to the route, the controller method, and the request. Filters receive the shared `ArgumentsHost` contract. On an HTTP route, these accessors describe the current request.
 
-| Member                        | Answers                                         |
-| ----------------------------- | ----------------------------------------------- |
-| `getClass<T>()`               | The controller class the route belongs to       |
-| `getHandler()`                | The controller's own method, not the platform's |
-| `getRoute()`                  | `{ method, path }`, with the fully joined path  |
-| `getContext()`                | The request's `RouteContext`                    |
-| `switchToHttp().getRequest()` | The same `RouteContext`                         |
-| `getType()`                   | `"http"`, always                                |
+| Member                        | Value                                              |
+| ----------------------------- | -------------------------------------------------- |
+| `getClass<T>()`               | The controller class.                              |
+| `getHandler()`                | The controller's own method.                       |
+| `getRoute()`                  | `{ method, path }`, with the joined route pattern. |
+| `getContext()`                | The request's `RouteContext`.                      |
+| `switchToHttp().getRequest()` | The same `RouteContext`.                           |
+| `getType()`                   | `"http"` for an HTTP route.                        |
 
-`switchToHttp()` is a thin alias over `getContext()`, kept because migrated Nest
-code calls it on nearly every guard. Nest's per-transport `ArgumentsHost` is not
-carried: there is one transport, so `getType()` answers the constant `"http"`.
-A second transport must force an explicit decision at that member rather than
-arriving as another string nobody matched on.
+On Elysia, the pattern from `getRoute()` includes the controller and method paths but excludes the application-wide `prefix`. Use `getContext().request.url` when you need the incoming URL.
+
+Use `Reflector` to read metadata from the controller or handler. The application provides it at boot. A local `Reflector` binding takes precedence in the module that declares it.
 
 ## Guards
 
-A guard returning `false` refuses the request. The handler does not run and the
-response is an RFC 9457 `403`:
+A guard protects a route or a group of routes. Return `true` to continue or `false` to refuse the request. `canActivate()` can also return a `Promise<boolean>`. The guard below checks for a fixed demonstration header. See [Authentication and Authorization](../services/auth.md) for a bearer token guard.
 
 ```ts
 import { Injectable, type CanActivate, type ExecutionContext } from "@aponiajs/common";
@@ -69,31 +57,16 @@ class AuthGuard implements CanActivate {
 }
 ```
 
-Refusal is the throw and nothing else: the platform throws
-`httpErrors.forbidden("A guard refused this request.")`, and the **default
-mapping** declines that `HttpError` — it carries its own `toResponse()`, which is
-what the mapping declines by — so Elysia's native error path answers a `403`
-Problem Details. A filter the route declares runs before the mapping and is
-consulted for the refusal exactly as it is for any other exception, `instanceof`
-matching included: a catch-all `@Catch()` filter on that route answers the `403`
-with its own response, because that is what declaring a catch-all means. A
-guard that throws instead of returning `false` is a failure rather than a
-refusal, and reaches the exception filters the same way.
-
-An asynchronous guard is supported; `canActivate` may return
-`Promise<boolean>`.
+On Elysia, a refusal ends the request with RFC 9457 Problem Details, status `403`, and code `FORBIDDEN`. When the route has custom filters, the platform throws `httpErrors.forbidden("A guard refused this request.")` so a matching filter can answer first. An exception thrown by the guard also enters the route's error path. Throw a deliberate HTTP error if the route needs a different status, such as `401`.
 
 ## Interceptors
 
-Interceptors have two halves instead of Nest's `next.handle()`:
+Use an interceptor to observe handler execution or transform its result. Implement the phases the interceptor needs.
 
-- `interceptBefore` runs before the handler. It returns `void` and **cannot
-  short-circuit**: a value it returns is not read, and refusal is what guards
-  are for.
-- `interceptAfter` receives the handler's result and returns what the response
-  should carry. `undefined` leaves the response unchanged; `null`, `false`, and
-  `0` are answers, not absences. When several after halves run, each receives
-  what the previous one answered.
+- `interceptBefore` runs after the guards and before the handler. The framework awaits it and ignores its return value. Use a guard when the request needs to be refused.
+- `interceptAfter` receives the result and can return a replacement. Return `undefined` to keep the existing result. Values such as `null`, `false`, and `0` replace it. Each after phase receives the result of the previous phase.
+
+This interceptor marks the start and end of a handler run and passes its result through.
 
 ```ts
 import { Injectable, type Interceptor, type ExecutionContext } from "@aponiajs/common";
@@ -111,17 +84,11 @@ class TimingInterceptor implements Interceptor {
 }
 ```
 
-A `Promise` returned by either half is awaited before its value is used, so an
-asynchronous interceptor is supported. An after half never runs when a guard
-refused or the handler threw: Elysia does not reach the route's `afterHandle`
-hook on that path, which is the seam rather than a check the platform adds. The
-failure goes to the exception filters instead.
+If either phase returns a promise, the framework awaits it. A thrown guard or handler exception skips `interceptAfter`. On Elysia, a direct guard refusal can still reach `interceptAfter` with the refusal result. The handler and `interceptBefore` phases are skipped in that case.
 
 ## Exception filters
 
-A filter answers a thrown value. `@Catch(...)` names the error types it answers,
-matched by `instanceof`; a filter with no `@Catch()` at all, or `@Catch()` with
-no arguments, answers anything:
+Use a filter when an exception needs a route-specific response. List the error classes in `@Catch(...)`. The platform matches each class with `instanceof`. Omitting the decorator or calling `@Catch()` without arguments makes the filter eligible for any exception.
 
 ```ts
 import { Catch, Injectable, type ExceptionFilter } from "@aponiajs/common";
@@ -137,73 +104,32 @@ class UserMissingFilter implements ExceptionFilter {
 }
 ```
 
-Filters are consulted in precedence order and **the first one that answers
-wins**. Returning `undefined` or `null` declines — those are the two values
-Elysia's error path reads as no answer — and the array continues to the entry
-behind it. Every other value is an answer, `false`, `0`, and `""` included, so a
-filter that means to decline has to say so with one of those two absences. A
-filter that throws is caught, reported through the system logger under
-`ExceptionsHandler`, and treated as declining too — so a filter that throws an
-`HttpError` does not answer with that error's response; the request answers
-whatever the entry behind the broken filter decides. An asynchronous `catch` is
-supported.
+`UserMissingFilter` sends `404` and the body `No such user.` when a matching route throws `UserMissingError`. The platform awaits an asynchronous `catch()`. The first filter to return a response wins. `undefined` and `null` pass the exception to the next filter. Values such as `false`, `0`, and `""` count as responses. If a filter throws, the system logger reports the failure under `ExceptionsHandler` and the next entry handles the original exception.
 
 ### The default filter
 
-Every route the platform mounts from a compiled plan carries the default
-Problem Details mapping last in its own `error` array, behind the filters it
-declares. It maps an unhandled failure to `500` `application/problem+json` with
-a fixed `detail`, reports the exception through the system logger under
-`ExceptionsHandler`, and never serializes the stack or the cause.
+Every route mounted from an Elysia route plan ends its error chain with the default Problem Details mapping. The mapping reports unhandled failures under `ExceptionsHandler` and sends `500` with media type `application/problem+json` and a fixed detail. The response omits the stack and cause.
 
-It cannot be removed. An application overrides it by declaring a filter ahead of
-it, never by deleting it: an application that could turn error mapping off could
-ship a stack trace. It also declines everything Elysia's own error path already
-decided — a validation `422`, a parse `400`, a failed `t.Transform` decode,
-anything thrown with `status(...)`, an exception carrying its own numeric
-`status` or `toResponse()`, and an `HttpError` — so a deliberate response is
-never replaced by a `500`.
-
-Those declines are the mapping's own, not a rule the whole array obeys. A filter
-declared ahead of the mapping runs first and is consulted for every exception its
-`@Catch()` matches — an `HttpError`, a validation `422`, and a guard's refusal
-included — so a declared filter that answers one of them replaces that response
-with its own. Declining them is how the mapping stays out of the way of
-responses an application already decided.
+The mapping lets Elysia preserve a validation `422`, a parse `400`, a `t.Transform` decode failure, or a response already chosen through Elysia's status handling. It also declines an error with a numeric `status` or a `toResponse()` method, including `HttpError`. A declared filter gets the first chance to respond whenever its `@Catch()` matches. That includes validation failures, `HttpError`, and guard refusals. Add a filter for the errors you want to customize. The default mapping stays in the chain as the fallback. See [Errors](../learn/11-errors.md).
 
 ## Routes mounted without a plan
 
-Every enhancer above compiles onto a route while the platform mounts it from a
-compiled plan: a decorated controller or a `defineControllerRoutes`
-declaration. Two mount paths are outside that, and **neither carries anything
-this page describes** — not the guards, interceptors, or filters the definition
-declares, not a global enhancer, and not the default mapping:
+Use a decorated controller or `defineControllerRoutes()` when a route needs compiled enhancers. Elysia offers two paths where the route author owns the native hooks.
 
-- a controller registered through a `registerRoutes` callback, which is what
-  `controller(...)` and `defineController(..., { registerRoutes })`
-  build: the callback is handed the real Elysia application and registers its
-  own routes, so the platform never sees them and has nothing to attach hooks
-  to;
-- a definition mounted through its own `buildPlugin`, which builds an Elysia
-  plugin outside a boot: with no boot there is no resolution, so the plugin
-  mounts the validators its schemas declare and no enhancer hooks at all.
+| Mount path                                                            | Route ownership                                                                  |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `controller(...)` or `defineController(..., { registerRoutes })`      | The callback receives Elysia and registers its own native routes.                |
+| A controller definition's `buildPlugin` used outside application boot | The plugin mounts the declared validators and runs without container resolution. |
 
-A route mounted that way answers exactly the way Elysia answers, and an
-unhandled failure on it is Elysia's native `500` carrying the exception's
-message rather than a Problem Details response. The platform cannot retro-fit
-hooks onto routes it did not compile, so a declaration that has to run belongs
-on a decorated controller or a declared plan.
+On either path, the compiled route and application-wide enhancers and the default Problem Details mapping are absent. Elysia uses its native error handling. An unhandled failure can return a native `500` with the exception message. See [Native Plugins](../platforms/native-plugins.md).
 
 ## Declaring enhancers
 
-An enhancer is declared as a class, never as an instance, and every authoring
-path states classes.
+Register the enhancer class as a provider so the container can inject its dependencies. Attach the class to the whole controller, to one route, or to the application according to where the behavior belongs.
 
 ### Decorators
 
-`@UseGuards()`, `@UseInterceptors()`, and `@UseFilters()` apply to a controller
-class and to a handler method. `@Catch()` applies to the filter class itself, so
-the matched types travel with the class wherever it is named:
+Apply `@UseGuards()`, `@UseInterceptors()`, and `@UseFilters()` to a controller or method. Declare `@Catch()` on the filter class so its matching rules follow it to each route.
 
 ```ts
 import {
@@ -265,15 +191,11 @@ export class UsersController {
 export class UsersModule {}
 ```
 
-Decorating with no class, or with something that is not a class, throws a
-`TypeError` where the decorator is applied — a JavaScript caller has no type
-checker, so the mistake surfaces at module load rather than at the first request.
+With `UsersModule` mounted, `GET /users/42` without the demonstration header receives `403`. A request with `Authorization: Bearer secret` reaches `read()` and receives the filter's `404`. Passing no class or an invalid value to an enhancer decorator throws `TypeError` when the declaration is evaluated.
 
 ### Declared plans
 
-A route declared as data states its enhancers in the plan. The plan's arrays are
-the route's own declarations; application-wide enhancers merge at the mount,
-never into a compiled route:
+If you declare a controller as data, put its local enhancer classes in the plan. The platform combines the plan with the application's registrations when it mounts the route. This alternate `UsersModule` descriptor attaches `AuthGuard` to `read()`.
 
 ```ts
 import { defineModule, provideClass } from "@aponiajs/common";
@@ -290,7 +212,6 @@ export const UsersModule = defineModule({
           method: "GET",
           path: ":id",
           propertyKey: "read",
-          parameters: [{ index: 0, kind: "params", property: "id" }],
           guards: [AuthGuard],
         },
       ],
@@ -301,9 +222,7 @@ export const UsersModule = defineModule({
 
 ### Global enhancers
 
-`AponiaFactory.create` accepts one array per kind. A global enhancer reaches
-every route the platform mounts, whatever module mounted it — the exceptions are
-the [routes mounted without a plan](#routes-mounted-without-a-plan):
+Pass enhancers to `AponiaFactory.create()` to apply them to every route mounted from a plan. Classes supplied as factory options resolve through the root module.
 
 ```ts
 import { AponiaFactory } from "@aponiajs/platform-elysia";
@@ -315,19 +234,11 @@ const application = await AponiaFactory.create(AppModule, {
 });
 ```
 
-`useGlobalGuards()`, `useGlobalInterceptors()`, `useGlobalPipes()`, and
-`useGlobalFilters()` register the same application-wide enhancers on the returned
-application, on every platform. Because `AponiaFactory.create` mounts every route
-before it returns, the registration is recorded and applied when `init()` runs;
-calling one after the application serves traffic is refused, and the factory
-options remain the descriptor path.
+You can also call `useGlobalGuards()`, `useGlobalInterceptors()`, `useGlobalPipes()`, and `useGlobalFilters()` on the returned application on Elysia, Hono, and H3. Call these methods before serving traffic. The ordinary factory mounts eagerly, so `init()` applies the recorded changes by running the boot once with merged options. Factory options apply during the initial boot. See [Deferred test initialization](./testing.md#testing-modules-with-testcreatetestingmodule) for configuring a compiled test module before its first mount.
 
 ### Application-level tokens
 
-`APP_GUARD`, `APP_INTERCEPTOR`, `APP_FILTER`, and `APP_PIPE` from
-`@aponiajs/common` declare the same application-wide enhancers from a module's
-providers instead of the factory options. Each registration carries one enhancer
-or an ordered list. Classes resolve in the declaring module:
+Use `APP_GUARD`, `APP_INTERCEPTOR`, `APP_FILTER`, or `APP_PIPE` from `@aponiajs/common` when the module that owns an enhancer should register it for the whole application. Each provider can supply one enhancer or an ordered array. A class entry resolves in the module declaring the token. In this example, `AppModule` makes its guard and filter global.
 
 ```ts
 import { APP_FILTER, APP_GUARD, Module } from "@aponiajs/common";
@@ -343,137 +254,59 @@ import { APP_FILTER, APP_GUARD, Module } from "@aponiajs/common";
 export class AppModule {}
 ```
 
-A token no module provides declares nothing. An unreachable class entry fails
-boot with `MISSING_PROVIDER`. Repeated registrations run in module and provider
-declaration order; an array expands where it was declared. A class named in two
-registrations may share one singleton instance, but both registrations run.
-These tokens merge after the factory options and before the controller's own
-declarations.
+The platform collects these registrations in graph order and provider declaration order. An array expands in place. Repeated registrations each run, even when they share a singleton instance. An enhancer registered under its own token can also be injected by that token. Looking up an `APP_*` token with `application.get()` or `ModuleRef.get()` raises `MISSING_PROVIDER` with `pseudoProvider: true` in its details. A class entry that the declaring module cannot resolve fails at boot with `MISSING_PROVIDER`. Factory options enter the global list first, followed by the token registrations.
 
-A request-scoped guard can be registered directly with
-`{ provide: APP_GUARD, useClass: AuthGuard, scope: Scope.REQUEST }` (import
-`Scope` from `@aponiajs/common`). Elysia, Hono, and H3 resolve the exact provider
-record in its declaring module for each request, so the guard can inject
-providers that module does not export. A guard that injects a request-scoped
-provider also resolves per request. A scoped guard factory must return at least
-one guard. An empty result refuses the request with `403`. These registrations
-work with or without `RequestContextModule`.
+For a request-scoped global guard, use `{ provide: APP_GUARD, useClass: AuthGuard, scope: Scope.REQUEST }`. Import `Scope` from `@aponiajs/common`. A guard that depends on a request-scoped provider also resolves per request. Elysia, Hono, and H3 resolve the exact provider record in its declaring module, so the guard can use that module's private providers. A scoped factory must return at least one guard. An empty result refuses with `403`. This path works with or without `RequestContextModule`.
 
 ## Order and precedence
 
-Three scopes combine outward-in for guards and for `interceptBefore`, so a method
-can only add to what its controller already requires:
+Choose the registration scope to control where the enhancer runs. The global and controller entries apply before a method adds its own checks. Inside each scope, the framework follows declaration order.
 
-1. global, from the factory options or the `APP_*` tokens;
-2. controller, from the class decorators or the controller's declared plan;
-3. method, from the handler's decorators or the route's declared plan.
+| Phase             | Order                                                                             |
+| ----------------- | --------------------------------------------------------------------------------- |
+| Guards            | Global, controller, method.                                                       |
+| `interceptBefore` | Global, controller, method.                                                       |
+| `interceptAfter`  | The entire before list in reverse order.                                          |
+| Filters           | Method, controller, global, default. The first matching filter that answers wins. |
 
-Within one scope, declaration order is preserved. The two orders that reverse are
-the ones where the most specific entry should answer first:
-
-| Kind              | Order                                            |
-| ----------------- | ------------------------------------------------ |
-| Guards            | `[...global, ...controller, ...method]`          |
-| `interceptBefore` | `[...global, ...controller, ...method]`          |
-| `interceptAfter`  | the whole list above, reversed                   |
-| Filters           | `[...method, ...controller, ...global, default]` |
-
-Guards and `interceptBefore` run in one compiled `beforeHandle` function, in that
-order, rather than as two hooks whose relative order Elysia's registration would
-decide. The after halves run in reverse over the concatenated list, so one
-interceptor's halves bracket everything it wraps. Filters run most-specific-first
-because the first entry that answers ends the chain.
+On Elysia, guards and before phases run in one compiled `beforeHandle` hook, with all guards first. Reversing the after list allows each interceptor's phases to surround the phases declared inside it.
 
 ## Run order
 
-One request passes the route's stages in this order, and the order is the
-contract — a future stage is inserted at its reserved position, never by
-reordering what runs today:
+A successful request runs through these stages.
 
-1. route middleware (`AponiaMiddleware`), in configured order;
-2. guards, in declaration order (application, controller, handler);
-3. interceptor `interceptBefore` halves, in the same order;
-4. pipes (`PipeTransform`, `@UsePipes()`), transforming and validating parameters;
-5. the handler;
-6. interceptor `interceptAfter` halves, reversed — the outermost declaration
-   answers last;
-7. exception filters, most-specific-first (handler, controller, application);
-8. the default Problem Details mapping, always last.
+1. Route middleware (`AponiaMiddleware`) runs in configured order. It can inspect or short-circuit the request.
+2. Guards determine whether the request proceeds.
+3. Interceptor `interceptBefore` phases run.
+4. Pipes (`PipeTransform`, `@UsePipes()`) transform or validate bound parameters.
+5. The controller handler runs.
+6. Interceptor `interceptAfter` phases process the result in reverse order.
 
-`interceptBefore` cannot short-circuit and `afterHandle` never runs when a
-guard or the handler threw: those are Elysia's semantics, not this platform's
-choice. Route middleware runs before the guards, allowing request inspection,
-tracing, and early short-circuiting.
+On the error path, matching exception filters run in precedence order. The default Problem Details mapping runs last when the earlier filters decline.
 
-A pipe can also be declared for the whole application:
-`AponiaFactory.create(AppModule, { pipes: [UpperCasePipe] })` resolves it once
-through the root module and runs it before controller, method, and parameter
-pipes. It applies to body, query, params, headers, and cookie parameters, the
-same kinds a route-level pipe covers. The class must be a provider the root can
-reach, exactly like an enhancer class; an unreachable application-level pipe
-fails the boot with `MISSING_PROVIDER` rather than being constructed with no
-dependencies. An instance passes through as given.
+Use `AponiaFactory.create(AppModule, { pipes: [UpperCasePipe] })` to run a pipe before controller, method, and parameter pipes. Global pipes cover body, query, route parameters, headers, and cookies. The platform resolves a factory-provided pipe class through the root module. A class the root cannot resolve fails with `MISSING_PROVIDER`. A supplied pipe instance is used directly.
 
 ## Resolution
 
-An enhancer class named in a decorator, a plan, or an option **must be a declared
-provider** in a module the controller's module can reach. Singleton instances
-are shared across routes. A guard, interceptor, or filter that is request-scoped
-or depends on request-scoped state resolves inside the HTTP request it runs for
-on Elysia, Hono, and H3. The controller and its enhancers share the same
-request scope. The platform calls the interceptor phases present on the
-resolved instance, including phases declared as class fields.
+The container resolves a controller or route enhancer in the controller's module. Register it there or export it from a module that the controller's module imports. Factory options resolve through the root, and `APP_*` entries resolve through their declaring module. A missing or unreachable class fails with `MISSING_PROVIDER` during mounting. See [Dependency Injection](./dependency-injection.md).
 
-Nest instantiates a guard passed to `@UseGuards()` without it being declared.
-That is not carried: an undeclared class has no place in the module graph, so
-nothing would decide which module's visibility it resolves under, and an
-injected service inside a guard depends on `ModuleGraph.locate` answering for
-every dependency. A class that is not declared or not reachable fails the mount
-with `MISSING_PROVIDER`, the code the container already raises for an unresolvable
-dependency — before the application can listen.
+Singleton instances are shared across routes. Elysia, Hono, and H3 resolve a guard, interceptor, or filter in the current request when the enhancer itself or one of its dependencies is request-scoped. The controller and its enhancers share that request scope. The platform calls the phases present on the resolved instance, including interceptor phases defined as class fields.
 
-Enhancers named in the factory options resolve through the root module, so a
-class the root cannot reach fails boot the same way.
-
-Guards and interceptors apply to HTTP routes. A WebSocket gateway is a class
-provider, not a controller; its handshake guards come from the gateway options,
-and an interceptor decorator on a gateway records metadata nothing reads. A
-filter is the exception: `@UseFilters()` on a gateway class runs when a message
-handler throws, receives a context whose `getType()` is `"ws"`, and a returned
-value answers under the subscribed event. A filter that declines leaves the
-standard exception frame.
+Configure WebSocket handshake guards in the gateway options. Gateway handlers do not run HTTP interceptor decorators. On Elysia, a gateway class can declare `@UseFilters()` for message failures. The filter's host reports `"ws"` from `getType()`. A value returned by the filter answers under the subscribed event. A filter that declines leaves the standard exception frame. See [WebSocket Gateways](../platforms/websockets.md).
 
 ## Deviations from Nest
 
-Each of these is a decision, not an omission.
-
-1. **No `CallHandler`, no `next.handle()`, no RxJS.** An interceptor declares
-   `interceptBefore` and `interceptAfter` instead, and Nest interception written
-   with `next.handle().pipe(map(...))` must be rewritten. A callable `next`
-   requires owning the handler invocation, which forfeits Elysia's source-static
-   handler compilation for every route carrying an enhancer.
-2. **`interceptBefore` cannot short-circuit.** Guards cover refusal.
-3. **Global enhancer methods apply at `init()`.** `useGlobalGuards`,
-   `useGlobalInterceptors`, `useGlobalPipes`, and `useGlobalFilters` record their
-   configuration on the returned application and re-run the boot once, on every
-   platform; the factory options state the same thing without the re-run.
-4. **Enhancers must be declared providers.** Nest instantiates them implicitly.
-5. **`ArgumentsHost` and `getType()` are not carried.** One transport.
-6. **Middleware and pipes use descriptor-backed ahead-of-time compilation.**
-   `AponiaMiddleware` mounts via module `configure(consumer)` seams, and
-   `PipeTransform` integrates directly with parameter decorators and `@UsePipes()`.
+| Migrating code that uses                                   | AponiaJS API                                                                                                                                |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CallHandler`, `next.handle()`, or RxJS response operators | Move setup to `interceptBefore()` and result mapping to `interceptAfter()`. Elysia can then compile the handler directly.                   |
+| Interceptor short-circuiting                               | Use a guard for refusal or route middleware for an early response.                                                                          |
+| `useGlobalGuards()` and the other global enhancer methods  | Configure the surface before serving traffic. `init()` applies the options.                                                                 |
+| Automatic enhancer construction                            | Register the enhancer class as a provider with the appropriate module visibility.                                                           |
+| `ArgumentsHost` transport switching                        | Use the shared host and check `getType()` for the dispatch being handled. `switchToHttp().getRequest()` returns `RouteContext`.             |
+| Nest middleware and pipe bindings                          | Register `AponiaMiddleware` with the module's `configure(consumer)` and bind `PipeTransform` through parameter decorators or `@UsePipes()`. |
 
 ## In this repository
 
-Guards, `interceptBefore`, and the hook order belong to
-`packages/platform-elysia/src/guards.spec.ts`,
-`interceptors.test.ts`, and `route-enhancers.test.ts`; filters and the default
-mapping to `exception-filters.test.ts`; the mounts that run none of it to
-`unmounted-route-enhancers.test.ts`; resolution and precedence to
-`enhancer-resolution.test.ts` and `global-enhancers.test.ts`; the decorators to
-`packages/common/src/enhancers/enhancer-decorators.spec.ts`. The
-[enhancers chapter](../learn/08-enhancers.md) is the short walkthrough.
+Run `bun test packages/platform-elysia/src/route-enhancers.spec.ts packages/platform-elysia/src/application-enhancers.spec.ts packages/platform-elysia/src/request-scoped-enhancers.spec.ts` to verify order, global bindings, and request lifetimes. The platform also has focused cases for [guards](../../packages/platform-elysia/src/guards.spec.ts), [interceptors](../../packages/platform-elysia/src/interceptors.spec.ts), [filters](../../packages/platform-elysia/src/exception-filters.spec.ts), and [routes mounted without a plan](../../packages/platform-elysia/src/unmounted-route-enhancers.spec.ts). The common package covers [decorator declarations](../../packages/common/src/enhancers/enhancer-decorators.spec.ts).
 
-[native plugin guide](../platforms/native-plugins.md) ·
-[WebSocket gateways](../platforms/websockets.md) ·
-[errors chapter](../learn/11-errors.md)
+See the [Elysia package](../../packages/platform-elysia/README.md) and the [Enhancers walkthrough](../learn/08-enhancers.md).

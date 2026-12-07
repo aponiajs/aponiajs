@@ -1,32 +1,62 @@
 # Database
 
-`@aponiajs/database` is a thin boundary over Drizzle. The application builds its
-own database with its own dialect; the package owns three things: the
-transaction seam, a typed repository over one table, and ordered SQL migrations.
+Register the Drizzle database your application already uses when providers need
+access to the same client, a transaction boundary, or a repository over one
+SQL table. `@aponiajs/database` adds these services and runs ordered migrations.
+Your application chooses the dialect, opens the connection, and owns its lifetime.
 
-```ts
-import { Injectable, Module } from "@aponiajs/common";
-import { DatabaseModule, DatabaseService } from "@aponiajs/database";
-import { AponiaFactory } from "@aponiajs/platform-elysia";
-import { drizzle } from "drizzle-orm/bun-sqlite";
-import { Database } from "bun:sqlite";
+Install the package and Drizzle. This example uses SQLite through Bun.
 
-const database = drizzle(new Database("app.sqlite"));
-
-@Module({ imports: [DatabaseModule.forRoot({ database })] })
-export class AppModule {}
-
-const application = await AponiaFactory.create(AppModule);
-await application.listen(Number(Bun.env.PORT ?? 3000));
+```bash
+bun add @aponiajs/database drizzle-orm
 ```
 
-`DatabaseService.client` is exactly the instance the application registered, so
-joins, relations, and dialect-specific queries stay in the application's own
-Drizzle code.
+Create the table, pass the client to `DatabaseModule.forRoot`, and use
+`DatabaseService` to insert a row within a synchronous transaction.
+
+```ts
+import { Database } from "bun:sqlite";
+import { Module } from "@aponiajs/common";
+import { DatabaseModule, DatabaseService } from "@aponiajs/database";
+import { AponiaFactory } from "@aponiajs/platform-elysia";
+import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/bun-sqlite";
+
+const sqlite = new Database(":memory:");
+const database = drizzle(sqlite);
+database.run(sql`create table audit_log (id text primary key)`);
+
+@Module({ imports: [DatabaseModule.forRoot({ database })] })
+class AppModule {}
+
+const application = await AponiaFactory.create(AppModule, { logger: false });
+const service = application.get(DatabaseService);
+const id = "event-1";
+service.transactionSync((tx) => {
+  const transaction = tx.client as Pick<typeof database, "run">;
+  transaction.run(sql`insert into audit_log (id) values (${id})`);
+});
+console.log(database.all<{ id: string }>(sql`select id from audit_log`));
+await application.close();
+sqlite.close();
+```
+
+Run the file with `bun run src/main.ts`. The query prints one row with the
+ID `event-1`. `DatabaseService.client` returns the same instance you
+registered. Use that client for joins, relations, and dialect-specific queries.
 
 ## Transactions
 
+Group writes in one transaction when they need to succeed or roll back
+together. Use `transactionSync` with a synchronous driver such as Bun SQLite.
+With an asynchronous driver, inject `DatabaseService` and await `transaction`.
+The callback can await the driver's statements.
+
 ```ts
+import { Injectable } from "@aponiajs/common";
+import { DatabaseService } from "@aponiajs/database";
+import { sql } from "drizzle-orm";
+
 @Injectable()
 class AuditWriter {
   constructor(private readonly database: DatabaseService) {}
@@ -39,16 +69,20 @@ class AuditWriter {
 }
 ```
 
-`transaction` awaits the callback, so it needs a driver whose transaction is
-asynchronous. Bun SQLite's driver is synchronous; there, use `transactionSync`
-with a synchronous callback so the commit happens after the work, not before a
-promise settles.
-
-The transaction handle is guarded by the transaction's lifetime. Reading it
-after the callback settles throws `STALE_LIFETIME`, which turns a handle that
-escaped its transaction into a failure at the point of use.
+A synchronous driver finishes the transaction when its callback returns.
+Use the driver's synchronous method on `tx.client`, such as SQLite's `run()`
+above, so a statement failure throws inside the callback and triggers a
+rollback. Keep the transaction handle and its client inside the callback.
+Accessing the guarded handle after the callback settles throws
+`STALE_LIFETIME`.
 
 ## Repositories
+
+Use a repository when a provider repeatedly queries or writes a single table
+with an `id` column. The provider below binds the repository to `users` and
+uses Drizzle expressions for filtering and ordering. Create the table first.
+Register `UsersRepository` as a provider in a module that can inject
+`DatabaseService`, then call `add("1", "ada")` and `list()` to read the row.
 
 ```ts
 import { Injectable } from "@aponiajs/common";
@@ -66,9 +100,12 @@ class UsersRepository {
     this.#repository = createRepository(database.client, users);
   }
 
-  async list(): Promise<void> {
-    await this.#repository.insert({ id: "1", name: "ada" });
-    await this.#repository.findMany({
+  add(id: string, name: string) {
+    return this.#repository.insert({ id, name });
+  }
+
+  list() {
+    return this.#repository.findMany({
       where: eq(users.name, "ada"),
       orderBy: [asc(users.id)],
       limit: 10,
@@ -78,16 +115,21 @@ class UsersRepository {
 }
 ```
 
-The repository covers one table with an `id` column: `findById`, `findMany`,
-`count`, `exists`, `insert`, `insertMany`, `update`, `updateMany`, `deleteById`,
-and `deleteMany`. Rows come back frozen; an
-`insert` the driver does not return answers `DATABASE_WRITE_FAILED`. `findMany`
-accepts a condition, an order, a limit, and an offset; an invalid limit or
-offset answers `INVALID_DATABASE_OPTIONS`.
-`updateMany` and `deleteMany` apply to every matching row, or to all rows when
-no condition is passed, and answer the affected count.
+The repository also provides `findById`, `count`, `exists`, `insertMany`,
+`update`, `updateMany`, `deleteById`, and `deleteMany`. Rows are frozen.
+`updateMany` and `deleteMany` return the affected count. Omitting their
+condition applies the operation to the entire table.
+
+| Code                       | When it occurs                                                                                                                   |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_WRITE_FAILED`    | An insert expected to return a row produces none.                                                                                |
+| `INVALID_DATABASE_OPTIONS` | The registration is invalid, the driver lacks an operation the service needs, or `findMany` receives an invalid limit or offset. |
 
 ## Migrations
+
+Place ordered `.sql` files in a migrations directory. Pass the files to
+`DatabaseModule.forRoot` along with the Drizzle client. Import `loadMigrations`
+from `@aponiajs/database`.
 
 ```ts
 DatabaseModule.forRoot({
@@ -96,35 +138,29 @@ DatabaseModule.forRoot({
 });
 ```
 
-`loadMigrations` reads `.sql` files in name order. `MigrationRunner` applies
-each name the store has not recorded and skips the rest; the first failing
-statement stops the run and is not recorded. Declared migrations run during
-`onModuleInit`, before any handler.
+`loadMigrations` sorts the files by name. `MigrationRunner` checks the store
+and applies each pending file in order. A statement failure stops the run
+before the file is recorded. Declared migrations run in `onModuleInit`, before
+handlers can receive requests.
 
-Each migration records a SHA-256 checksum. An applied file whose SQL changed
-fails with `INVALID_MIGRATION` instead of being silently skipped, so a review can
-see schema drift. When the driver exposes a transaction, the statement and its
-record run inside it; a record that fails rolls the statement back where the
-dialect supports transactional DDL.
+Migration records include a SHA-256 checksum. Changing a file that already ran
+raises `INVALID_MIGRATION` when the store supports checksum lookup. Add a new
+file for a follow-up change. `DatabaseService.migrate()` uses the asynchronous
+transaction path, so use a driver that awaits its transaction callback. For
+the statement and its record to roll back together, use a store in the same
+transaction and a dialect that supports transactional data definition language
+(DDL). The in-memory SQLite example above creates its schema directly.
 
-For concurrent boots, pass an application-supplied advisory lock. The package
-owns no dialect SQL, so the lock acquires and releases through the application's
-own driver:
+Use a persistent migration store in a deployment that restarts or runs more
+than one process. The default `MemoryMigrationStore` tracks applied files for
+one process. For concurrent boots, supply a dialect-specific advisory lock in
+`migrations.lock`. The runner acquires it before reading the applied set and
+calls its release function even when a migration fails.
 
-```ts
-migrations: {
-  files,
-  lock: async () => {
-    // Acquire a dialect-specific advisory lock here.
-    return async () => {
-      // Release it here.
-    };
-  },
-}
+## Verification
+
+```bash
+bun test packages/database
 ```
 
-`MemoryMigrationStore` is the default and is process-local. A real deployment
-passes a store backed by its own migration table so a second process does not
-re-run the same files.
-
-See the [package README](../../packages/database/README.md) for the full contract.
+[Package README](../../packages/database/README.md) · [Jobs and the Outbox](./queues.md#outbox)

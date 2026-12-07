@@ -1,21 +1,16 @@
 # Lifecycle
 
-A provider can run code at five moments without a decorator, a descriptor field, or any
-registration: the framework reads the method off the instance, the way it reads an interceptor's
-halves.
+Use lifecycle hooks to initialize resources before an application accepts traffic and release them when it stops. A module class, singleton provider, or singleton controller participates by implementing the hook method. The application calls each hook on the instance and awaits its result.
 
-| Hook                        | Runs                                                                                                                                |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `onModuleInit`              | Once per hooked module class, provider, or controller, in graph order, after the boot's controller pass and before the gateway pass |
-| `onApplicationBootstrap`    | Once, after every route and gateway is mounted, before the application can listen                                                   |
-| `beforeApplicationShutdown` | Once, at the start of `close()`, before the server stops                                                                            |
-| `onModuleDestroy`           | Once per hooked module class, provider, or controller, in the order below reversed, after the server has stopped                    |
-| `onApplicationShutdown`     | Once, last                                                                                                                          |
+| Hook                        | When it runs                                                                 |
+| --------------------------- | ---------------------------------------------------------------------------- |
+| `onModuleInit`              | After the controller mount pass and before gateway registration on Elysia.   |
+| `onApplicationBootstrap`    | After routes and gateways are mounted and before the application can listen. |
+| `beforeApplicationShutdown` | At the start of `close()`, before the server stops.                          |
+| `onModuleDestroy`           | After the server stops.                                                      |
+| `onApplicationShutdown`     | After `onModuleDestroy` completes.                                           |
 
-The order is the same on every platform: `beforeApplicationShutdown` runs
-first, then the server stops, then `onModuleDestroy` runs in reverse, then
-`onApplicationShutdown` runs last. A hook that throws is reported through the
-system logger and the remaining hooks still run.
+Choose `onModuleInit` for work that can start after the container is ready. Use `onApplicationBootstrap` if the work needs mounted gateways. In this example, `PoolService` reserves an initialization point and a final cleanup point.
 
 ```ts
 import { Injectable, type OnApplicationShutdown, type OnModuleInit } from "@aponiajs/common";
@@ -23,55 +18,34 @@ import { Injectable, type OnApplicationShutdown, type OnModuleInit } from "@apon
 @Injectable()
 export class PoolService implements OnModuleInit, OnApplicationShutdown {
   async onModuleInit(): Promise<void> {
-    // the graph is instantiated; this module's providers and controllers exist
+    // The graph is instantiated and the singleton controllers exist.
   }
 
   onApplicationShutdown(): void {
-    // the server has stopped; nothing else will ask this provider for anything
+    // Release the pool after the server stops.
   }
 }
 ```
 
-`implements` is optional. An interface is how a signature drift becomes a compile error, and the
-framework never reads the type: a class registered with `provideClass` and no decorator at all
-carries these hooks exactly the same way, because the instance holds the method.
+The interfaces check the method signatures at compile time. A class registered with `provideClass` can implement the same methods through the descriptor path. Lifecycle methods on an instance need no additional registration.
 
 ## The order
 
-Modules run in graph order — a module that imports another initializes after it and is destroyed
-before it — and within a module its class runs first, then its providers in declaration order, with
-its controllers after them. `onModuleDestroy` is that whole sequence reversed, so a module's
-controllers are destroyed before its providers. Instantiation does not interleave with the hooks:
-the boot instantiates every module's class, providers, and controllers first, so `onModuleInit`
-orders modules rather than enclosing one.
+Startup traverses modules by distance from the root. Global modules and deep imports initialize first. The root initializes last. Inside each module, the module class runs first, then providers in declaration order, then controllers in declaration order. Shutdown reverses the module order for all three shutdown passes and preserves the order inside each module.
 
-A `@Module()` class is asked too. Its instance is constructed once per module and its hooks run
-before the module's providers, which is where a module-owned scheduler or a startup check lives.
-The instance is not a provider and is not injectable; it exists for its hooks.
-
-A hook may return a promise, and the boot awaits it.
+Each hook runs once per instance in its pass, including when an alias points to the same provider. Request-scoped and transient providers are outside the application lifecycle passes. Request-scoped controllers are created as requests arrive. The framework creates one instance of the `@Module()` class for its hooks. That instance sits outside the provider registry.
 
 ## When a hook fails
 
-A hook that throws while the application is starting fails the boot, and the value you threw is
-what your caller catches — the framework does not wrap it. Hooks that had not run yet do not run.
-
-A hook that throws while the application is stopping is reported through the system logger and the
-remaining hooks still run; `close()` still stops the server. A connection pool that refuses to
-close must not be able to keep every other pool open.
+A startup hook that throws or rejects aborts the boot. The factory rejects with the original value and skips the remaining startup hooks. A failing shutdown hook is reported through the system logger. The framework continues the rest of the shutdown sequence.
 
 ## `close()` without `listen()`
 
-The stopping hooks run whether or not the application ever listened, which puts them in reach of a
-suite that drives an application through `application.handle`: it can close the application and see
-the hooks run, without binding a port.
+Tests can exercise startup and shutdown hooks with `application.handle()` and `application.close()`. The application runs its shutdown hooks even if it has never bound a port. A second `close()` call leaves the completed hooks alone. See [Testing an Application](./testing.md).
 
 ## Stopping on a signal
 
-A container runtime asks a process to stop with `SIGTERM`, and a terminal asks for the same thing
-with `SIGINT`. By default this framework installs no handler for either: the runtime's default
-action ends the process, and the hooks above never run. An application that wants the stop request
-to run its own teardown asks for it where it starts serving:
+A container runtime commonly sends `SIGTERM` to stop a process. A terminal interrupt sends `SIGINT`. To run application teardown for either signal, pass `shutdownSignals: true` to `listen()`.
 
 ```ts
 import { AponiaFactory } from "@aponiajs/platform-elysia";
@@ -81,41 +55,18 @@ const application = await AponiaFactory.create(AppModule);
 await application.listen(3000, { shutdownSignals: true });
 ```
 
-`shutdownSignals` is an option on `listen` rather than on `AponiaFactory.create`, because it
-describes what happens once the application serves traffic: an application only ever driven through
-`application.handle` never binds a listener, and one that binds one says so at the call that binds
-it. It is also the compatibility line — installing a handler at boot would take the process's
-signals away from every application object ever built, including the ones a test suite builds.
+The option works on Elysia, Hono, and H3. You can also call `application.enableShutdownHooks()` before `listen()`. The framework installs the listeners after `listen()` succeeds. Applications driven through `application.handle()` use explicit `close()`.
 
-`shutdownSignals` is available on every platform: the application states it at
-`listen`, and the framework installs the same handler on the runtime that is
-serving it.
-
-What a signal runs is exactly `close()`, so the order is the one at the top of this page:
-`beforeApplicationShutdown`, the server stop, `onModuleDestroy`, `onApplicationShutdown`. The
-default `closeActiveConnections` is used; the signal path does not choose a different one.
-
-- **The first signal is answered; a second one is not.** The listeners are removed the moment the
-  first signal arrives, so a repeat reaches the runtime's default action and ends the process at
-  once. That is the escape hatch a teardown that never returns would otherwise take away, and it is
-  what `Ctrl+C` twice has always meant.
-- **The exit status is the signal's own.** The signal is re-raised after the listeners are gone
-  rather than replaced by an exit call, so whatever reads the status sees `SIGTERM` or `SIGINT`
-  rather than a number this framework chose.
-- **A failing hook does not make the stop impossible.** A stopping hook that throws is reported
-  through the system logger, the remaining hooks still run, and the process still exits.
-- **A signal that arrives before `listen` has finished is not caught.** Only an application that
-  started cleanly owns the process's signals.
+When a signal arrives, the framework removes both listeners immediately and calls `close()` with the default active-connection policy. `beforeApplicationShutdown(signal)` and `onApplicationShutdown(signal)` receive the signal name. The framework re-raises the original signal after teardown, so the process exits with the original signal status. A second signal reaches the runtime's default handler immediately. This allows a second terminal interrupt to stop a process whose teardown is still running.
 
 ## Standalone application context
 
-A worker, a command-line task, or a container test does not need an HTTP listener.
-`AponiaFactory.createApplicationContext` boots the provider graph, runs the starting hooks,
-and returns a context with `get`, `resolve`, and `close`:
+Use `AponiaFactory.createApplicationContext()` for a worker or command-line task that needs dependency injection and lifecycle hooks. The context initializes the provider graph without constructing or mounting controllers. It exposes `get()` for synchronous lookup, `resolve()` for asynchronous resolution, and `close()` for teardown.
 
 ```ts
 import { AponiaFactory } from "@aponiajs/platform-elysia";
 import { AppModule } from "./src/app.module.ts";
+import { UsersService } from "./src/users/users.service.ts";
 
 const context = await AponiaFactory.createApplicationContext(AppModule, { logger: false });
 const service = context.get(UsersService);
@@ -123,16 +74,11 @@ const service = context.get(UsersService);
 await context.close();
 ```
 
-Providers initialize and their `onModuleInit`, `onApplicationBootstrap`, `beforeApplicationShutdown`,
-`onModuleDestroy`, and `onApplicationShutdown` hooks run exactly as they do in an HTTP application.
-Controllers are not mounted and no route is compiled, so a controller constructor has no side effect
-on a worker boot. `close()` is idempotent: a second call runs no hook again.
+The example reads a `UsersService` visible from `AppModule`. The two startup hooks run before the factory returns. `close()` runs the three shutdown hooks once for the context.
 
 ## Readiness and liveness
 
-An orchestrator needs to ask two different questions: whether the process is alive, and whether
-this application can serve a request. The probes answer both, and they answer them from the
-application's own route table:
+A liveness probe tells an orchestrator whether a process can answer. A readiness probe tells it whether to send requests to this application. Set `health: true` to mount both `GET` routes.
 
 ```ts
 import { AponiaFactory } from "@aponiajs/platform-elysia";
@@ -142,43 +88,24 @@ const application = await AponiaFactory.create(AppModule, { health: true });
 await application.listen(3000);
 ```
 
-`health: true` mounts `GET /health/live` and `GET /health/ready`; `health: { livenessPath, readinessPath }`
-moves them; omitting the option mounts nothing at all.
+| Probe           | While serving           | During teardown, while the process can still answer |
+| --------------- | ----------------------- | --------------------------------------------------- |
+| `/health/live`  | `200 {"status":"pass"}` | `200 {"status":"pass"}`                             |
+| `/health/ready` | `200 {"status":"pass"}` | `503 {"status":"fail"}`                             |
 
-| Probe           | Answers                                                                     |
-| --------------- | --------------------------------------------------------------------------- |
-| `/health/live`  | `200 {"status":"pass"}` for as long as the process answers at all           |
-| `/health/ready` | the same until the application begins to stop, then `503 {"status":"fail"}` |
+Readiness changes before the first shutdown hook. The orchestrator can stop sending traffic while the application still answers liveness checks. Both responses use `application/health+json` and `Cache-Control: no-store` so a probe reads the current state. The body uses only the `status` member from the expired Internet Engineering Task Force health-check draft. The two possible values are `pass` and `fail`.
 
-Readiness flips before the first shutdown hook runs, so an orchestrator stops sending requests to an
-application that has begun to tear down rather than during it. Liveness deliberately does not flip:
-an orchestrator that restarted a draining replica would make a graceful stop impossible.
-
-The response is `application/health+json` with `Cache-Control: no-store` — a cached probe answer is
-a stale one, and a replayed `pass` from before the application began to stop is the request the
-readiness flip exists to prevent.
-
-The shape follows the IETF health-check draft, which is an expired Internet-Draft rather than a
-standard, and this release sends only the one member that draft requires:
-
-- no `checks` object, `serviceId`, `version`, `releaseId`, or `description`;
-- no `warn` status — an application either is or is not able to serve;
-- no middleware of any kind. A probe is an ordinary route with no hook, so no guard, interceptor,
-  or filter runs for one: an orchestrator polling for readiness may not be able to present
-  credentials, and an authentication guard on a probe reports every replica unhealthy at once.
-
-The probes mount outside the module graph, so nothing about them reaches `compileRootModule`,
-`inspectAponiaApplication`, or a generated artifact. A probe path a controller already claims fails
-the boot with `DUPLICATE_ROUTE` instead, because Elysia would otherwise answer the repeated path
-from whichever registration it resolves.
+Use `health: { livenessPath, readinessPath }` to set custom paths. Omit `health` to leave probes disabled. The routes sit outside the module graph and skip route middleware, guards, interceptors, and filters. They also stay outside inspection and generated artifacts. On Elysia, a probe path already claimed by a compiled `GET` controller route, or claimed by the other probe, fails boot with `DUPLICATE_ROUTE`.
 
 ## Lazy modules
 
-`LazyModuleLoader` loads one module graph after the application has booted. It
-compiles the graph, initializes its providers, runs `onModuleInit` and
-`onApplicationBootstrap`, and returns a `LazyModuleRef` with `get` and `close`:
+Use Elysia's `LazyModuleLoader` to load a separate provider graph after the application has started. `load()` accepts a module class or descriptor, including one returned by a dynamic import. It initializes the providers and runs `onModuleInit` and `onApplicationBootstrap` for that graph.
 
 ```ts
+import { AponiaFactory, LazyModuleLoader } from "@aponiajs/platform-elysia";
+import { AppModule } from "./src/app.module.ts";
+import { ReportsService } from "./reports/reports.service.ts";
+
 const application = await AponiaFactory.create(AppModule);
 const loader = application.get(LazyModuleLoader);
 const ref = await loader.load(() =>
@@ -186,9 +113,9 @@ const ref = await loader.load(() =>
 );
 const reports = ref.get(ReportsService);
 await ref.close();
+await application.close();
 ```
 
-`close` runs `beforeApplicationShutdown`, `onModuleDestroy`, and
-`onApplicationShutdown` once. The lazy graph has its own root visibility; it
-does not inherit the parent application's non-exported providers. Controllers
-are not mounted by a lazy load.
+`LazyModuleRef.get()` follows the lazy root's provider visibility. The lazy graph has no controller mount and cannot access the parent application's private providers. Close the reference when you finish with it. Its `close()` runs `beforeApplicationShutdown`, `onModuleDestroy`, and `onApplicationShutdown` once.
+
+Run `bun run --cwd examples/lifecycle test` to verify startup and teardown. See the [Elysia package](../../packages/platform-elysia/README.md) and the [lifecycle walkthrough](../learn/10-lifecycle.md).

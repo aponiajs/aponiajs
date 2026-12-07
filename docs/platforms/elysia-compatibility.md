@@ -1,14 +1,13 @@
 # Elysia Compatibility
 
-AponiaJS lowers your controllers into native Elysia routes and mounts them on an
-Elysia application you keep full access to. The Elysia version an application
-installs is therefore part of the framework contract rather than an internal
-detail.
+Install the Elysia release that AponiaJS tests before booting the platform.
+Check the native call signatures when you upgrade a plugin or migrate code that
+registers Elysia routes directly.
 
 ## Supported version
 
-`@aponiajs/platform-elysia` declares the version it supports as a peer
-dependency, and it is an exact pin rather than a range:
+`@aponiajs/platform-elysia` pins Elysia to `2.0.0-rc.4`. The workspace manifests,
+examples, and generator template use the same pin.
 
 ```json
 "peerDependencies": {
@@ -17,44 +16,31 @@ dependency, and it is an exact pin rather than a range:
 }
 ```
 
-Every workspace manifest, every example, and the generator template declares
-that same pin.
+Keep the exact Elysia pin. A caret range such as `^2.0.0-rc.4` also allows
+later release candidates with the same version core and stable `2.x` releases.
+The exact pin keeps the application on the release tested by AponiaJS.
 
-The Elysia pin is exact on purpose, because a caret over a prerelease does not
-mean what it looks like. `^2.0.0-rc.4` also matches `2.0.0-exp.64`: semver
-compares prerelease identifiers as strings, `exp` sorts above `beta`, and an
-identifier is compared only when the version core matches, so the caret would
-accept an Elysia experiment release. The exact pin is what keeps an installed
-tree on the release this framework was verified against.
-
-`typebox` is a peer because Elysia 2 declares it as one and no longer
-re-exports `TSchema` from its root. A caret range has no prerelease hazard here,
-so it carries one. An application that types a schema writes `TSchema` from
-`typebox` directly.
+Elysia 2 declares TypeBox as a peer and leaves `TSchema` to that package.
+Import `TSchema` directly from `typebox`. Its stable peer range is `^1.4.6`.
 
 ## Release-candidate posture
 
-Elysia `2.0.0-rc.4` is a release candidate, and the framework treats it as the
-verified platform rather than as a moving target:
+`2.0.0-rc.4` is the verified release candidate. The Bun suites, example suites,
+generated-application tests, and Vite+ conformance tests run against that
+release. A newer release must pass those lanes before AponiaJS adopts it.
 
-- the peer pin is exact, so an install cannot drift to another candidate;
-- the Bun lanes, both example suites, the generated-application lane, and the
-  Vite+ conformance lane run against that pin;
-- `bun run version:elysia` moves the pin across manifests, templates, and docs
-  in one change, and `scripts/update-elysia-version.spec.ts` fails when one of
-  them disagrees;
-- a newer Elysia release is adopted only after those lanes pass against it.
-
-The framework does not claim that a different Elysia release works, and the
-support policy does not promise one. An application that must stay on a stable
-Elysia should treat this pin as the boundary and watch the release notes.
+Contributors update the pin with `bun run version:elysia`. The command keeps
+manifests, templates, and documentation in sync.
+`scripts/update-elysia-version.spec.ts` checks that update. Consult the release
+notes if your deployment requires a stable Elysia release.
 
 ## When the installed version is wrong
 
-A pair that does not match fails during bootstrap, before the application
-listens. The failure is an `AponiaError` with the code
-`UNSUPPORTED_ELYSIA_VERSION`, raised while the first route mounts, and it names
-the route that could not be registered.
+The peer dependency sets the supported version at install time. At bootstrap,
+the platform checks for `route()` and also checks for `all()` when mounting an
+`@All()` route. A missing method raises an `AponiaError` with code
+`UNSUPPORTED_ELYSIA_VERSION` and identifies the route. The failure aborts
+bootstrap before the application can listen.
 
 ```text
 AponiaError: The installed Elysia does not expose route(), so "GET /health" cannot be mounted.
@@ -62,18 +48,12 @@ AponiaJS supports Elysia 2.0.x, where routes are registered with
 route(method, path, hook, handler).
 ```
 
-Nothing is registered on a partially mounted application: the error aborts
-bootstrap before `listen()` can succeed.
-
 ## Keeping one Elysia in a workspace
 
-Bun resolves every manifest that depends on Elysia independently. Two ranges
-that disagree install two copies, and a controller typed against one copy is
-not assignable to the other — which surfaces as type errors in your own
-application rather than a version warning.
-
-Declare one range across the whole workspace, including example and fixture
-packages:
+Use the same pin in every workspace package that depends on Elysia, including
+examples and test fixtures. Bun can install separate copies when manifests
+request different versions. A controller typed against one copy can then fail
+assignment checks against the other.
 
 ```json
 "elysia": "2.0.0-rc.4"
@@ -81,47 +61,42 @@ packages:
 
 ## Migrating from Elysia 1.4
 
-Elysia 2 is the supported release. AponiaJS registers every route itself, so a
-controller written with AponiaJS decorators does not change; what follows is
-what to know when you reach for Elysia directly — through `configureNative`, an
-`controller(...)` callback, or a native plugin.
+Keep your AponiaJS controller decorators and update the Elysia calls in
+`configureNative`, native plugins, and `controller(...)` callbacks.
 
-| Area               | Elysia 1.4                                                            | Elysia 2                                       |
-| ------------------ | --------------------------------------------------------------------- | ---------------------------------------------- |
-| Route registration | `route(method, path, handler, hook)`                                  | `route(method, path, hook, handler)`           |
-| Type re-exports    | `TSchema` from the root                                               | `TSchema` from `typebox`                       |
-| Type re-exports    | `SingletonBase`, `ElysiaConfig`, `MergeElysiaInstances`, `EventScope` | from `elysia/types`                            |
-| WebSocket type     | `ElysiaWS<Context, Route>`                                            | `ElysiaWS<Route>` in `elysia/ws`               |
-| HTTP status types  | `InvertedStatusMap`                                                   | `StatusMapBack`                                |
-| HTTP status types  | `ElysiaCustomStatusResponse`                                          | `ResponseStatus`                               |
-| Schema union       | `AnySchema`                                                           | `TypeBoxSchema \| StandardSchemaV1Like`        |
-| `ElysiaConfig`     | carries `aot`                                                         | no `aot`; needs at least two type arguments    |
-| Instance config    | `app.config`                                                          | gone                                           |
-| Plugin hook        | `resolve` on its own timing                                           | removed; `derive` takes its timing             |
-| `context.set`      | `redirect` is accepted                                                | removed in favour of returning `redirect(url)` |
+| Area                           | Elysia 1.4                                                                          | Elysia 2                                                                     |
+| ------------------------------ | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Route registration             | `route(method, path, handler, hook)`                                                | `route(method, path, hook, handler)`                                         |
+| Schema type                    | `TSchema` from `elysia`                                                             | `TSchema` from `typebox`                                                     |
+| Configuration and plugin types | `SingletonBase`, `ElysiaConfig`, `MergeElysiaInstances`, `EventScope` from `elysia` | Import them from `elysia/types`.                                             |
+| WebSocket type                 | `ElysiaWS<Context, Route>`                                                          | `ElysiaWS<Route>` from `elysia/ws`                                           |
+| HTTP status map                | `InvertedStatusMap`                                                                 | `StatusMapBack`                                                              |
+| HTTP status response           | `ElysiaCustomStatusResponse`                                                        | `ResponseStatus` from `@aponiajs/platform-elysia`                            |
+| Schema union                   | `AnySchema`                                                                         | `AnySchema` from `elysia` covers `TypeBoxSchema \| StandardSchemaV1Like`.    |
+| `ElysiaConfig`                 | Includes `aot`.                                                                     | Takes at least two type arguments. Use `precompile` for runtime compilation. |
+| Instance configuration         | `app.config`                                                                        | Removed.                                                                     |
+| Plugin hook                    | `resolve` has its own timing.                                                       | `derive` takes over that timing.                                             |
+| Redirect                       | Assign `context.set.redirect`.                                                      | Return `redirect(url)`.                                                      |
 
-In Elysia 2, runtime route compilation is controlled via `precompile: true | false`.
-The old runtime `aot` configuration option on `ElysiaConfig` was removed; Elysia 2
-provides build-time compilation instead through an optional build plugin
-(`elysia/plugin/aot/bun`), which is separate from AponiaJS's own source-generation
-tooling (`aponia build`).
+For a native route with a hook, put the hook before the handler. Elysia rejects
+`.get('/x', handler, hook)` at runtime and reports that Elysia 2 takes
+`(path, hook, handler)`. AponiaJS keeps its native registration in
+`routing/native-route.ts`, which raises `UNSUPPORTED_ELYSIA_VERSION` when the
+required API is missing.
 
-Handing Elysia a hook before the handler in the old order is refused at run
-time, with `[Elysia] .get('/x', handler, hook) is the 1.x order; Elysia 2 takes
-(path, hook, handler) — see the 2.0 migration guide`.
-
-AponiaJS's own route registration lives in `routing/native-route.ts`, the only
-module that calls that native API, so a moved signature fails there as
-`UNSUPPORTED_ELYSIA_VERSION` instead of as a bare `TypeError` from inside a
-compiled dependency.
+Set `elysia.precompile` in the AponiaJS factory options to control native runtime
+route compilation. For Elysia's optional build-time compiler, use
+`elysia/plugin/aot/bun`. For AponiaJS source generation, use `aponia build`.
 
 ## Native escape hatches
 
-`configureNative` receives the Elysia instance during bootstrap, and
-`controller` hands you the application to register routes yourself. Those
-callbacks run on your Elysia version directly, so the rules above apply to them
-too — AponiaJS cannot translate an API it does not call.
+`configureNative` receives the root Elysia instance during bootstrap.
+`controller` receives it in a route registration callback. Use the installed
+Elysia API directly in both callbacks.
 
-See [`native-plugins.md`](./native-plugins.md) for mounting a plugin, and
-[`eden-treaty.md`](./eden-treaty.md) for the typed client built on the same
-instance.
+Run `bun test packages/platform-elysia/src/routing/native-route.spec.ts` to
+verify the registration contract.
+
+[Native plugins](./native-plugins.md) ·
+[Eden Treaty](./eden-treaty.md) ·
+[Elysia adapter README](../../packages/platform-elysia/README.md)

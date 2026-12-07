@@ -1,17 +1,26 @@
 # Model Context Protocol (MCP)
 
-Serve a Model Context Protocol endpoint from an Aponia application. Tools,
-resources, and prompts are decorated provider methods; the module discovers them
-when the endpoint mounts and serves them through the official
-[`@modelcontextprotocol/server`](https://www.npmjs.com/package/@modelcontextprotocol/server)
-SDK. This page covers the registration, the decorators, the enhancer pipeline,
-and both transports.
+Expose application operations and data to clients that speak the Model Context
+Protocol. `@aponiajs/mcp` discovers decorated provider methods as tools,
+resources, and prompts. The official SDK serves those methods over HTTP or
+standard input and output. The application decides which providers to expose
+and how to authorize calls.
 
 ## Use it
+
+Install the module and Zod for the tool's input schema.
+
+```bash
+bun add @aponiajs/mcp zod
+```
+
+Add `McpModule.forRoot` to the module imports, and add the class declaring tools
+to its providers. Save this example as `src/main.ts`.
 
 ```ts
 import { Injectable, Module } from "@aponiajs/common";
 import { McpModule, Tool, type McpContext } from "@aponiajs/mcp";
+import { AponiaFactory } from "@aponiajs/platform-elysia";
 import { z } from "zod";
 
 @Injectable()
@@ -30,13 +39,26 @@ export class OrdersTools {
   providers: [OrdersTools],
 })
 export class AppModule {}
+
+const application = await AponiaFactory.create(AppModule);
+await application.listen(Number(Bun.env.PORT ?? 3000));
 ```
 
-The module serves `/mcp` beside the application's routes. `forRootAsync` builds
-the metadata from a factory, with `path`, `include`, and the enhancer lists kept
-at the top level because they are fixed when the module is defined.
+Run `bun run src/main.ts`. Connect an MCP client to
+`http://localhost:3000/mcp` over Streamable HTTP. After initialization,
+`tools/list` includes `findOrder`. A `tools/call` for `findOrder` with
+`{"orderId":"42"}` returns a text content item containing `order-42`. This
+checks discovery, input validation, and dispatch to the registered provider.
+
+Use `forRootAsync` to supply server metadata from a factory. Declare `path`,
+`include`, and the enhancer lists on the registration itself. The module
+needs those options when it builds its definition.
 
 ## Primitives
+
+Choose a tool for callable work, a resource for data addressed by a URI, or a
+prompt for reusable instructions. A resource template lets the client
+supply parts of the resource URI.
 
 | Decorator             | Options                                                             | Method arguments   |
 | --------------------- | ------------------------------------------------------------------- | ------------------ |
@@ -45,64 +67,84 @@ at the top level because they are fixed when the module is defined.
 | `@ResourceTemplate()` | `uriTemplate`, `mimeType`                                           | `(variables, ctx)` |
 | `@Prompt()`           | `name`, `description`, `argsSchema`                                 | `(args, ctx)`      |
 
-Names default to the method name and must use 1-128 characters of
-`A-Z a-z 0-9 _ - .`. A duplicate name, an invalid name, or an `include` entry
-that names no module fails the mount with `AponiaError`.
+Tools and prompts default to the method name. Names must contain 1 to 128
+characters from `A-Z a-z 0-9 _ - .`. Discovery raises `INVALID_MCP_PRIMITIVE`
+for an invalid name and `DUPLICATE_MCP_PRIMITIVE` for a duplicate entry. Use
+`include` to limit discovery to selected modules in the graph. If none match,
+discovery contributes no primitives.
 
-`McpContext` carries `kind`, `name`, `uri`, `transport`, `requestInfo`,
-`request`, `signal`, and the SDK's own context.
+`McpContext` gives a provider the `kind`, `name`, `uri`, `transport`,
+`requestInfo`, `request`, `signal`, and the SDK context.
 
 ## Enhancers
 
-Every call runs through the same enhancer model as a route.
+Attach enhancers to check access, transform the call input, or handle a failure.
+A call uses the following order.
 
-1. Guards from `McpModule.forRoot({ guards })`, then the class, then the method.
-2. Interceptors' `interceptBefore` halves.
-3. Pipes, with the input bound as the call's body.
-4. The method.
-5. Interceptors' `interceptAfter` halves, reversed.
-6. Filters when the method throws.
+1. Guards from the module registration, then the class, then the method.
+2. The `interceptBefore` halves of interceptors.
+3. Pipes with the input bound as the call body.
+4. The provider method.
+5. The `interceptAfter` halves in reverse order.
 
-`ExecutionContext.getType()` answers `"mcp"`. `McpExecutionContext.create(context)`
-reads `getInput()`, `getKind()`, `getName()`, `getRequest()`, and `getMcpContext()`.
-`switchToWs()` has no WebSocket host to return and throws `AponiaError` with
-`UNSUPPORTED_ARGUMENT_HOST`; read MCP arguments through `switchToRpc()`.
+When a pipe or the provider method throws, filters run from method to class
+to module. A filter that handles the error supplies the result.
 
-HTTP globals passed to `AponiaFactory.create` are not inherited by MCP calls.
-Pass the same enhancer classes to `McpModule.forRoot` when they should run.
+`ExecutionContext.getType()` returns `"mcp"`. Use
+`McpExecutionContext.create(context)` to call `getInput()`, `getKind()`,
+`getName()`, `getRequest()`, or `getMcpContext()`. Read protocol arguments
+through `switchToRpc()`. Calling `switchToWs()` raises
+`UNSUPPORTED_ARGUMENT_HOST`.
+
+Configure MCP enhancers on `McpModule.forRoot` when they should apply across
+the endpoint. The globals passed to `AponiaFactory.create` scope to the HTTP
+application. [Enhancers](../learn/08-enhancers.md)
 
 ## Transports
 
-HTTP
+### HTTP
 
-- `path` defaults to `/mcp`; `false` disables HTTP.
-- Each request gets one SDK server and one transport, closed when the response ends.
-- A browser `Origin` not in `http.allowedOrigins` is a `403`; the default list is `localhost`, `127.0.0.1`, and `[::1]`.
-- `http.allowedHosts` checks the `Host` header.
-- `http.maxRequestBodySize` defaults to 4 MiB and answers `413`.
+Use HTTP for clients that connect to a running application. `path` defaults
+to `/mcp`. Set it to `false` for an application that serves MCP only over
+standard input and output. Each HTTP request gets its own SDK server and
+transport. They close when the response ends. With HTTP enabled, a platform
+missing `http` or `streaming` fails boot with `UNSUPPORTED_PLATFORM_FEATURE`.
 
-stdio
+| Option                    | Effect                                                                                                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `http.allowedOrigins`     | Matches the hostname parsed from the browser's `Origin` header. The default list is `localhost`, `127.0.0.1`, and `[::1]`. A disallowed origin returns `403`. |
+| `http.allowedHosts`       | Checks the hostname in the request URL when configured. A disallowed hostname returns `403`.                                                                  |
+| `http.maxRequestBodySize` | Limits the body the SDK reads to 4 MiB by default. The framework also checks a declared content length. An oversized body returns `413`.                      |
+
+Configure `http.allowedHosts` to allow only the public hostnames that should
+serve MCP. Keep origin checks enabled and configure MCP guards for operations
+that require authorization.
+
+### Stdio
+
+Use standard input and output for a local client that starts the process.
+Move the `AppModule` and `OrdersTools` declarations with their imports into
+`src/app.module.ts` and set `path: false` in `McpModule.forRoot`. Replace the
+HTTP bootstrap in `src/main.ts` with the stdio bootstrap below.
 
 ```ts
 import { listenMcpStdio } from "@aponiajs/mcp";
 import { AponiaFactory } from "@aponiajs/platform-elysia";
 import { AppModule } from "./app.module.ts";
 
-const application = await AponiaFactory.create(AppModule);
+const application = await AponiaFactory.create(AppModule, { logger: false });
 await listenMcpStdio(application);
 ```
 
-stdout carries protocol frames only. `serveMcpStdio` returns the SDK handle when
-an application owns the loop itself.
+Keep stdout for MCP protocol frames. Send diagnostics to stderr. Use
+`serveMcpStdio` when the application owns the loop and needs the SDK handle.
 
 ## How it is neutral
 
-The HTTP endpoint is a controller and a request policy on the application's own
-route table, and the stdio entrypoints read the same container graph, so the
-registration works on `@aponiajs/platform-elysia`, `@aponiajs/platform-hono`,
-`@aponiajs/platform-h3`, and the serverless Web Fetch handler. No source file
-imports a platform package; the transport adapters under `transport/` are the
-framework-neutral SDK wiring, not a per-platform mount.
+The HTTP registration mounts a controller that delegates to the SDK's fetch
+handler. The stdio entrypoints use the same discovery plan from the application
+container. The HTTP registration works on Elysia, Hono, H3, and the serverless
+Web Fetch handler. [Platform parity](../platforms/platform-parity.md)
 
 ## Verification
 
@@ -113,4 +155,5 @@ bun run check
 ```
 
 [Package README](../../packages/mcp/README.md) ·
+[Official MCP server SDK](https://www.npmjs.com/package/@modelcontextprotocol/server) ·
 [Package catalog](../reference/packages.md)

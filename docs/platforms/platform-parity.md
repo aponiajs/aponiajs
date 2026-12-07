@@ -1,133 +1,111 @@
 # Platform Parity
 
+Check the contracts your application relies on before switching between
 `@aponiajs/platform-elysia`, `@aponiajs/platform-hono`, and
-`@aponiajs/platform-h3` keep one authoring contract. Each platform keeps its own
-runtime internals: Elysia registers native routes and hooks, Hono registers on
-its own router, and H3 on its own router. Nitro is a delivery adapter over an
-application booted on a platform, not a peer platform: it owns the server and
-forwards each request to `application.handle`.
-
-What they share is the compiled descriptor, the request contract (validation,
-parameter binding, enhancer order, pipes, filters, version negotiation), the
-lifecycle, and the shared request pipeline in `@aponiajs/common` / `@aponiajs/core` that
-every platform calls from the route its runtime matched. This page states where
-they agree, where they differ, what a platform refuses, and what a package may
-contribute without naming a platform.
-
-The three platforms are independent. Each depends on `@aponiajs/common`,
-`@aponiajs/core`, and its own runtime peer, and no
-platform depends on another. `scripts/platform-independence.spec.ts` enforces
-that, and `packages/common/test/support/platform-contract.ts` runs the
-same behavioral cases on every platform in both test lanes.
+`@aponiajs/platform-h3`. Each platform mounts routes on its native runtime and
+uses the shared module graph, request contracts, and lifecycle. See [HTTP
+platforms and delivery adapters](./adapters.md) for the host and dependency
+boundaries.
 
 ## The capability contract
 
-A plugin is written once and behaves the same on Elysia, Hono, H3, Nitro, the
-Web Fetch serverless adapter, and AWS Lambda. No package branches on a platform
-name, ships an `adapters/` directory for a runtime, or states a platform
-allowlist.
+A feature package declares the capabilities it needs. The same registration can
+run on Elysia, Hono, or H3. Nitro, Web Fetch, and AWS Lambda deliver requests to
+an application already booted on a platform. Feature packages use the artifacts
+below and leave native integration to the host. Contributor rules prohibit
+platform-name branches, runtime-specific `adapters/` directories, and platform
+allowlists in feature packages.
 
-A plugin contributes only neutral artifacts:
+| Artifact                  | Registration                                 | Where it runs                          |
+| ------------------------- | -------------------------------------------- | -------------------------------------- |
+| Providers and controllers | `providers` and `controllers`                | Shared module graph                    |
+| `HttpPolicy`              | `provideHttpPolicy` or `provideHttpPolicies` | Request and response boundary          |
+| `RequestLifecycleHook`    | `provideRequestLifecycleHook`                | Request dispatch and response handling |
+| Capability requirement    | `requirePlatformCapabilities`                | Bootstrap before mounting              |
+| Teardown                  | Provider lifecycle hook                      | Application shutdown                   |
 
-| Artifact                  | Registered by                               | Runs at                               |
-| ------------------------- | ------------------------------------------- | ------------------------------------- |
-| Providers and controllers | the module's `providers` and `controllers`  | the shared kernel, on every platform  |
-| `HttpPolicy`              | `provideHttpPolicy` / `provideHttpPolicies` | the request and response boundary     |
-| `RequestLifecycleHook`    | `provideRequestLifecycleHook`               | before routing and after the response |
-| Capability requirement    | `requirePlatformCapabilities`               | the boot, before anything mounts      |
-| Teardown                  | a provider lifecycle hook                   | the shutdown plan                     |
+`PlatformCapabilities` contains `http`, `websockets`, `streaming`, `multipart`,
+and `backgroundWork`. Serverless is a deployment mode. A missing request-path
+capability raises `UNSUPPORTED_PLATFORM_FEATURE` with the package, capability,
+and platform. `backgroundWork` describes a deployment constraint for cron and
+the queue. Their registrations still boot when it is unavailable.
 
-`PlatformCapabilities` is a fixed set: `http`, `websockets`, `streaming`,
-`multipart`, and `backgroundWork`. `serverless` is a deployment mode, not a
-capability. A registration states the capabilities it serves, and the boot
-refuses a missing request-path capability with `UNSUPPORTED_PLATFORM_FEATURE`
-naming the package, the capability, and the platform. A missing
-`backgroundWork` is a documented deployment note for cron and queue, not a boot
-refusal, because those registrations stay valid everywhere.
-
-`PlatformAdapterHost`, `PlatformAdapterEntry`, and `PLATFORM_ADAPTER_HOST` stay
-in `@aponiajs/common` / `@aponiajs/core`. They are how `HttpAdapterHost` and the platform
-packages reach the native application; they are platform-internal and are not a
-plugin-authoring surface.
+`PlatformAdapterHost`, `PlatformAdapterEntry`, and `PLATFORM_ADAPTER_HOST` are
+internal contracts in `@aponiajs/common` and `@aponiajs/core`. `HttpAdapterHost`
+and the platform packages use them to reach the native application. Use the
+[plugin package guide](../tooling/plugin-packages.md) to register a feature.
 
 ## The same on every platform
 
-| Contract            | What it means                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Application surface | `handle`, `tryHandle`, `listen`, `getUrl`, `get`, `getHttpAdapter`, `getHttpServer`, `close`, and the Nest configuration methods (`useGlobalGuards`, `useGlobalInterceptors`, `useGlobalPipes`, `useGlobalFilters`, `enableCors`, `useSecurityHeaders`, `setGlobalPrefix`, `enableVersioning`, `enableShutdownHooks`, `useLogger`, `flushLogs`, `init`) exist on all three platforms. A configuration method records its state and `init()` re-runs the boot once; a factory option states the same configuration without a re-run. |
-| Module graph and DI | Providers, controllers, imports, exports, cycles, and scopes come from the same compiler and container.                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Route lowering      | `@Controller`, HTTP method decorators, `@All`, the route prefix, and `@Version` produce the same paths.                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Validation          | Standard Schema and TypeBox validators run for body, query, params, headers, cookie, and response slots; the shared route handler answers a refusal with `422` and code `VALIDATION_ERROR`, and Elysia answers its own `422` body (see deltas).                                                                                                                                                                                                                                                                                     |
-| Enhancers           | Guards, interceptors, exception filters, and pipes run in the documented order.                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Middleware          | `AponiaMiddleware` targets and exclusions run before the guards.                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| Responses           | `@Header`, `@HttpCode`, `@Serialize`, `@Render`, `@Sse`, and `@Deprecated` keep their contract.                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Errors              | `HttpError` answers RFC 9457 `application/problem+json`; an unhandled failure is a `500` problem document that never carries a stack or cause.                                                                                                                                                                                                                                                                                                                                                                                      |
-| Lifecycle           | `onModuleInit`, `onApplicationBootstrap`, and the three stopping hooks run in the same order on every platform: `beforeApplicationShutdown`, the listener stop, `onModuleDestroy` reversed, `onApplicationShutdown`.                                                                                                                                                                                                                                                                                                                |
-| Version negotiation | The `versioning` option compiles one table from the booted routes; `header` and `media-type` rewrite a request to its `/vN` mount before routing.                                                                                                                                                                                                                                                                                                                                                                                   |
-| Health probes       | `{ health: true }` mounts readiness and liveness on the platform's own route table; readiness answers `503` from the moment `close()` begins, and a probe path a controller claims is refused with `DUPLICATE_ROUTE`.                                                                                                                                                                                                                                                                                                               |
-| Static assets       | `staticAssets` serves the same directories with the same path rule, refusal, and headers on every platform; only opening the file is the runtime's.                                                                                                                                                                                                                                                                                                                                                                                 |
-| HTTP policies       | An `HttpPolicy` may answer before routing and transform the final response; the application's own `cors`, `securityHeaders`, `etag`, and `compression` options compile into the same boundary. A short-circuit still runs the response phases.                                                                                                                                                                                                                                                                                      |
-| Request hooks       | A `RequestLifecycleHook` may short-circuit in `onRequest`, wrap the dispatch in `wrap` (one tracing or timing scope), observe the answer in `onResponse`, and see a failure in `onError`.                                                                                                                                                                                                                                                                                                                                           |
-| Lifecycle hooks     | `onRequest` may return a `Response` to short-circuit, `onResponse` observes the final response, and `onError` sees a failure before the route's filters and the default mapping.                                                                                                                                                                                                                                                                                                                                                    |
+| Contract                              | Behavior                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Application surface                   | The managed application exposes `handle`, `tryHandle`, `listen`, `getUrl`, `get`, `getHttpAdapter`, `getHttpServer`, and `close`.                                                                                                                                                                                                                                                  |
+| Application configuration             | `useGlobalGuards`, `useGlobalInterceptors`, `useGlobalPipes`, `useGlobalFilters`, `enableCors`, `useSecurityHeaders`, `setGlobalPrefix`, `enableVersioning`, `enableShutdownHooks`, `useLogger`, and `flushLogs` share the same surface. Configuration methods record options. `init()` re-runs bootstrap once when needed. Options passed to the factory apply on the first boot. |
+| Module graph and dependency injection | One compiler and container implement providers, controllers, imports, exports, cycle checks, and scopes.                                                                                                                                                                                                                                                                           |
+| Route lowering                        | Controllers, HTTP method decorators, `@All()`, the global prefix, and `@Version()` produce the same mounted paths.                                                                                                                                                                                                                                                                 |
+| Validation                            | Standard Schema and TypeBox validate body, query, params, headers, cookies, and responses. Validation rejection uses `422`. The body depends on the platform.                                                                                                                                                                                                                      |
+| Enhancers                             | Guards, interceptors, exception filters, and pipes follow the [documented order](../build/enhancers.md#run-order).                                                                                                                                                                                                                                                                 |
+| Middleware                            | `AponiaMiddleware` applies to its configured targets and exclusions before guards run.                                                                                                                                                                                                                                                                                             |
+| Responses                             | `@Header`, `@HttpCode`, `@Serialize`, `@Render`, `@Sse`, and `@Deprecated` retain their response contracts.                                                                                                                                                                                                                                                                        |
+| Errors                                | `HttpError` produces RFC 9457 `application/problem+json`. Unhandled failures produce `500` Problem Details with stack and cause kept on the server.                                                                                                                                                                                                                                |
+| Lifecycle                             | `onModuleInit` precedes `onApplicationBootstrap`. Shutdown runs `beforeApplicationShutdown`, stops the listener, runs `onModuleDestroy` in reverse order, and then runs `onApplicationShutdown`.                                                                                                                                                                                   |
+| Version negotiation                   | The `versioning` option builds a table from mounted routes. Header and media-type negotiation rewrite requests to `/vN` before routing.                                                                                                                                                                                                                                            |
+| Health probes                         | `{ health: true }` mounts liveness and readiness on the native route table. Readiness returns `503` as soon as `close()` begins. A controller that claims a probe path causes `DUPLICATE_ROUTE`. See [Lifecycle](../build/lifecycle.md).                                                                                                                                           |
+| Static assets                         | `staticAssets` uses the same path checks, rejection, and response headers. The runtime opens the file.                                                                                                                                                                                                                                                                             |
+| HTTP policies                         | An `HttpPolicy` can answer before routing and can transform the final response. A short-circuit still runs the response phases. See the [response policy options](./adapters.md#response-policies).                                                                                                                                                                                |
+| Request hooks                         | `onRequest` can return a `Response` to short-circuit. `wrap` surrounds dispatch with a tracing or timing scope. `onResponse` observes the final response. `onError` observes the failure before route filters and default mapping.                                                                                                                                                 |
 
 ## Deliberate differences
 
-The application surface above is the platform contract. A delivery adapter —
-`@aponiajs/nitro` or `@aponiajs/serverless` —
-is not a platform: it forwards requests to an application already booted on one
-and keeps the narrower surface
-[Adapters](./adapters.md#delivery-adapters) documents.
+The differences here belong to the platform that boots the application. A
+delivery adapter forwards requests using its [delivery contract](./adapters.md#delivery-adapters).
 
-| Area                    | Elysia                                                                                             | Hono and H3                                                                                                                                                                                                                                                           |
-| ----------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Native plugins          | `PluginModule`, `definePlugin`, and `AponiaApplicationOptions.plugins` mount Elysia plugins.       | A first-party plugin contributes neutral artifacts only; no source file in a feature package imports a platform package. `plugins` remains an application escape hatch, not a package authoring surface.                                                              |
-| Context typing          | `HandlerContext` merges the plugins an application mounted, and Eden Treaty reads the route types. | No plugin-typed context and no Eden types; `PlatformRouteContext` states the request fields. The platform-neutral typed client is a planned package built from a generated route map.                                                                                 |
-| Validation execution    | Elysia runs the validator and answers its own `422` body.                                          | The shared route handler runs Standard Schema through `~standard.validate` and TypeBox through `typebox/value`; a `422` carries `code: "VALIDATION_ERROR"` and an `errors` list.                                                                                      |
-| Response serialization  | Elysia's serializer applies its rules.                                                             | Strings are text, bytes and streams pass through, every other value is JSON.                                                                                                                                                                                          |
-| `@Ip()`                 | Read from the Elysia server handle.                                                                | Read from the host: Hono through its Bun adapter, H3 through `getRequestIP`, and `undefined` when the host states none.                                                                                                                                               |
-| WebSockets              | `application.ws()` with the `elysia/websocket` capability.                                         | Hono upgrades through `hono/bun`; H3 upgrades through `crossws` on the H3 route and the Bun listener. `client.emit` answers one client and `server.emit` broadcasts, as in Nest; the wire format is `{ event, data }` JSON.                                           |
-| Gateway handler surface | `@ConnectedSocket()` is the native `ElysiaWS`; a result is emitted under the subscribed event.     | `client.emit(event, data)` answers one client and `server.emit(event, data)` broadcasts; the wire is `{ event, data }` JSON.                                                                                                                                          |
-| Listener                | Elysia's adapter.                                                                                  | Bun's server. No Node listener is provided.                                                                                                                                                                                                                           |
-| Native route detail     | `@Deprecated()` sets Elysia route detail.                                                          | `Deprecation`, `Sunset`, and `Link` headers are applied to every answer, a guard refusal included; there is no route table to annotate.                                                                                                                               |
-| Inspection              | `inspectAponiaApplication` projects the compiled graph.                                            | Not exported by the platform package; the projection lives in `@aponiajs/platform-elysia` and reads the same decorated module classes.                                                                                                                                |
-| First-party modules     | Every package in this repository.                                                                  | A neutral registration runs wherever its capabilities exist: `cors`, `security`, `compression`, `session`, `openapi`, `graphql`, `mcp`, `devtools`, `rate-limit`, and the in-process queue run on every platform. `testing` is the platform's test kit, not a plugin. |
+| Area                    | Elysia                                                                                                            | Hono and H3                                                                                                                                                                                                      |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Native plugins          | Applications can mount Elysia plugins with `PluginModule`, `definePlugin`, or `AponiaApplicationOptions.plugins`. | Feature packages use the neutral registration contracts above.                                                                                                                                                   |
+| Context typing          | `HandlerContext` types fields from mounted plugins. Eden Treaty reads inferred route types.                       | `PlatformRouteContext` describes request fields. A platform-neutral client from a generated route map is planned.                                                                                                |
+| Validation execution    | Elysia runs the validator and produces its own `422` body.                                                        | The shared handler calls `~standard.validate` for Standard Schema and `typebox/value` for TypeBox. A `422` includes `code: "VALIDATION_ERROR"` and an `errors` list.                                             |
+| Response serialization  | Elysia supplies its native serializer.                                                                            | Strings become text. Bytes and streams pass through. Other values become JSON.                                                                                                                                   |
+| `@Ip()`                 | Reads from the Elysia server handle.                                                                              | Hono reads from the Bun adapter. H3 uses `getRequestIP`. An unavailable address is `undefined`.                                                                                                                  |
+| WebSockets              | Uses `application.ws()` and `elysia/websocket`.                                                                   | Hono upgrades through `hono/bun`. H3 uses `crossws` on the H3 application and on the Bun listener.                                                                                                               |
+| Gateway handler surface | `@ConnectedSocket()` injects the native `ElysiaWS`.                                                               | `client.emit(event, data)` replies to one client. `server.emit(event, data)` broadcasts.                                                                                                                         |
+| Listener                | Elysia's native adapter starts the server.                                                                        | `listen()` uses Bun. The packages provide in-process handling on Node.                                                                                                                                           |
+| Native route detail     | `@Deprecated()` adds Elysia route detail.                                                                         | `Deprecation`, `Sunset`, and `Link` headers also reach guard refusals.                                                                                                                                           |
+| Inspection              | `inspectAponiaApplication` projects the compiled graph.                                                           | Use the Elysia inspection export to inspect portable decorated module classes.                                                                                                                                   |
+| First-party modules     | Includes the Elysia test kit and native integration APIs.                                                         | Neutral features run wherever their required capabilities exist. Examples include `cors`, `security`, `compression`, `session`, `openapi`, `graphql`, `mcp`, `devtools`, `rate-limit`, and the in-process queue. |
 
 ### WebSocket deltas
 
-The authoring decorators, the `{ event, data }` wire format, the `exception`
-frame, duplicate-path and duplicate-event refusals, `client.emit`/
-`server.emit`, per-message payload-limit enforcement, payload schema validation,
-gateway filters, and generator streaming are shared on every platform. These
-gateway features remain the Elysia platform's:
+All three platforms share the decorators, `{ event, data }` frames, exception
+frames, duplicate checks, message validation, gateway filters, and generator
+replies. The host owns the upgrade and socket operations. See [WebSocket
+gateways](./websockets.md) for examples and the transport contract.
 
-| Feature                                                   | Elysia                                                          | Hono and H3                                                                                 |
-| --------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Handshake guards                                          | Run before the upgrade; a refusal is `403` and no socket opens. | Run when the socket opens; a refusal closes it with `1008`.                                 |
-| `origins`                                                 | Applied by the native server.                                   | The host refuses an origin list it cannot enforce.                                          |
-| `maxPayloadLength`, `idleTimeoutMs`, `sendPings` (server) | Applied per gateway by the native server.                       | Merged server-wide onto the Bun listener; a host that owns its server keeps its own policy. |
-| `application.close()`                                     | Closes active connections by default.                           | Defaults to `false`; the host's listener decides how connections stop.                      |
+| Feature                                          | Elysia                                                                                                                                               | Hono and H3                                                                                                                                           |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Handshake guards                                 | Run before upgrade. A guard returning `false` gets `403`. Thrown errors follow Elysia's HTTP error handling.                                         | Run on open. A guard returning `false` or throwing closes the socket with `1008`.                                                                     |
+| `origins`                                        | The native upgrade checks the allowlist.                                                                                                             | The Hono and H3 upgrade handlers check the allowlist. A host that cannot enforce it refuses the gateway.                                              |
+| `maxPayloadLength`, `idleTimeoutMs`, `sendPings` | AponiaJS passes these options per route. On Bun, Elysia uses the smallest configured limits and the last configured `sendPings` value across routes. | The Bun listener uses the smallest configured limits and enables pings if any gateway requests them. A host that owns the server sets its own policy. |
+| Per-message payload limits                       | The dispatcher checks the gateway's limit for messages that reach it.                                                                                | The shared dispatcher checks the gateway's limit for messages that reach it.                                                                          |
+| `application.close()`                            | Forces active connections closed by default.                                                                                                         | The managed method passes `true` to the Bun listener by default. Pass `false` to request a graceful stop.                                             |
 
 ## What a platform refuses
 
-- A registration that needs a request-path capability the platform does not
-  have fails the boot with `UNSUPPORTED_PLATFORM_FEATURE`, naming the package,
-  the capability, and the platform. The refusal runs before anything mounts, so
-  an unsupported capability never leaves an application half-mounted. A missing
-  `backgroundWork` is a deployment note, not a refusal.
-- A graph that declares a WebSocket gateway on a host whose runtime states no
-  gateway support fails the boot with `UNSUPPORTED_PLATFORM_FEATURE` and names
-  the platform, the gateway, and its path. It never mounts a route that cannot
-  upgrade.
-- Two gateways on one path fail with `DUPLICATE_WEBSOCKET_GATEWAY`; two
-  gateways answering one event fail with `DUPLICATE_WEBSOCKET_HANDLER`.
-- An application-level enhancer the root module cannot reach fails the boot with
-  `MISSING_PROVIDER`, the same as on Elysia.
+| Bootstrap code                 | What to check                                                                                                                                                                               |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `UNSUPPORTED_PLATFORM_FEATURE` | Read the reported package, capability, and platform. The check runs before mounting. For a gateway on a host without upgrade support, the error identifies the platform, gateway, and path. |
+| `DUPLICATE_WEBSOCKET_GATEWAY`  | Give each gateway a unique canonical path.                                                                                                                                                  |
+| `DUPLICATE_WEBSOCKET_HANDLER`  | Give handlers unique event names. Elysia checks each gateway's subscriptions. Hono and H3 check subscriptions across the application.                                                       |
+| `MISSING_PROVIDER`             | Make the application-level enhancer reachable from the root module.                                                                                                                         |
 
 ## Verifying a platform
 
-Every first-party plugin package that contributes request-path behavior carries
-a `test/platform-parity.spec.ts` that boots the same registration on all three
-platforms and adds the `serverless` Web Fetch adapter for a route-based feature:
+First-party feature packages with request-path behavior exercise their
+registrations on all three platforms. The route-based parity tests also
+exercise delivery through the serverless Web Fetch adapter. Run a package's Bun
+tests to check real requests. Run Vite+ to check the shared conformance contract
+in `packages/common/test/support/platform-contract.ts` on Node without a
+listener.
 
 ```bash
 bun test packages/compression/test
@@ -140,6 +118,7 @@ bun test packages/platform-elysia
 bun run test:vite-plus
 ```
 
-The conformance lane runs on Node and never calls `listen`; the Bun lane boots
-each platform and answers real requests through it. Both lanes run the shared
-contract in `packages/common/test/support/platform-contract.ts`.
+[Elysia](../../packages/platform-elysia/README.md) ·
+[Hono](../../packages/platform-hono/README.md) ·
+[H3](../../packages/platform-h3/README.md) ·
+[Plugin packages](../tooling/plugin-packages.md)

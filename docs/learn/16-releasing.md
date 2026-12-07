@@ -1,50 +1,40 @@
 # 16 · Releasing
 
-**Use when:** contributing to this repository. Application authors can stop at chapter 15.
+**Use when:** you are a framework contributor preparing a change for publication.
+
+A change to a published AponiaJS package goes through the workspace release checks. This chapter walks framework contributors through choosing a version, verifying the packages, and preparing the pull request. Application authors can finish the learning path with [testing](./15-testing.md).
 
 ## Every push raises the version
 
-All publishable packages and the root manifest share one version. CI fails when it is unchanged, lower, invalid, or inconsistent:
+The root manifest and every publishable package share one version. The contributor policy requires a bump before every push. The CI version comparison permits an equal version and rejects a lower, invalid, or inconsistent one. Choose the smallest Semantic Versioning increment allowed for the branch you target. For work on the beta line, run the following command before pushing.
 
 ```bash
-bun run version:alpha    # X.Y.Z-alpha.N -> X.Y.Z-alpha.N+1
-bun run version:beta     # move the channel when the version is feature complete
-bun run version:rc       # freeze
-bun run version:promote  # X.Y.Z-rc.N -> X.Y.Z, with sign-off
+bun run version:beta
 ```
 
-The command updates every manifest, refreshes the lockfile, synchronizes version references, and verifies consistency. Commit its output with the change.
+On `X.Y.Z-beta.N`, the command advances the beta counter. It updates the manifests, refreshes `bun.lock`, synchronizes version references, and verifies the result. Commit the generated changes with the rest of your work. On a stable line, choose `version:patch`, `version:minor`, or `version:major` according to the scope of the change. See the [version bump policy](../operations/releasing.md#required-version-bump).
 
 ## Channels
 
-The npm tag is derived from the version by `scripts/distribution-tag.ts` and is never chosen by hand:
+The package version determines which npm distribution tag the release receives. Each persistent release branch accepts one version shape. The release workflow checks that the version and branch agree.
 
-| Version          | Tag      |
-| ---------------- | -------- |
-| stable `X.Y.Z`   | `latest` |
-| `X.Y.Z-alpha.N`  | `alpha`  |
-| `X.Y.Z-beta.N`   | `beta`   |
-| `X.Y.Z-rc.N`     | `rc`     |
-| `X.Y.Z-canary.*` | `canary` |
+| Version                      | npm tag  | Release branch            |
+| ---------------------------- | -------- | ------------------------- |
+| `X.Y.Z-alpha.N`              | `alpha`  | `release/alpha`           |
+| `X.Y.Z-beta.N`               | `beta`   | `release/beta`            |
+| `X.Y.Z-rc.N`                 | `rc`     | `release/rc`              |
+| Stable `X.Y.Z`               | `latest` | `main`                    |
+| `X.Y.Z-canary.<stamp>.<sha>` | `canary` | Stamped by CI from `main` |
 
-`next` is an alias over the newest alpha, beta, or rc. Any other prerelease identifier fails the gate.
-
-```bash
-bun run release:tag          # print the resolved channel
-bun run release:dry-run      # when package contents changed
-```
+Check the resolved tag with `bun run release:tag`. The command reports the version and its tag. For example, `bun run release:tag 1.0.3-beta.1` prints `1.0.3-beta.1 publishes to "beta".` and lists `next` as an alias. CI rejects unsupported prerelease identifiers. The publish workflow points `next` at the most recently published alpha, beta, or release candidate. Canary versions exist only in CI and have no persistent release branch.
 
 ## Branch and pull request
 
-Branch from the release channel the work targets and open the pull request back into that branch. Routine work currently starts from `release/beta`.
+1. Start a dedicated `feature/` or `fix/` branch from the release branch the work targets. The release guide uses `release/beta` as the default for routine work on the beta line.
+2. Bump the workspace version for the target channel. Build with `bun run build`, then run `bun run test:generated-app` to verify that the packed CLI can generate and boot an application. Run `bun run release:dry-run` when package contents change.
+3. Push the version bump with the change. Open or update a pull request into the same release branch. Use a Conventional Commit title and include the intent, affected areas, and validation results. A public behavior change includes its documentation in the same pull request.
+4. After the required `CI / verify` check passes, merge into the matching release branch. The release workflow creates the Git tag and GitHub release. The publish workflow publishes the workspace under the tag derived from the version.
 
-| Branch          | Version         | npm tag  |
-| --------------- | --------------- | -------- |
-| `release/alpha` | `X.Y.Z-alpha.N` | `alpha`  |
-| `release/beta`  | `X.Y.Z-beta.N`  | `beta`   |
-| `release/rc`    | `X.Y.Z-rc.N`    | `rc`     |
-| `main`          | stable `X.Y.Z`  | `latest` |
+For a promotion, use a dedicated branch from the source channel and target the next channel. Run `bun run version:beta` to promote alpha to beta, `bun run version:rc` to promote beta to a release candidate, or `bun run version:promote` to promote a release candidate to `latest`. Stable promotions to `main` require explicit sign-off.
 
-Promotions move forward through those branches in order. Canary versions exist only inside CI. Public behavior changes ship with their documentation in the same pull request.
-
-Last chapter. Deep dive: [releasing](../operations/releasing.md)
+**Previous** [15 · Testing](./15-testing.md) · **Deep dive:** [Releasing npm packages](../operations/releasing.md)

@@ -1,10 +1,8 @@
 # HTTP Platforms and Delivery Adapters
 
-An Aponia application can run on one of two kinds of host. A **platform** boots
-the module graph and mounts Aponia's own routes on a runtime, so validation,
-guards, interceptors, filters, pipes, middleware, versioning, the prefix, SSE,
-and lifecycle are the application's. A **delivery adapter** forwards a runtime's
-request to an application already booted on a platform, and leaves routing there.
+Choose a platform to boot your modules and mount their routes. Use a delivery
+adapter when a service such as Nitro or AWS Lambda owns the server and needs to
+forward requests to an application you have already booted.
 
 | Host                        | Kind     | Boots the graph | Owns routing |
 | --------------------------- | -------- | --------------- | ------------ |
@@ -14,43 +12,36 @@ request to an application already booted on a platform, and leaves routing there
 | `@aponiajs/serverless`      | Adapter  | no              | no           |
 | `@aponiajs/nitro`           | Adapter  | no              | no           |
 
-The three platforms are independent: each depends on `@aponiajs/common`,
-`@aponiajs/core`, and its own runtime peer, and no
-platform depends on another. `scripts/platform-independence.spec.ts` enforces
-that. `@aponiajs/common` / `@aponiajs/core` supplies the shared material every platform
-calls: descriptor lowering, validation, parameter binding, enhancer ordering,
-pipes, filters, lifecycle, version negotiation, and the route handler each
-native route runs. Each platform keeps only what its runtime owns — Elysia
-registers native routes and hooks, Hono registers on Hono's router, H3 on H3's
-router.
-[Platform parity](./platform-parity.md) lists the deltas.
+Each platform registers routes with its own runtime. The shared code in
+`@aponiajs/common` and `@aponiajs/core` supplies descriptor lowering and the
+request pipeline. The platform packages depend on those packages and their own
+runtime peers. `scripts/platform-independence.spec.ts` checks that independence.
+See [Platform parity](./platform-parity.md) for the shared contract and runtime
+differences.
 
 ## Two adapter shapes
 
-A platform binds one of two adapter shapes, and both return the same
-`AponiaApplicationContract`: `handle`, `tryHandle`, `listen`, `getUrl`, `get`,
-`getHttpAdapter`, `getHttpServer`, `close`, and the Nest configuration methods
-(`useGlobalGuards`, `useGlobalInterceptors`, `useGlobalPipes`,
-`useGlobalFilters`, `enableCors`, `useSecurityHeaders`, `setGlobalPrefix`,
-`enableVersioning`, `enableShutdownHooks`, `useLogger`, `flushLogs`, and
-`init`). A configuration method records its state and `init()` re-runs the boot
-once. A delivery adapter is not a platform and keeps the narrower surface below.
+The three HTTP platforms return managed applications that implement
+`AponiaApplicationContract`. The contract covers request handling, listening,
+dependency lookup, application configuration, and shutdown. See the
+[application object](../build/migrating-from-nest.md#the-application-object) for
+its methods and their NestJS equivalents.
 
-- A **kernel host** (`KernelAdapter`) lowers the graph with
-  `createPlatformFactory` and registers each compiled route on its own router.
-  Hono and H3 are kernel hosts.
-- An **application adapter** (`ApplicationAdapter`) keeps a runtime's native
-  executor and boots through its own factory. Elysia is an application adapter,
-  because its native validation, plugin composition, `HandlerContext`, and Eden
-  types are part of its contract.
+| Platform    | How it mounts routes                                                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hono and H3 | Each factory compiles the graph and passes its routes to a `KernelAdapter`. The adapter registers them on the host router.                  |
+| Elysia      | The factory mounts routes with Elysia's executor, validation, and plugin composition. Elysia also supplies `HandlerContext` and Eden types. |
 
-A new platform implements one of these shapes and passes the shared conformance
-contract in `packages/common/test/support/platform-contract.ts`.
+Delivery adapters wrap a booted application in the entrypoint the host expects.
+For example, Web Fetch uses a function that accepts a `Request` and returns a
+`Response` or a promise of one.
 
 ## Platforms
 
-One factory boots on any runtime. A platform package pre-binds its own adapter,
-so the default platform reads exactly like Nest:
+Elysia is the default HTTP platform. Import its factory and give it the root
+module. `listen()` starts the server and resolves with the application.
+`getUrl()` returns its bound address. `getHttpAdapter()` returns the native
+application object.
 
 ```ts
 import { AponiaFactory } from "@aponiajs/platform-elysia";
@@ -62,59 +53,40 @@ application.getUrl();
 application.getHttpAdapter(); // the runtime's own application object
 ```
 
-A runtime that is not the default states its adapter. It can be the second
-argument, the way `NestFactory.create(AppModule, new FastifyAdapter())` takes
-one, or the `adapter` field of the options object:
+To boot the same root module on Hono, import `AponiaFactory` from
+`@aponiajs/platform-hono`. Pass factory options as the second argument. This
+example mounts the compiled routes under `/api`.
 
 ```ts
-import { AponiaFactory, honoAdapter } from "@aponiajs/platform-hono";
+import { AponiaFactory } from "@aponiajs/platform-hono";
+import { AppModule } from "./app.module.ts";
 
-const application = await AponiaFactory.create(AppModule, honoAdapter(), {
-  prefix: "/api",
-});
-
-// The same boot, with the adapter as an option:
-await AponiaFactory.create(AppModule, { adapter: honoAdapter(), prefix: "/api" });
+const application = await AponiaFactory.create(AppModule, { prefix: "/api" });
+await application.listen(3000);
 ```
 
-The adapter values are `elysiaAdapter()`, `honoAdapter()`, and `h3Adapter()`.
-This is the relationship Nest has between `NestFactory` and its platform
-packages: `@aponiajs/platform-elysia` is the default HTTP platform, and each
-other platform package ships the adapter value that selects its runtime.
+For H3, import the factory from `@aponiajs/platform-h3` and use the same call.
 
-| NestJS                                                | AponiaJS                                                           |
-| ----------------------------------------------------- | ------------------------------------------------------------------ |
-| `NestFactory.create(AppModule)`                       | `AponiaFactory.create(AppModule)` from the platform package        |
-| `NestFactory.create(AppModule, new ExpressAdapter())` | `AponiaFactory.create(AppModule, elysiaAdapter())`                 |
-| `NestFactory.create(AppModule, new FastifyAdapter())` | `AponiaFactory.create(AppModule, honoAdapter())`, or `h3Adapter()` |
-
-`application.listen(port)` resolves with the application itself, `getUrl()` states
-the bound address, and `getHttpAdapter()` is the runtime's instance — the same
-surface on every platform. The rest of the application object is mapped in
-[Migrating from NestJS](../build/migrating-from-nest.md#the-application-object).
-
-The Hono and H3 factories also expose `createNative`, which returns the runtime's
-own application, and a middleware, which mounts a booted application inside an
-existing one: `toHonoPlatformHandler(application)` and
-`toH3PlatformHandler(application)`. Register the middleware after the ones that
-must run first. A request Aponia has no route for continues down the chain
-instead of being answered `404` by the platform.
+If you need the native Hono or H3 application, call `createNative`. To mount a
+booted application as middleware in an existing host, use
+`toHonoPlatformHandler(application)` or `toH3PlatformHandler(application)`.
+Register the middleware after any host middleware that must run first. A request
+with no matching Aponia route continues down the host's middleware chain.
 
 ## Delivery adapters
 
-A delivery adapter mounts an application already booted on a platform inside
-another runtime. It translates the delivery envelope only, so its documented
-surface stays narrower than a platform's: `toNitroHandler(application)` and the
-`@aponiajs/serverless` handlers forward requests to the application and return
-its responses. They do not expose `listen`, `getUrl`, the Nest configuration
-methods, or any other member of `AponiaApplicationContract`; configure and boot
-the application on a platform first, then hand it to the adapter.
+Configure and boot your application on a platform first. Then wrap it with
+`toNitroHandler(application)`, `toFetchHandler(application)` for a Web Fetch
+host, or `createLambdaHandler(application)` for AWS Lambda. The handler forwards
+requests and returns the application's responses to the host, which owns the
+listener. Apply application configuration to the managed application before
+passing it to the handler.
 
 ### Nitro
 
-Nitro owns its server, so it is a delivery adapter rather than a peer platform.
-Boot on a platform (H3 is the natural fit) and export the handler from a Nitro
-server route:
+When Nitro owns the server, boot on H3 and export the handler from a catch-all
+Nitro route. Nitro support is experimental while its current release is a release
+candidate.
 
 ```ts
 // server/routes/[...all].ts
@@ -126,11 +98,14 @@ const application = await AponiaFactory.create(AppModule, { logger: false });
 export default toNitroHandler(application);
 ```
 
-Nitro is experimental while its current release is an RC.
+Nitro receives the request first. AponiaJS still matches it against your
+application's routes and runs the configured guards, validators, and filters.
 
 ## Response policies
 
-Four options apply at the request boundary on every platform:
+Use factory options to apply shared policies to the HTTP request boundary. This
+configuration allows requests from `https://app.example` with credentials, adds
+security headers and entity tags, and sets a compression threshold of 1,024 bytes.
 
 ```ts
 const application = await AponiaFactory.create(AppModule, {
@@ -141,55 +116,51 @@ const application = await AponiaFactory.create(AppModule, {
 });
 ```
 
-| Option            | What it does                                                                                                                  |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `cors`            | Answers a preflight before routing and adds the CORS headers to every response.                                               |
-| `securityHeaders` | Adds the framework defaults (`nosniff`, `SAMEORIGIN`, HSTS, and the rest); a string field overrides one and `false` drops it. |
-| `etag`            | Adds a weak `ETag` by default and answers a matching `if-none-match` with `304`.                                              |
-| `compression`     | Gzips a text-like response above the threshold when the client accepts it.                                                    |
+| Option            | Behavior                                                                                                                                                          |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cors`            | Answers cross-origin resource sharing (CORS) preflight before routing and applies CORS headers to responses.                                                      |
+| `securityHeaders` | Applies defaults including `nosniff`, `SAMEORIGIN`, and HTTP Strict Transport Security (HSTS). Set a field to a string to override it or to `false` to remove it. |
+| `etag`            | Generates a SHA-1 `ETag` for eligible `200` responses without one. The tag is weak by default. A matching `If-None-Match` receives `304`.                         |
+| `compression`     | Gzips eligible text-like responses when the request advertises gzip. A known `Content-Length` below the threshold skips compression.                              |
 
-They run at the same boundary on every platform, so `handle`, `listen`, and the
-native application a boot returns answer alike. Preflight is decided before the
-router; the other policies transform the final response, whatever produced it —
-a route, a filter, the default Problem Details mapping, or a static file. None of
-them reads the container or constructs a controller.
-
-The limits are deliberate: compression is gzip only, `ETag` is SHA-1, and range
-requests stay the runtime's. A host that cannot serve a request through the
-pipeline would defer to its own answer; every shipped platform runs it.
+After the preflight check, the response policies act on the final response. This
+includes responses from a route, a filter, the default Problem Details mapping,
+or a static file handler. The managed `handle()` path, the listener, and the
+native application use the same boundary. Range requests stay with the runtime.
 
 ## WebSockets
 
-A gateway is a provider, so a platform that can upgrade runs it like any other
-provider. Hono upgrades through `hono/bun`; H3 upgrades through `crossws`, on
-both the H3 application and the Bun listener; Elysia uses its own capability. A
-host whose runtime states no gateway support refuses the boot with
-`UNSUPPORTED_PLATFORM_FEATURE` rather than mounting a route that never upgrades.
-
-The handler surface is the one Nest applications already use. On Hono and H3,
-`@MessageBody()` and `@ConnectedSocket()` bind the message,
-`client.emit(event, data)` answers one client, and `@WebSocketServer()` gives a
-server whose `emit(event, data)` broadcasts to every connected client. On Elysia,
-`@ConnectedSocket()` is its native socket, so `send`, `publish`, and `subscribe`
-are Elysia's. An ordinary handler result is emitted under the subscribed event on
-every platform; `WsResponse` selects another event, `undefined` sends nothing, and
-a failure is an `exception` frame with no stack or cause. The wire format is the
-adapter's: a frame is `{ event, data }` JSON.
+Choose a host that can upgrade requests before registering a gateway. Hono
+upgrades through `hono/bun`, H3 through `crossws`, and Elysia through its native
+WebSocket capability. H3 can register upgrades on its native application and on
+its Bun listener. A host with no gateway capability fails at bootstrap with
+`UNSUPPORTED_PLATFORM_FEATURE`. See [WebSocket gateways](./websockets.md) for
+socket types, the `{ event, data }` wire format, and reply behavior.
 
 ## Static Fast-Dispatch (`fastDispatch`)
 
-All three platforms (`@aponiajs/platform-elysia`, `@aponiajs/platform-hono`, and
-`@aponiajs/platform-h3`) enable `O(1)` static fast-dispatch by default
-(`fastDispatch: true`) when an application has no interfering middleware, HTTP
-policies, request hooks, versioning, request context, static assets, native
-plugins, or global pipes. Eligible zero-argument static routes bypass router
-overhead on `handle()`, and on Hono and H3 also register on `Bun.serve({ routes })`
-for `listen()`. Set `fastDispatch: false` in `AponiaFactory.create` options to
-opt out and route every request through the underlying runtime router.
+All three platforms enable constant-time static dispatch by default
+(`fastDispatch: true`). Eligible zero-argument static routes can bypass the
+router in `handle()`. Hono and H3 also register eligible routes with
+`Bun.serve({ routes })` when you call `listen()`.
+
+Middleware, HTTP policies, request hooks, versioning, request context, static
+assets, native plugins, and global pipes can rule out the fast path. Set
+`fastDispatch: false` in the factory options to send all requests through the
+native router.
 
 ## Boundaries
 
-A delivery adapter translates delivery only. It does not add a second dependency
-injection container, route table, guard system, or WebSocket implementation.
-Authentication, CORS, timeouts, and graceful shutdown remain the application's or
-the runtime's responsibility.
+The delivery adapter translates the HTTP request envelope. The application keeps
+its container, route table, and guards. WebSocket gateways require a platform
+listener or a host integration that handles the upgrade. Configure authentication,
+CORS, timeouts, and graceful shutdown where the application or runtime owns them.
+
+Run `bun test scripts/platform-independence.spec.ts scripts/platform-parity.spec.ts`
+to check platform boundaries and the documentation contract.
+
+[Elysia](../../packages/platform-elysia/README.md) ·
+[Hono](../../packages/platform-hono/README.md) ·
+[H3](../../packages/platform-h3/README.md) ·
+[Nitro](../../packages/nitro/README.md) ·
+[Serverless](../../packages/serverless/README.md)

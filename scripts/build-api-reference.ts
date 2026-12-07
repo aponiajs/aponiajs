@@ -21,11 +21,9 @@ function compare(left: string, right: string): number {
 /**
  * Renders the API reference from the frozen public-surface snapshot.
  *
- * The snapshot records names and whether each is a value or a type; it carries
- * no JSDoc. This page states exactly that and links to the package catalog, so
- * it never claims more than the snapshot holds. TypeDoc is not wired yet: its
- * current release does not support the TypeScript version this repository
- * builds with.
+ * The snapshot records names and distinguishes runtime values from types.
+ * The page links to the separately built TypeDoc reference for signatures and
+ * to the package catalog for install commands.
  *
  * @param snapshot - The parsed `docs/public-api.json`.
  * @returns The Markdown page.
@@ -37,12 +35,11 @@ export function renderApiReference(snapshot: PublicApiSnapshot): string {
   const lines = [
     "# API Reference",
     "",
-    "Every name each published package exports from its barrel, generated from",
-    "`docs/public-api.json`. The snapshot records names and whether each is a",
-    "value or a type; it does not carry JSDoc. The JSDoc-rendering reference is",
-    "built by `tools/api-docs` and published at `/api/` in the documentation",
-    "site. The package README and `aponia manifest` carry the contract behind a",
-    "name.",
+    "Find importable names by package. Each entry identifies a runtime value or a",
+    "TypeScript type from the snapshot in `docs/public-api.json`.",
+    "",
+    "For signatures and JSDoc, open the TypeDoc reference at `/api/` on the",
+    "published site. For usage examples, start with the [Learning path](../learn/README.md).",
     "",
     `Snapshot contract version ${snapshot.contractVersion}.`,
     "",

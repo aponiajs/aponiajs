@@ -1,19 +1,15 @@
 # AponiaJS
 
-A progressive TypeScript framework for building efficient, reliable, and scalable server-side applications.
+AponiaJS is a TypeScript framework for building server-side applications on [Bun](https://bun.sh). Organize features into modules, inject providers into controllers, and run the application on Elysia, Hono, or H3.
 
 [![CI](https://github.com/aponiajs/aponiajs/actions/workflows/ci.yml/badge.svg)](https://github.com/aponiajs/aponiajs/actions/workflows/ci.yml)
 [![CLI npm version](https://img.shields.io/npm/v/%40aponiajs%2Fcli?label=CLI)](https://www.npmjs.com/package/@aponiajs/cli)
 [![Bun](https://img.shields.io/badge/Bun-1.4.5-black)](https://bun.sh)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
 
-## Description
-
-AponiaJS runs on [Bun](https://bun.sh). [Elysia](https://elysiajs.com) is the default HTTP platform; Hono, H3, and Nitro are supported beside it. The framework provides modules, dependency injection, declarative routing, validation, and focused packages for authentication, persistence, messaging, and observability.
-
-Requires Bun 1.4.5 or later. Decorator-based applications need `experimentalDecorators` and `emitDecoratorMetadata`; the CLI starter configures both.
-
 ## Installation
+
+With Bun 1.4.5 or later installed, scaffold an application and start the development server from its project directory.
 
 ```bash
 bun add --global @aponiajs/cli
@@ -22,15 +18,28 @@ cd my-api
 bun run dev
 ```
 
-The application listens on `http://localhost:3000`.
-
-For an existing Bun project:
+In another terminal, make a request to the generated controller.
 
 ```bash
-bun add @aponiajs/common @aponiajs/platform-elysia elysia@2.0.0-rc.4
+curl http://localhost:3000/
 ```
 
+The response body is `Hello from my-api!`. The starter uses Elysia and configures TypeScript decorator metadata. See [Install and generate](./docs/learn/02-install-and-generate.md) for the generated files and the commands that add a feature.
+
+## Description
+
+A **module** groups a feature's controllers and providers. A **controller** maps incoming requests to methods. A **provider** supplies logic or data to other classes through dependency injection. The factory from your platform package assembles these pieces and creates the application.
+
 ## Quick start
+
+To add AponiaJS to an existing Bun project, install the framework and its supported Elysia version.
+
+```bash
+bun add @aponiajs/common @aponiajs/platform-elysia
+bun add --exact elysia@2.0.0-rc.4
+```
+
+Set `experimentalDecorators` and `emitDecoratorMetadata` to `true` in `tsconfig.json`. Run Bun from the directory containing that configuration. Create `src/main.ts` with a controller that delegates `GET /users` to an injected service.
 
 ```ts
 import { Controller, Get, Injectable, Module } from "@aponiajs/common";
@@ -39,7 +48,7 @@ import { AponiaFactory } from "@aponiajs/platform-elysia";
 @Injectable()
 class UsersService {
   findAll(): readonly string[] {
-    return [];
+    return ["Ada", "Grace"];
   }
 }
 
@@ -54,46 +63,42 @@ class UsersController {
 }
 
 @Module({ controllers: [UsersController], providers: [UsersService] })
-export class AppModule {}
+class AppModule {}
 
 const application = await AponiaFactory.create(AppModule);
 await application.listen(3000);
 ```
 
-`AponiaFactory` from `@aponiajs/platform-elysia` boots the default platform. Another runtime boots through its own platform package (`@aponiajs/platform-hono` or `@aponiajs/platform-h3`), e.g. `AponiaFactory.create(AppModule)` from `@aponiajs/platform-hono`.
+Start the application with `bun run src/main.ts` and open `http://localhost:3000/users`. The endpoint responds with `["Ada","Grace"]`. See the [platform guide](./docs/platforms/adapters.md) for Hono, H3, and delivery through Nitro or serverless handlers.
 
 ## Documentation
 
-- [Documentation index](./docs/README.md)
-- [Learning path](./docs/learn/README.md)
-- [Dependency injection](./docs/build/dependency-injection.md)
-- [CLI reference](./docs/tooling/cli.md)
-- [Package catalog](./docs/reference/packages.md)
-- [Migrating from NestJS](./docs/build/migrating-from-nest.md)
+| If you want to                                | Start here                                                   |
+| --------------------------------------------- | ------------------------------------------------------------ |
+| Build your first application                  | [Learning path](./docs/learn/README.md)                      |
+| Share providers or configure a feature module | [Build guides](./docs/build/README.md)                       |
+| Add authentication, persistence, or messaging | [Services](./docs/services/README.md)                        |
+| Generate features or manage a workspace       | [CLI reference](./docs/tooling/cli.md)                       |
+| Move an existing NestJS application           | [Migrating from NestJS](./docs/build/migrating-from-nest.md) |
+| Test controllers and override providers       | [Testing](./docs/build/testing.md)                           |
+
+Browse the [documentation index](./docs/README.md) for the complete guide and reference set.
 
 ## Packages
 
-The framework ships as focused packages with explicit dependencies:
-
-- **Runtime**: `@aponiajs/common`, `@aponiajs/core`, `@aponiajs/compiler`, `@aponiajs/platform-elysia`, `@aponiajs/platform-hono`, `@aponiajs/platform-h3`.
-- **Tooling**: `@aponiajs/cli`, `create-aponia`, `@aponiajs/testing`, `@aponiajs/devtools`.
-- **Integrations**: `@aponiajs/graphql`, `@aponiajs/openapi`, `@aponiajs/mcp`, `@aponiajs/cors`, `@aponiajs/cron`, `@aponiajs/config`, `@aponiajs/cqrs`, `@aponiajs/mapped-types`, `@aponiajs/serve-static`, `@aponiajs/terminus`.
-- **Services**: `@aponiajs/auth`, `@aponiajs/cache`, `@aponiajs/compression`, `@aponiajs/database`, `@aponiajs/events`, `@aponiajs/http`, `@aponiajs/queue`, `@aponiajs/rate-limit`, `@aponiajs/security`, `@aponiajs/session`.
-- **Delivery**: `@aponiajs/microservices`, `@aponiajs/serverless`, `@aponiajs/nitro`.
-
-All packages share one synchronized release version. See the [package catalog](./docs/reference/packages.md) for the complete list.
+Applications install the platform and feature packages they use. The [package catalog](./docs/reference/packages.md) lists the install commands and responsibilities. The [API reference](./docs/reference/api.md) lists public exports by package.
 
 ## Release status
 
-All 39 publishable packages ship together on npm under `latest` (`1.0.0`). See the [stability policy](./docs/reference/stability.md) and [support policy](./docs/reference/support.md) for compatibility guarantees and release channels.
+The [package catalog](./docs/reference/packages.md#published-packages) records the npm release. See the [stability policy](./docs/reference/stability.md) for public API guarantees and the [support policy](./docs/reference/support.md) for release channels and maintenance.
 
 ## Support
 
-- Use [GitHub Issues](https://github.com/aponiajs/aponiajs/issues) for defects and feature requests.
-- Report security vulnerabilities according to [SECURITY.md](./SECURITY.md).
-- Read [RULES.md](./RULES.md) and [AGENTS.md](./AGENTS.md) before changing the framework itself.
+Use [GitHub Issues](https://github.com/aponiajs/aponiajs/issues) to report defects or request features. Report vulnerabilities through the process in [SECURITY.md](./SECURITY.md).
 
 ## Contributing
+
+Read [AGENTS.md](./AGENTS.md) and [RULES.md](./RULES.md) before changing framework packages. Install the workspace and run the verification gates from the repository root.
 
 ```bash
 bun install
@@ -102,7 +107,7 @@ bun run test:coverage
 bun run test:vite-plus
 ```
 
-See the [release guide](./docs/operations/releasing.md) for versioning and publication.
+See [Releasing](./docs/operations/releasing.md) for versioning and publication.
 
 ## License
 

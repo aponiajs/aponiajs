@@ -1,79 +1,40 @@
 # Compiler Invariants
 
-AponiaJS encodes the invariants TypeScript can prove in the type system and
-revokes the ones it cannot at runtime. This page covers scoped lifetimes,
-exclusive mutation, typestate, and linear consumption, and the framework paths
-that use them. It does not describe a full borrow checker or any distributed
-lock: both are deliberate non-goals.
+When a callback borrows state or a request owns a resource, application code needs a way to enforce when that access ends. `@aponiajs/compiler` provides scoped lifetimes, exclusive mutation, typestate, and single-use values. The [request context guide](./request-context.md) covers the rest of the HTTP integration.
 
 ## Scoped lifetimes
 
-`@aponiajs/compiler` exports `LifetimeScope`, `Scoped<T>`, and `withLifetime`.
-A handle is not its value. `get()` checks the scope, `moveOut()` transfers the
-value and revokes the handle, and any later read throws `STALE_LIFETIME`.
+Use a `Scoped<T>` handle when code may keep a reference beyond the work that owns it. `withLifetime` opens a `LifetimeScope` and exits it when the callback settles. `get()` checks that the scope is open. `moveOut()` transfers the value and revokes its handle immediately. Reading a revoked handle throws `STALE_LIFETIME`.
 
 ```ts
 import { withLifetime } from "@aponiajs/compiler";
 
-const result = await withLifetime(
-  async (scope) => {
-    const session = scope.track(await loadSession());
-    return session.get();
-  },
-  { label: "request" },
-);
+const session = await withLifetime(async (scope) => scope.track({ userId: "42" }).get(), {
+  label: "request",
+});
+
+console.log(session.userId); // 42
 ```
 
-`exit()` is idempotent, keeps the first reason, and revokes child scopes before
-the parent. Track after exit throws. A captured `setTimeout` that reads the
-handle after the scope ended fails loudly.
+The callback reads the value while the scope is open. The lifetime applies to the handle, so the returned value remains usable. A timer that captures the handle itself and calls `get()` after exit throws `STALE_LIFETIME`. A scope's `exit()` keeps the first reason and revokes children before the parent. Further calls to `exit()` have no effect. Calling `track()` after exit throws `STALE_LIFETIME`.
 
-`scope.guard(object)` returns a revocation proxy for a plain object. The proxy
-forwards reads with `Reflect.get(target, property, target)`, so getters and
-methods keep the target as `this`: class instances with `#private` fields and
-`WeakMap`-backed state work without `Illegal invocation`. A method read through
-the proxy runs as `Reflect.apply(method, target, args)`. `instanceof` and the
-prototype chain hold; identity does not (`proxy !== target`), and nested values
-are not guarded. A non-configurable, non-writable data property is returned
-unwrapped, because the JavaScript proxy invariant requires its exact value; that
-one method stays callable after exit.
+Use `scope.guard(object)` when callers need to access properties directly. The top-level proxy uses `Reflect.get(target, property, target)` to read properties and `Reflect.apply(method, target, args)` to call methods. Getters, `#private` fields, and `WeakMap`-backed state keep the original receiver. The proxy preserves the prototype chain and `instanceof` checks. It has its own object identity. A non-configurable, non-writable data property must return its exact value to satisfy JavaScript's proxy rules. A method read from such a property stays callable after exit.
 
 ### Request lifetimes
 
-`RequestContextService` exposes `scoped()` beside the compatibility `current()`.
-`scoped()` returns a handle that refuses a read after the response boundary.
-The kernel runs every request scope through `Registration.run`, which exits in
-`finally`; Elysia enters the scope in `onRequest` and releases it in
-`onAfterResponse("global")` and in the managed wrapper's `handle` finally, both
-idempotently.
+Call `RequestContextService.scoped()` when a handle should become stale at the response boundary. The compatibility method `current()` returns the plain context value. The shared kernel enters the scope with `Registration.run` and exits in `finally`. Elysia enters in `onRequest` and releases in both `onAfterResponse("global")` and the managed wrapper's `handle` cleanup. Release is idempotent.
 
-The container receives the accessor and an open-check together. A request-scoped
-provider or controller resolved with a context whose lifetime ended throws
-`STALE_LIFETIME` instead of writing into a cache map nobody will read again.
+The container checks that the context is still active before resolving a request-scoped provider or controller. Resolution against a closed context throws `STALE_LIFETIME`.
 
 ## Exclusive mutation
 
-`RwCell` is the fail-fast primitive. Readers may nest, but a reader cannot run
-while a writer holds the cell and a writer cannot start while readers exist.
-Overlap throws `BORROW_CONFLICT` with `{ operation, reason: "conflict", label,
-readers, writer }`. `tryReadAsync()` and `tryWriteAsync()` apply the same rule
-across an `await`.
+When multiple callbacks share state, choose how they handle contention. `RwCell` fails immediately on conflicting access. Readers can overlap. A writer needs exclusive access. The same rule applies across an `await` with `tryReadAsync()` and `tryWriteAsync()`. A conflict throws `BORROW_CONFLICT` with `{ operation, reason: "conflict", label, readers, writer }`.
 
-A reader receives a deep revocable readonly view over plain objects and arrays.
-A write throws `READONLY_VIEW`, and a captured view throws `STALE_LIFETIME` after
-release. A writer receives a revocable exclusive view, and a successful write
-bumps `version`.
+Use `AsyncRwLock` when asynchronous callers should wait. Readers can run together. Once a writer joins the queue, later readers wait behind it. A conflicting acquisition within the same async chain throws `BORROW_CONFLICT` with `reason: "self-reentrant"`. The lock tracks the chain with `AsyncLocalStorage`. A waiter receives `reason: "timeout"` when `timeoutMs` elapses, or `reason: "aborted"` when its `AbortSignal` fires.
 
-`AsyncRwLock` is the queued primitive for shared async traffic. Readers run
-concurrently; a writer waits for readers, and later readers wait behind a queued
-writer so a writer cannot starve. A conflicting acquisition nested in the same
-async chain fails immediately with `reason: "self-reentrant"` through an
-`AsyncLocalStorage`-backed borrow token. A waiter that exceeds its timeout throws
-`reason: "timeout"`, and an `AbortSignal` removes it with `reason: "aborted"`.
+`RwCell` and the service from `provideSharedState` pass a deep readonly view of plain objects and arrays to a reader. Writing through that view throws `READONLY_VIEW`. A writer receives an exclusive mutable view. A successful write increments `version` on the cell or service. A captured view throws `STALE_LIFETIME` after release. `AsyncRwLock` coordinates callbacks and leaves access to the underlying data to the caller.
 
-`provideSharedState(initial)` returns `{ token, provider, service }`. The service
-exposes only `read`, `write`, `readAsync`, and `writeAsync`, so application state
-has no raw mutable handle by default.
+`provideSharedState(initial)` returns `{ token, provider, service }`. Register the provider and inject the token when other classes need the same state. The service exposes `read`, `write`, `readAsync`, and `writeAsync`.
 
 ```ts
 import { provideSharedState } from "@aponiajs/compiler";
@@ -85,11 +46,11 @@ await counter.service.writeAsync(async (state) => {
 });
 ```
 
+The write holds exclusive access until the callback settles. `counter.service.read((state) => state.value)` then returns `1`.
+
 ## Typestate
 
-`createStateMachine()` infers literal states and events through a `const` type
-parameter and returns a new machine per transition, so an invalid chain is a
-`tsc` error.
+When the current state determines which events are valid, describe those rules with `createStateMachine()`. The function infers literal state and event names. Each transition returns a new machine at the target state. TypeScript rejects a call that names an event unavailable from the current state.
 
 ```ts
 import { createStateMachine } from "@aponiajs/compiler";
@@ -107,64 +68,50 @@ const published = draft.transition("publish");
 published.transition("archive");
 ```
 
-A dynamic event is validated at transition time. Hydrating a persisted state or
-declaring a target the definition does not name throws
-`INVALID_STATE_TRANSITION` with the from-state, event, and allowed list where
-they apply.
+The first call produces a machine in `published`, where `archive` is valid. A direct call to `draft.transition("archive")` would fail type checking. The runtime validates dynamic events, states restored from storage, and transition targets. An invalid transition throws `INVALID_STATE_TRANSITION` with the source state, event, and allowed events where applicable.
 
-`@aponiajs/queue` drives every job transition through one machine
-(`pending --run--> running`, `running --complete|retry|fail--> ...`,
-`failed --revive--> pending`), and hydration validates the stored state before
-the queue restores the job.
+The queue uses one machine for all job transitions. `run` moves a pending job to running, `complete`, `retry`, and `fail` apply to a running job, and `revive` moves a failed job back to pending. Hydration validates stored state before restoring a job. See [Queues](../services/queues.md).
 
 ## Linear consumption
 
-`Owned<T>` consumes once. `peek()` inspects without consuming,
-`Symbol.dispose`/`Symbol.asyncDispose` release it, and a second `consume()`
-throws `CONSUMED_STATE`. `once(fn)` is the function form: a second call throws
-`CONSUMED_STATE`.
+Use `Owned<T>` when a value should be consumed once. `peek()` returns the value without changing the wrapper's state. `consume()` takes it, and a later call throws `CONSUMED_STATE`. Both `using` and `await using` mark the wrapper as consumed at the end of the scope. Close any underlying resource through its own cleanup API. `once(fn)` marks the call as used before invoking `fn`, so a failed first call also consumes the wrapper.
 
 ```ts
 import { Owned, once } from "@aponiajs/compiler";
 
-using lease = new Owned(await acquireLease());
+using lease = new Owned({ key: "42" });
 const value = lease.consume();
 
-const release = once(() => store.release("key"));
-release();
+const release = once(() => value.key);
+console.log(release()); // 42
 ```
 
-`@aponiajs/database` guards every
-transaction handle with a per-transaction scope, so a handle used after its
-callback throws `STALE_LIFETIME`.
+This example consumes the lease and runs the callback once. Database transactions use a separate lifetime scope to enforce access through their handle. Using a transaction handle after its callback throws `STALE_LIFETIME`. See [Database](../services/database.md).
 
 ## Failure codes
 
-| Code                       | Meaning                                                             |
-| -------------------------- | ------------------------------------------------------------------- |
-| `STALE_LIFETIME`           | A scope ended, or a handle was moved out or released.               |
-| `BORROW_CONFLICT`          | Conflict, self-reentrancy, timeout, or abort.                       |
-| `READONLY_VIEW`            | A write through a read view.                                        |
-| `CONSUMED_STATE`           | A second `Owned.consume()` or `once()` call.                        |
-| `INVALID_STATE_TRANSITION` | A dynamic event, hydrated state, or definition the machine rejects. |
+| Code                       | When it occurs                                                                    |
+| -------------------------- | --------------------------------------------------------------------------------- |
+| `STALE_LIFETIME`           | A scope, handle, or view has been revoked.                                        |
+| `BORROW_CONFLICT`          | An acquisition conflicts, re-enters, times out, or is aborted.                    |
+| `READONLY_VIEW`            | A caller writes through a read view.                                              |
+| `CONSUMED_STATE`           | A caller tries to consume an already used value or call a `once()` wrapper again. |
+| `INVALID_STATE_TRANSITION` | A machine rejects an event, a restored state, or a definition.                    |
 
 ## Deliberate limits
 
-- Locks are in-process. A distributed lock needs an application-supplied store.
-- Views cover plain objects and arrays. `Map`, `Set`, `Date`, and class
-  instances are passed by reference and are readonly at the type level only.
-- `scope.guard` is a top-level boundary; nested objects are not guarded.
-- No TypeScript plugin and no full borrow checker exist.
-- `RequestContextService.current()` keeps its compatibility behavior; use
-  `scoped()` for the safe path.
+- Locks coordinate work within one process. Distributed coordination requires an application-supplied store.
+- Deep borrow views cover plain objects and arrays. `Map`, `Set`, `Date`, and class instances pass through by reference and are readonly only at the type level.
+- `scope.guard` protects the top-level access. Nested values keep their original references.
+- Compile-time checks use TypeScript's existing type system. Lifetime revocation and single-use checks run at runtime.
 
 ## Verify it
 
+From the repository root, run the compiler specs. The Vite+ lane also checks public behavior through the conformance tests.
+
 ```bash
-bun test packages/compiler/tests
+bun test packages/compiler/src
 bun run test:vite-plus
 ```
 
-See [Scoped lifetimes and exclusive mutation](./request-context.md) for the
-request integration and the [@aponiajs/compiler README](../../packages/compiler/README.md)
-for the full export list.
+See [@aponiajs/compiler](../../packages/compiler/README.md) for the public exports and [Request context](./request-context.md) for the HTTP integration.

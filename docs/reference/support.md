@@ -1,74 +1,51 @@
 # Support and Release Lifetime
 
-This page states which releases receive fixes, how long a channel stays
-supported, and how quickly a report is answered. It covers the framework
-packages only; an application's own code and the stores, brokers, and databases
-it supplies are its own.
+Before reporting a problem, check which release channel receives fixes and where to file your report. This policy covers published AponiaJS packages and their documented contracts.
 
 ## Channels and support windows
 
-| Channel           | When it is supported                    | Fix policy                                                         |
-| ----------------- | --------------------------------------- | ------------------------------------------------------------------ |
-| `latest` (stable) | Current line (`1.0.0`)                  | Security fixes on the newest patch; the previous minor for 90 days |
-| `rc`              | Active release candidate (`X.Y.Z-rc.N`) | Security fixes until the stable release ships                      |
-| `beta`            | Active beta preview (`X.Y.Z-beta.N`)    | Security fixes on the newest release of the channel                |
-| `alpha`           | Active alpha preview (`X.Y.Z-alpha.N`)  | Security and critical correctness fixes on the newest release only |
-| `canary`          | Never                                   | CI-only previews; no support promise                               |
+| Channel           | When it is supported                    | Fix policy                                                                                  |
+| ----------------- | --------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `latest` (stable) | Current stable line                     | Security fixes on the newest patch. The previous minor receives security fixes for 90 days. |
+| `rc`              | Active release candidate (`X.Y.Z-rc.N`) | Security fixes until the stable release ships.                                              |
+| `beta`            | Active beta preview (`X.Y.Z-beta.N`)    | Security fixes on the newest release of the channel.                                        |
+| `alpha`           | Active alpha preview (`X.Y.Z-alpha.N`)  | Security and critical correctness fixes on the newest release of the channel.               |
+| `canary`          | Outside the support window              | Automated CI previews have no fix commitment.                                               |
 
-Before `1.0.0`, the framework is pre-release: a fix lands on the channel that
-came next in the promotion order, and an older alpha or beta is not patched.
-There is deliberately no long-term-support branch yet — an LTS line starts only
-after a stable release has run in production for a release cycle, and promising
-one earlier would be a claim the project cannot fund at one maintainer.
+During prerelease development, a fix moves forward through the channels. Upgrade from a superseded alpha or beta to pick up the fix. A long-term support (LTS) line requires a stable release to run in production for a release cycle. The project has yet to open an LTS branch.
 
-Releases are promoted forward only: `release/alpha` → `release/beta` →
-`release/rc` → `main`. A fix for a shipped stable release enters through the
-channel matching its severity and is promoted forward; the mechanism is the one
-[`releasing.md`](../operations/releasing.md) documents.
+Release promotion follows `release/alpha` → `release/beta` → `release/rc` → `main`. A fix for a published stable release enters through the channel that matches its severity and follows the same promotion process. [Releasing](../operations/releasing.md)
 
 ## Response targets
 
-These are targets for a one-maintainer project with a security process, not
-contractual SLAs.
+One maintainer handles reports. The times below are response and fix targets. The project offers no contractual service-level agreement.
 
-| Stage                                | Target                 |
-| ------------------------------------ | ---------------------- |
-| Acknowledgement of a security report | 3 business days        |
-| Triage and severity assignment       | 7 business days        |
-| Critical fix or mitigation           | 7 days after triage    |
-| High-severity fix                    | 30 days after triage   |
-| Medium-severity fix                  | 90 days after triage   |
-| Low-severity fix                     | Next scheduled release |
-| Acknowledgement of a defect report   | 7 business days        |
+| Stage                            | Target                 |
+| -------------------------------- | ---------------------- |
+| Acknowledge a security report    | 3 business days        |
+| Triage and assign severity       | 7 business days        |
+| Fix or mitigate a critical issue | 7 days after triage    |
+| Fix a high-severity issue        | 30 days after triage   |
+| Fix a medium-severity issue      | 90 days after triage   |
+| Fix a low-severity issue         | Next scheduled release |
+| Acknowledge a defect report      | 7 business days        |
 
-A report that requires coordination with a dependent project, or with npm for a
-registry-level issue, may take longer; the status update states why.
+Coordination with an upstream project or npm may extend a target. The maintainer explains the delay in a status update.
 
 ## What support covers
 
-- the framework packages published from `packages/`, at the release the report
-  names;
-- the documented contracts in this directory and the package READMEs;
-- the release guards: version synchronization, the publish matrix, the public API
-  snapshot, and the documentation checks.
+Support covers the published package and release named in the report, the contracts in this documentation and the package READMEs, and the release guards. Those guards check synchronized versions, the publish matrix, the public API snapshot, and the documentation.
 
-Support does not cover an application's handlers or data model, a third-party
-store, broker, or database client, or a deployment platform's configuration. A
-report that turns out to be application behavior is answered with the reason and
-the contract it conflicts with.
+The application team owns its handlers and data model, its third-party stores, brokers, and database clients, and its deployment configuration. If a report traces back to application behavior, the maintainer explains the cause and points to the applicable framework contract.
 
 ## Reporting
 
-- Suspected vulnerabilities: GitHub private vulnerability reporting on the
-  repository's Security tab. Never a public issue. See
-  [`SECURITY.md`](../../SECURITY.md).
-- Defects and questions: GitHub Issues, with the package, version, and a
-  reproduction.
+- Report a suspected vulnerability privately from the repository's GitHub Security tab. Keep the report out of public issues. [Security policy](../../SECURITY.md)
+- For defects and questions, open a GitHub issue. Include the package name, the version, and a reproduction.
 
 ## Verification
 
-The support policy and the release guards are checked by the repository's own
-lanes:
+Run the repository guards from the workspace root to verify the release metadata and package layout that support depends on.
 
 ```bash
 bun test scripts
@@ -76,21 +53,14 @@ bun run release:verify
 bun run release:dry-run
 ```
 
+`release:verify` checks the current checkout's manifests and lockfile. A successful check reports `Verified synchronized release version X.` with the actual version. To check the version against a target branch's channel, pass the branch name to `release:branch`, as in `bun run release:branch main` for a stable version. [Releasing](../operations/releasing.md)
+
 ## Design partners
 
-The next scope decision — Wave 4 of the hardening plan, the full Nest-like
-surface — is gated on evidence from real applications. A design partner is one
-team using AponiaJS for a real project and reporting what breaks:
+The next scope decision in Wave 4 of the hardening plan depends on evidence from real applications. A design partner uses AponiaJS on a real project and reports gaps it encounters. [Roadmap](../../ROADMAP.md)
 
-- what the project gets: the migration review, a direct channel to the
-  maintainer, and fixes prioritized ahead of the general backlog;
-- what the project gives: permission to describe the use case (anonymized when
-  needed), a reproduction for each defect it reports, and a review of the
-  documentation it had to work around;
-- what it does not get: a support contract, an SLA beyond
-  [`SECURITY.md`](../../SECURITY.md), or a promise that the pre-1.0 API will not
-  change.
+- The team receives a migration review, a direct channel to the maintainer, and priority for fixes ahead of the general backlog.
+- The team gives permission to describe its use case, with anonymization where needed. It provides a reproduction for each defect and reviews any documentation it had to work around.
+- Partners use the same security reporting process and response targets. Participation creates no support contract or service-level agreement. Prerelease APIs can change. [Security policy](../../SECURITY.md)
 
-No external application runs AponiaJS in production yet. The repository states
-that rather than implying adoption: the design-partner gate is open, and the
-compatibility work in the roadmap is funded by evidence, not by a plan.
+The project has yet to confirm external production use. The design-partner program remains open, and reports from participating teams inform further Nest compatibility work. [Stability and the public API](./stability.md)

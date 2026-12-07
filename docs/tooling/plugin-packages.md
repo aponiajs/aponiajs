@@ -1,153 +1,109 @@
 # Authoring a Plugin Package
 
-A plugin package is a published package that ships an Aponia module contributing
-neutral behavior: providers, controllers, `HttpPolicy` transforms, request
-lifecycle hooks, and capability requirements. An application imports the module
-in `imports`, and the shared request pipeline runs it on every platform.
-`@aponiajs/cors` and `@aponiajs/compression` are the reference implementations of
-this shape, and this page is the author's side of it;
-[Platform Parity](../platforms/platform-parity.md) is the runtime contract.
-
-The whole of the shape is one registration method that returns a
-`DynamicModule`. This page is the standard: the contract every module package in
-this repository follows, then the authoring path that produces one.
+When several applications need the same routes, response policy, or request observation, package that behavior in a module they can import. An Aponia plugin contributes providers, controllers, `HttpPolicy` transforms, request lifecycle hooks, and capability requirements. This guide covers how to build and test that module. See [Platform Parity](../platforms/platform-parity.md) for what each platform can run.
 
 ## The contract
 
-`scripts/plugin-standard.spec.ts` enforces the mechanical half of this table; the
-two test lanes prove the behavioral half. A package that cannot meet a row states
-why in its package `AGENTS.md` rather than inventing a second shape.
+The application's `imports` contains the `DynamicModule` returned by the plugin's registration. For an in-repository package, follow the rules below. `scripts/plugin-standard.spec.ts` checks the source boundaries. The test lanes cover the registration and the running application. If a package needs an exception, document the reason in its `AGENTS.md`.
 
-| #   | Rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Evidence                               |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| P1  | `forRoot(options?)` is the canonical registration; `register(options?)` remains as a deprecated beta alias that delegates to it. A generated package exposes `forRoot` and `forRootAsync` only.                                                                                                                                                                                                                                                                             | static guard + package tests           |
-| P2  | A module whose `forRoot` accepts plain options exports `forRootAsync(options: ModuleAsyncOptions<TOptions>)`. The factory may return the options object or a Promise for it; the boot awaits it and validates the resolved value exactly as `forRoot` validates a literal. `useFactory`, `useClass`, and `useExisting` are all accepted. Modules registering a `ConfigurationToken` need no `forRootAsync`: that configuration is already container-resolved and validated. | package tests                          |
-| P3  | Malformed options fail at registration with an `AponiaError` carrying a closed code and a frozen `issues` list naming each field. `forRootAsync` reports the same issues when its provider resolves.                                                                                                                                                                                                                                                                        | failure tests per package              |
-| P4  | Source is Nest-shaped and domain-first: one barrel `src/index.ts`, the module as `src/<name>.module.ts`, a service as `src/<name>.service.ts`, a controller as `src/<name>.controller.ts`, a policy as `src/<name>.policy.ts`, and type-only contracts as `src/interfaces/<name>.interface.ts`. Constants use `*.constants.ts` only when runtime and types read the same value.                                                                                             | `scripts/source-layout.spec.ts`        |
-| P5  | A package contributes neutral artifacts only — providers, controllers, `HttpPolicy`, `RequestLifecycleHook`, and capability requirements — and states the capabilities it serves with `requirePlatformCapabilities`. It states no `platforms` allowlist and ships no per-runtime `adapters/` directory.                                                                                                                                                                     | `scripts/plugin-standard.spec.ts`      |
-| P6  | A module that owns a timer, socket, connection, or bounded store closes it in `onModuleDestroy` or `onApplicationShutdown`; closing is idempotent and tested.                                                                                                                                                                                                                                                                                                               | lifecycle tests per package            |
-| P7  | No module-level mutable state. Registration state lives on the providers the registration returns.                                                                                                                                                                                                                                                                                                                                                                          | review + `source-layout` guard         |
-| P8  | The package README shows `forRoot` and the `AponiaFactory.create` boot, `llms.txt` ships, and both test lanes cover the public contract.                                                                                                                                                                                                                                                                                                                                    | `scripts/documentation.spec.ts`, lanes |
+| Rule | What the package must do                                                                                                                                                                                                                                                                                                              | Evidence                                            |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| P1   | Use `forRoot(options?)` as the canonical registration. An existing deprecated `register(options?)` alias delegates to it. A generated package exposes `forRoot` and `forRootAsync`.                                                                                                                                                   | Static guard and package tests.                     |
+| P2   | For plain options, support `forRootAsync(options: ModuleAsyncOptions<TOptions>)` with `useFactory`, `useClass`, and `useExisting`. Await the factory before applying the same validation as `forRoot`. A module that registers a `ConfigurationToken` can omit `forRootAsync` because the container resolves and validates the token. | Package tests.                                      |
+| P3   | Reject malformed literal options at registration with an `AponiaError`, a closed code, and a frozen `details.issues` list naming the fields. Report the same issues when the asynchronous options provider resolves.                                                                                                                  | Failure tests per package.                          |
+| P4   | Follow the repository source layout. Expose one `src/index.ts`. Use module, service, controller, and policy suffixes for implementation files. Keep type-only contracts under the owner's `interfaces/` directory and use `*.constants.ts` for values shared across runtime and type modules.                                         | `scripts/source-layout.spec.ts`.                    |
+| P5   | Declare providers, controllers, `HttpPolicy`, `RequestLifecycleHook`, and capability requirements through neutral contracts. Use `requirePlatformCapabilities` to name required capabilities. Keep platform allowlists and per-runtime `adapters/` directories out of the package.                                                    | `scripts/plugin-standard.spec.ts`.                  |
+| P6   | Close any timer, socket, connection, or bounded store the module owns through `onModuleDestroy` or `onApplicationShutdown`. Teardown must be idempotent.                                                                                                                                                                              | Lifecycle tests per package.                        |
+| P7   | Keep mutable registration state on the registration's providers. Module-level state would be shared across registrations.                                                                                                                                                                                                             | Review and the source-layout guard.                 |
+| P8   | Show `forRoot` and `AponiaFactory.create` in the package README. Ship `llms.txt` and cover the public contract in both test lanes.                                                                                                                                                                                                    | `scripts/documentation.spec.ts` and the test lanes. |
+
+The generated scaffold is a starting point. Its options factory is synchronous. Use the [registration standard](./libraries.md#the-registration-standard) to implement the full async contract for an in-repository package.
 
 ### What a registration returns
 
-- A frozen `DynamicModule`. The module class is the registration's `module`;
-  `dynamicModule` derives `id` from the class name and a fresh `instanceId`, so
-  two registrations of one class stay distinct.
-- The option token is exported when an importer may read it back; store tokens
-  are exported only when the store is a supported extension point.
-- `forRootAsync` puts the factory-built options behind the same token, so every
-  other provider is identical in both forms.
+`dynamicModule` returns a frozen `DynamicModule` whose `module` is the class. By default, the helper uses the class name for the `id` and creates a fresh `instanceId` for each registration. Supply an explicit `instanceId` if registrations sharing a key must collide.
+
+Keep the same options token for `forRoot` and `forRootAsync`. That lets the rest of the providers consume options through the same dependency in either case. Export the options token when consumers can read the resolved value. Export a store token when the store is a supported extension point.
 
 ### Diagnostics
 
-An option failure names the field, the rule it broke, and what to do:
+Name the invalid field and the rule it broke. An invalid rate limit can produce this message.
 
 ```text
 The rate-limit registration is invalid: limit must be a positive integer.
 ```
 
-The code is stable; the `details.issues` array is frozen and safe to print. Do
-not paraphrase a code into prose in a README: link the error code instead.
+Application code can check the stable `INVALID_RATE_LIMIT` code and read the frozen `details.issues` array. In package documentation, name the error code so callers can handle it without matching the prose. [Rate limiting](../../packages/rate-limit/README.md)
 
 ### Conformance kit
 
-`@aponiajs/testing` exports the checks a package uses in its Bun lane. They
-return a frozen list of broken rules, so a package asserts the contract rather
-than a message.
+Use the helpers from `@aponiajs/testing` to check registration structure in the Bun lane. Each returns a frozen list of issues. An empty list means the helper found none.
 
-| Check                          | Proves                                                                                           |
-| ------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `pluginRegistrationIssues`     | `forRoot` exists, and `forRootAsync` exists unless the package documents why it cannot.          |
-| `dynamicModuleIssues`          | The registration names its own module class, is frozen, and carries an id and instance identity. |
-| `registrationIsolationIssues`  | Two registrations of one module keep distinct definitions and instance identities.               |
-| `optionsTokenIssues`           | The options token is provided and exported where the contract says it should be.                 |
-| `asyncRegistrationShapeIssues` | The three asynchronous shapes lower through `moduleOptionsProviders`.                            |
-| `teardownIssues`               | Closing twice stops nothing twice.                                                               |
+| Check                          | What it checks                                                                                     |
+| ------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `pluginRegistrationIssues`     | The module exposes `forRoot` and, unless it declares a reason to omit it, `forRootAsync`.          |
+| `dynamicModuleIssues`          | The result names the module class, is frozen, and carries an id and instance identity.             |
+| `registrationIsolationIssues`  | The registrations supplied to the check keep distinct definitions and identities.                  |
+| `optionsTokenIssues`           | The registration provides and exports its options token where required.                            |
+| `asyncRegistrationShapeIssues` | Each factory, class, and existing-provider form creates a dynamic module with an options provider. |
+| `teardownIssues`               | The close callback resolves both times.                                                            |
 
-Behavior — the options token resolving, a Promise factory being awaited,
-`useClass` and `useExisting` resolving, and teardown running — is asserted by
-booting the package's real module through `AponiaFactory.create`; the shape
-checks do not replace that boot.
+Also boot the real module through `AponiaFactory.create`. Assert that the options token resolves, a Promise factory finishes before validation, `useClass` and `useExisting` work, and resources stop exactly once across two calls to `application.close()`. Test an actual response for a route or request policy.
 
 ## Generate the package
 
-`aponia g plugin <name>` writes the standard package under `libs/`, and
-`aponia library new <name> --kind plugin --scope @name` writes the same package
-standalone. It shares one scaffold with `aponia g library`, including the public
-barrel, both test lanes, `aponia.library.json`, and the Nest-style
-`forRoot` / `forRootAsync` registration. The plugin kind adds the neutral
-contribution files:
+For a plugin that lives in a workspace, run `aponia g plugin <name>` from the workspace root. To start a standalone publishable plugin, run the following commands from a parent directory.
+
+```bash
+aponia library new widgets --kind plugin --scope acme
+cd widgets
+aponia library check . --publish
+bun test
+```
+
+The check should report `Library is valid:` followed by the package directory. The Bun tests resolve the widget service and controller and verify that the policy puts the configured greeting in the `x-widgets` response header.
+
+The plugin generator shares the public barrel, test lanes, manifest, and `forRoot` and `forRootAsync` registration with the library generator. The plugin adds a controller and policy to the source layout.
 
 ```text
 src/
 |-- index.ts
-|-- <name>.constants.ts
-|-- <name>.controller.ts
-|-- <name>.module.ts
-|-- <name>.policy.ts
-|-- <name>.service.ts
-`-- interfaces/
-    `-- <name>.interface.ts
+|-- widgets.constants.ts
+|-- widgets.controller.ts
+|-- widgets.module.ts
+|-- widgets.policy.ts
+|-- widgets.service.ts
+`-- widgets.types.ts
 ```
 
-The module registers the controller, its options, the service, the policy built
-with `provideHttpPolicyAsync`, and `requirePlatformCapabilities("<name>", ["http"])`.
-The generated source imports no platform package and no HTTP runtime, and the
-manifest states no `platforms` array. A native mount belongs in a separate
-`adapter` library, never in a plugin.
-
-`aponia library check` validates the generated plugin like any other library,
-including the required documentation and the rule that a plugin source imports no
-runtime package.
+The generated module registers the options, service, and controller. It uses `provideHttpPolicyAsync` to build the policy from the options and declares `requirePlatformCapabilities("widgets", ["http"])`. Its source depends on the shared Aponia contracts. If the feature needs a native mount, place that mount in a separate library of kind `adapter`. See [Authoring a Library](./libraries.md) for the rest of the scaffold and the publish workflow.
 
 ## What an adapter is worth
 
-A native Elysia plugin needs no adapter. An application can mount one with
-`definePlugin`, with `PluginModule.registerAsync`, or with the factory's
-`plugins` option, and nothing here discourages that. A package is worth
-publishing only when one of these is true:
+An application can mount a native Elysia plugin with `definePlugin`, `PluginModule.registerAsync`, or the factory's `plugins` option. Before publishing an adapter library, identify the behavior it will add for importers. [Native Elysia Plugins](../platforms/native-plugins.md)
 
-- **The declaration needs a module to live in.** A registration is a node in the
-  compiled graph, so an application names it in `imports` beside its own modules,
-  and `application.get` reads it back. Because it is a module,
-  `inspectAponiaApplication` lists it, and the boot reports it on
-  `InstanceLoader`. A plugin mounted through the factory's `plugins` option
-  reaches none of that: it is outside the graph, so nothing about it is in
-  `compileRootModule`, inspection, or a generated artifact.
-- **The plugin's options need validating.** A declared
-  [configuration](../build/configuration.md) turns a malformed value into a
-  refused boot with a stable code and an issue list, instead of a constructor
-  throwing from inside a plugin halfway through a mount.
+- **Module graph participation.** The application names a module registration in `imports`. It can read exported providers with `application.get`. The registration appears in `inspectAponiaApplication`, and startup reports it under `InstanceLoader`. A plugin passed to the factory's `plugins` option mounts outside `compileRootModule`, inspection, and generated module artifacts.
+- **Validated options.** A configuration declaration gives a malformed value a stable code and an issue list. Validate the declaration before the native plugin uses the value. [Configuration](../build/configuration.md)
 
-If neither is true, the application can mount the plugin itself and a package
-around it adds a name and a version to maintain. The honest value of this pattern
-is narrow, and a README that claims more than it delivers is the first defect the
-next reader meets.
+If the application only needs to mount the plugin, it can use one of the native entrypoints directly. Publish an adapter when consumers need the module registration or its option validation and document exactly what that registration provides.
 
 ## Standard plugin authoring builders
 
-A package contributes through the neutral contract in `@aponiajs/common`:
+Choose a builder based on what the application needs to run. These builders from `@aponiajs/common` return providers that belong in the registration.
 
-| Builder                                  | Contributes                                                                     |
-| ---------------------------------------- | ------------------------------------------------------------------------------- |
-| `provideHttpPolicy(name, handler)`       | one request/response transform; `onRequest` may answer, `onResponse` transforms |
-| `provideHttpPolicies(...policies)`       | several policies in one module                                                  |
-| `provideHttpPolicyAsync(deps, factory)`  | a policy built once from a validated value or an injected service               |
-| `provideRequestLifecycleHook(hook)`      | `onRequest`, `onResponse`, and `onError` observation                            |
-| `requirePlatformCapabilities(key, caps)` | the request-path capabilities the registration needs                            |
+| Builder                                  | Use it to                                                                                               |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `provideHttpPolicy(name, handler)`       | Register a policy whose `onRequest` may answer early and whose `onResponse` may transform the response. |
+| `provideHttpPolicies(...policies)`       | Register several policies in the same module.                                                           |
+| `provideHttpPolicyAsync(deps, factory)`  | Build a policy once from a validated value or an injected service.                                      |
+| `provideRequestLifecycleHook(hook)`      | Observe requests, responses, and errors through `onRequest`, `onResponse`, and `onError`.               |
+| `requirePlatformCapabilities(key, caps)` | State which request-path capabilities the package requires.                                             |
 
-There is no platform allowlist and no per-platform adapter. A registration that
-needs a capability the platform lacks is refused at boot with
-`UNSUPPORTED_PLATFORM_FEATURE` naming the package, the capability, and the
-platform. `[Platform Parity](../platforms/platform-parity.md)` is the contract;
-this page is the author's side of it.
+If the platform lacks a required capability, boot fails with `UNSUPPORTED_PLATFORM_FEATURE`. The error identifies the package, capability, and platform. Use capabilities to describe what the registration needs. [Capability contract](../platforms/platform-parity.md#the-capability-contract)
 
 ## The smallest complete registration
 
-A route-serving feature is a controller; a request-path feature is an
-`HttpPolicy` or a `RequestLifecycleHook`. A plugin that contributes both keeps
-them in one registration:
+Use a controller for the route and a policy for the shared request behavior. In this example, `WidgetsModuleOptions` supplies a `ConfigurationToken` through `configuration` and an optional registration `key`. `WidgetsController` supplies the routes. `buildWidgetsPolicy` accepts the resolved configuration and returns an `HttpPolicy`. The same registration provides the configuration, builds the policy, and exports the token for consumers that need it.
 
 ```ts
 // packages/widgets/src/widgets.module.ts
@@ -184,7 +140,7 @@ export class WidgetsModule {
 }
 ```
 
-An application consumes it the way it consumes any other module:
+The application defines `WidgetsConfig` in `config.ts` and passes it to the published module. On a platform with the `http` capability, boot can resolve the configuration before building the policy and mounting the controller.
 
 ```ts
 import { Module } from "@aponiajs/common";
@@ -197,86 +153,33 @@ const widgets = WidgetsModule.forRoot({ configuration: WidgetsConfig });
 export class AppModule {}
 ```
 
+`@aponiajs/cors` uses the same configuration-token pattern. Its module validates the declared policy and its tests boot the real application. [CORS package](../../packages/cors/README.md)
+
 ## Identity and one registration per application
 
-A registration's `key` is its module identity. The seam derives a stable
-`instanceId` from it, so two registrations that share a key are not two modules:
-the graph refuses the boot with `DUPLICATE_MODULE` rather than mounting one and
-dropping the other, which would silently run half of what was declared. `key`
-defaults to the package's own name, so two registrations that both omit it
-collide.
+For the keyed registration above, `instanceId` comes from `Symbol.for` with a package prefix and the registration key. Using the same key twice produces `DUPLICATE_MODULE` at boot. Omitting the key twice has the same result because both registrations use `widgets`.
 
-The service the module provides is exported under its own class token, which is
-what makes `application.get(Service)` the ordinary way to read a boot back. That
-is also why **one registration per application is the supported shape.** Two
-registrations with distinct keys both mount and both run, but they are then two
-providers behind one token, so the root module resolves it from two imports that
-disagree and the read raises `AMBIGUOUS_PROVIDER`. The graph names the ambiguity
-rather than picking a winner, which is the framework's ordinary rule for a token
-two imports both export.
+Use one registration per application when exposing the same public tokens. Two distinct keys can create two graph nodes. If both nodes export the same service class or configuration token, a root lookup that sees both exports fails with `AMBIGUOUS_PROVIDER`. An import can resolve a token only when its visible providers agree. [Provider visibility](../build/dependency-injection.md#visibility)
 
-State the limitation in the README and pin both codes in tests: two registrations
-that share a key are `DUPLICATE_MODULE`, and reading one token two keyed
-registrations both provide is `AMBIGUOUS_PROVIDER`.
+State the one-registration limit in the package README. Pin `DUPLICATE_MODULE` in tests for shared keys. When the registration accepts different keys, test `AMBIGUOUS_PROVIDER` for a lookup of a token both export.
 
 ## Stopping is a provider hook
 
-Work starts when a registration mounts, often before anything listens, and it
-has to stop from the module graph rather than from a native plugin.
+If your module creates work that outlives a request, give an owning provider responsibility for stopping it. Use `onModuleDestroy` or `onApplicationShutdown` and make the hook safe to call more than once.
 
-`application.close()` runs the plan a boot attached whether or not the
-application ever called `listen()`: `beforeApplicationShutdown`, then the native
-server stop **only if a server exists**, then `onModuleDestroy`, then
-`onApplicationShutdown`. A plugin's own teardown is reached through a provider
-hook, so an application that is only ever driven through `application.handle()` —
-a test, a serverless handler — still stops it.
-
-So the module provides a service that owns the work and implements a provider
-lifecycle hook. Cron implements `onApplicationShutdown`, which runs last, after
-every other hook this application declared has had its say, and it calls `stop()`
-rather than `pause()` and drops the handles afterwards, so a second `close()`
-stops nothing a second time. [Lifecycle](../build/lifecycle.md) is the full set
-of moments.
+`application.close()` runs `beforeApplicationShutdown`, stops the native server if one exists, then runs `onModuleDestroy` and `onApplicationShutdown`. The provider hooks also run for an application that only handles requests through `application.handle()`, such as a test or serverless handler. Cron's shutdown hook calls `stop()` on its jobs and releases the handles, so a repeated close has nothing left to stop. [Lifecycle](../build/lifecycle.md)
 
 ## What a build can read
 
-`aponia build` lowers an `imports` / `controllers` / `exports` entry only when
-the entry is a **single identifier naming a declaration the build read from the
-project's own source** — a `@Module()`, `@Controller()`, `@Injectable()`, or
-`@WebSocketGateway()` class under the configured source root. A registration is
-not one. `WidgetsModule.forRoot({ ... })` returns a `DynamicModule`, which is a
-runtime value rather than a declaration, so the build declines the module that
-wrote it — it reports `DECLINED module <Name>: …` and leaves that module out of
-`descriptors.generated.ts`. **No spelling changes that.** Written inline in
-`imports`, held in a `const` and named there, or spread into the module from the
-package's own source, the registration result is the same value and is declined
-the same way. An entry that names a module class from an installed package
-declines too, because the build reads only the project's own source.
+If a consumer imports a plugin registration, set expectations about generated module descriptors. `aponia build` can read named declarations from the configured source root. A call to `WidgetsModule.forRoot({ ... })` creates a `DynamicModule` at runtime. The build reports `DECLINED module <Name>: …` for the importing module whether the call is inline, held in a constant, or spread into `imports`. A class imported from an installed package is also outside the build's source boundary.
 
-Both spellings mount the same module at run time, which is why the decline is
-easy to miss: what runs does not change, only what a build can read. The cost is
-the descriptor artifact: the build writes it without the declined module when
-another module is still lowerable, and replaces the artifact on disk with an
-empty record when the declined module is the only one a build could have lowered.
-Either way the artifact holds no declaration for the root the application named,
-so bootstrap refuses it whole and lowers the root from its decorators. The
-registration mounts, and the declared-graph boot is given up for that root.
+If the artifact lacks the application root, bootstrap lowers the full graph from decorator metadata and mounts the plugin. The CLI reference explains how the build writes the remaining records or clears an old artifact. [Module descriptors](./cli.md#module-descriptors)
 
-That is why the `DECLINED module` line a build prints is the one to read, and why
-a README should say so rather than imply a spelling gets around it. A consumer
-who would rather keep the declared-graph boot mounts the raw plugin itself
-through the factory's `plugins` option — no `imports` entry is involved, so the
-root stays declarable — and gives up this module for it, the validated
-configuration included. Nothing about a plugin mounted that way reaches
-`compileRootModule`, `inspectAponiaApplication`, or a generated artifact.
-[Native Elysia Plugins](../platforms/native-plugins.md#the-plugins-option)
-states the same trade from the consumer's side.
+A consumer who needs a root eligible for generated descriptors can pass a raw native Elysia plugin through the factory's `plugins` option. That mount has no module `imports` entry. Module-provided validation, `compileRootModule`, and `inspectAponiaApplication` do not apply to it. [The `plugins` option](../platforms/native-plugins.md#the-plugins-option)
 
 ## The build configuration
 
-A package whose test `tsconfig.json` maps `@aponiajs/*` to the other packages'
-sources needs a **separate** `tsconfig.build.json` without those `paths`, and its
-`vite.config.ts` must point both `pack` and `pack.dts` at it:
+If your workspace tests map `@aponiajs/*` to other packages' source files, keep those mappings out of the configuration Vite+ uses to pack and emit declarations. Use a separate `tsconfig.build.json` without `compilerOptions.paths`. Point `pack.tsconfig` at it, as in this example.
 
 ```ts
 // vite.config.ts
@@ -304,68 +207,38 @@ export default defineConfig({
 });
 ```
 
-With `paths` visible to the declaration emitter, `vp pack` follows the mappings
-into the other packages' sources and writes a `.d.ts` file beside every source
-file it finds — which the source-layout guard then rejects. Every package in this
-workspace that declares such mappings keeps a `paths`-free build tsconfig for
-this reason.
+The test aliases still resolve workspace source files. The `pack` and declaration steps resolve package imports from the build configuration. If the declaration emitter sees the workspace `paths`, it can follow them into another package and write `.d.ts` files beside its sources. The source-layout guard rejects those files.
 
 ## Stating the boundary
 
-**An adapter that does not state its boundary sets a false expectation, and the
-false expectation is the defect.** Lead the README with the module, the service,
-and the boot; state the boundary in the final `## Native escape hatch` section so
-the supported path is never buried under a disclaimer. Name the engine, say
-plainly that a reader who wants the raw plugin should install it directly, and
-name the cost of the wrong assumption. The same paragraph belongs in `llms.txt`,
-shortened, because that is the surface an agent reads first.
+An adapter README opens with `## Use it`. Show the module registration, a service or route where applicable, and the factory boot. End with `## Native escape hatch`. In that section, name the engine, tell readers how to install and mount the raw plugin directly, and explain which options or behavior require it. Include a shorter version in `llms.txt` so readers of the agent guidance see the same contract.
 
 ## Adding a package to this repository
 
-A package is not added by creating its directory. The following shared files were
-all edited when `@aponiajs/cron` was added, and a new package needs the same
-edits:
+When adding a workspace package to the framework itself, update the shared release and documentation surfaces with the package. The table covers the touch points used by the package catalog, build, and release checks. Follow the complete [workspace parity rules](../../RULES.md#workspace-parity-and-guard-matrix) for new published packages and exports.
 
-| File                                   | What changes                                                                   |
-| -------------------------------------- | ------------------------------------------------------------------------------ |
-| `packages/<name>/`                     | The package itself: manifest, `src/`, `test/`, README, `llms.txt`, `AGENTS.md` |
-| `package.json` (root)                  | The manifest list in `version:bump`, and the package loop in `release:dry-run` |
-| `scripts/workspace-versions.ts`        | The package in `versionedPackageFiles` and in `versionedWorkspacePaths`        |
-| `AGENTS.md` (root)                     | The package table, and the guide-index table below it                          |
-| `docs/reference/packages.md`           | The catalog table, a section for the package, and every count of packages      |
-| `docs/operations/releasing.md`         | The dependency-ordered publish list, and every count of packages               |
-| `docs/build/architecture-and-style.md` | The package-boundary table                                                     |
-| `scripts/agent-guides.spec.ts`         | The package in `guideDirectories`                                              |
-| `scripts/source-layout.spec.ts`        | The package's `src/` layout: its files and its owner directories               |
-| `.github/workflows/publish.yml`        | The pack destination and the publish loop                                      |
-| `.github/workflows/canary.yml`         | The same, for the nightly canary                                               |
+| File or directory                      | Change                                                                                       |
+| -------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `packages/<name>/`                     | Add the manifest, `src/`, tests, README, `llms.txt`, and `AGENTS.md` with its guide aliases. |
+| Root `package.json`                    | Include the package in `version:bump` and `release:dry-run`.                                 |
+| `scripts/workspace-versions.ts`        | Add it to `versionedPackageFiles` and `versionedWorkspacePaths`.                             |
+| Root `AGENTS.md`                       | Add the package and its owner guide to the relevant tables.                                  |
+| `docs/reference/packages.md`           | Update the catalog, package entry, and counts.                                               |
+| `docs/operations/releasing.md`         | Update the dependency-ordered publish list and counts.                                       |
+| `docs/build/architecture-and-style.md` | Update the package-boundary table.                                                           |
+| `scripts/agent-guides.spec.ts`         | Add the package to `guideDirectories`.                                                       |
+| `scripts/source-layout.spec.ts`        | Record its source layout and owner directories.                                              |
+| `.github/workflows/publish.yml`        | Update the pack destination and publish loop.                                                |
+| `.github/workflows/canary.yml`         | Update the nightly canary pack and publish loop.                                             |
 
-The package's own files follow the workspace's conventions: `src/index.ts` is the
-only barrel, implementation lives under owner directories such as `module/` and
-`scheduler/` rather than a package-wide `types/` bucket, type-only contracts sit
-in `interfaces/<name>.interface.ts`, `tsconfig.json` declares
-`experimentalDecorators` and `emitDecoratorMetadata`, and any runtime peer is
-pinned to the exact version the rest of the workspace pins.
+Expose one public barrel at `src/index.ts`. Keep implementations and their type-only contracts in the owning domain, such as `module/` or `scheduler/`. Set `experimentalDecorators` and `emitDecoratorMetadata` in the package `tsconfig.json`. Pin any runtime peer to the exact version used elsewhere in the workspace.
 
-Three guards discover packages from the workspace and need no edit when one is
-added: `scripts/package-llms.spec.ts`, `scripts/coverage-gate.ts`, and the root
-`bun run --workspaces` scripts. The root `package.json` `workspaces` glob already
-covers `packages/*`.
+The root `workspaces` glob already discovers `packages/*`. `scripts/package-llms.spec.ts`, `scripts/coverage-gate.ts`, and root `bun run --workspaces` scripts discover workspace packages from that inventory.
 
 ## In this repository
 
-`packages/cors/` is the worked example, and its two lanes are what a new
-package's lanes should mirror. The Bun lane runs real boots through
-`AponiaFactory.create` and reads real responses through `application.handle`, so
-the policy is observed rather than assumed: an allowed origin answers, a denied
-one does not, the preflight is answered without reaching a route, and an invalid
-configuration fails the boot with `INVALID_CONFIGURATION_VALUE`. The Vite+ lane
-mirrors the contract and adds the compile-time assertions. Reading
-`packages/cors/README.md` beside `packages/cors/AGENTS.md` is the fastest way to
-see the shape, the boundary paragraph, and the reasons for each choice together.
+Use `@aponiajs/cors` and `@aponiajs/compression` as references for neutral policies. The CORS Bun tests boot an actual module with `AponiaFactory.create` and inspect responses from `application.handle`. They check the header for an allowed origin, its absence for a denied origin, a preflight answered before a route, and a failed boot with `INVALID_CONFIGURATION_VALUE`. The Vite+ lane checks the response contract and the public types.
 
-[Platform Parity](../platforms/platform-parity.md) ·
-[Configuration](../build/configuration.md) ·
-[Lifecycle](../build/lifecycle.md) ·
-[Introspection](../platforms/introspection.md) ·
-[Published packages](../reference/packages.md)
+From the repository root, run `bun test packages/cors/src/module/cors-module.spec.ts` to see the Bun cases. Use the [CORS package README](../../packages/cors/README.md) and [package guide](../../packages/cors/AGENTS.md) together when adding your own package.
+
+[Platform Parity](../platforms/platform-parity.md) · [Configuration](../build/configuration.md) · [Lifecycle](../build/lifecycle.md) · [Introspection](../platforms/introspection.md) · [Published packages](../reference/packages.md)

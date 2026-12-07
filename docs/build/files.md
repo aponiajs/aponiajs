@@ -1,22 +1,21 @@
 # Files
 
-A file is a body value. Elysia parses a multipart request into a `File`, the `body`
-slot validates it, and `@Body()` hands it to the handler exactly as it hands over any
-other parsed body. `@UploadedFile()` and `@UploadedFiles()` are convenience aliases
-for `@Body("file")` and `@Body("files")`; they add no separate file type, schema slot,
-or transport.
+Use a multipart upload when a client sends a file to a controller. Use a download response when the controller serves a file under a name the client can save. Use static assets for a public directory whose files need no controller.
 
 ## Uploads
 
-| Declaration                            | Result                                                                       |
-| -------------------------------------- | ---------------------------------------------------------------------------- |
-| `body: t.Object({ file: t.File() })`   | `200`; `@Body()` is `{ file }` and `file instanceof File` is true            |
-| `@Body("file")` over that same schema  | `200`; the parameter is the `File` directly                                  |
-| `@UploadedFile()` over that schema     | `200`; the same `File`, bound from the `file` body field                     |
-| `body: t.Object({ files: t.Files() })` | `200`; the body is `{ files: File[] }`                                       |
-| `@UploadedFiles()` over that schema    | `200`; the same `File[]`, bound from the `files` body field                  |
-| `body: t.Form({ file: t.File() })`     | `200`; the body is the parsed form, with the part as a `File`                |
-| `body: t.File()`                       | **`422`**, `Expected kind 'File'` — `expected` and `found` are both `"File"` |
+Elysia parses `multipart/form-data` into an object with named parts. Declare the file field in the route's `body` schema. `@Body()` receives the parsed object and `@Body("file")` receives just the `File`. `@UploadedFile()` and `@UploadedFiles()` are aliases for `@Body("file")` and `@Body("files")`. Both use the same schema and request body.
+
+| Declaration                                               | Binding or validation result                                                 |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `body: t.Object({ file: t.File() })`                      | `@Body()` receives `{ file }`. The field is a Web `File`.                    |
+| `@Body("file")` or `@UploadedFile()` with the same schema | The parameter receives the `File` directly.                                  |
+| `body: t.Object({ files: t.Files() })`                    | `@Body()` receives an object with a `File[]` under `files`.                  |
+| `@UploadedFiles()` with that array schema                 | The parameter receives the `File[]` directly.                                |
+| `body: t.Form({ file: t.File() })`                        | `@Body()` receives the parsed form and its named `File` part.                |
+| `body: t.File()`                                          | `422` with `Expected kind 'File'`. Both `expected` and `found` are `"File"`. |
+
+Register the following controller in a module. Send one part named `file` to `POST /files/single` to get its `name` and `size`. Send parts named `files` to `POST /files/many` to get their `count`.
 
 ```ts
 import { Body, Controller, Post } from "@aponiajs/common";
@@ -38,107 +37,59 @@ export class FilesController {
 
 ### The type is the filename
 
-`file.type` is not the content type the request declared. The multipart parser discards
-that header and looks the filename up in a MIME table, so the value is derived from the
-name the client chose: a part named `photo.png` arrives as `image/png` even when the
-request declared `text/plain`, `notes.txt` arrives as `text/plain;charset=utf-8`, a name
-with no extension arrives as `""`, and `.xyz` arrives as `chemical/x-xyz`. The declared
-type never reaches the handler.
+The multipart parser derives `file.type` from the filename the client chose. The part's declared media type is discarded. For example, `photo.png` yields `image/png` even if the part declared `text/plain`. The parser gives `notes.txt` the value `text/plain;charset=utf-8`, an extensionless name `""`, and a `.xyz` name `chemical/x-xyz`.
 
-Treat it as input rather than as a fact about the bytes. A client chooses its own
-filename, so a content check belongs on the content — `t.File({ type })` inspects it —
-or in the handler, never on `file.type`. Measured on Bun 1.4.2 with Elysia 2.0.0-rc.4,
-identically through raw Elysia and through this framework.
+Treat `file.type` as client-controlled metadata. Use `t.File({ type })` or inspect the bytes in the handler when the format matters. The examples above were observed on Bun 1.4.2 with Elysia 2.0.0-rc.4 through raw Elysia and AponiaJS.
 
 ### The shape that refuses
 
-`t.File()` validates a value that is already a `File`. As a whole-body schema it is
-therefore asked to validate the object Elysia built from the multipart request, and it
-answers `422` — even when the request is a valid single-file upload. A single file is
-named inside something: an object, `t.Form`, or `t.Files` for one-or-more.
+`t.File()` expects a `File` value. A multipart request produces an object even when it has just one part, so `body: t.File()` rejects the request. Declare the file inside `t.Object()` or `t.Form()` and use `t.Files()` for a field with multiple files.
 
-That `422` is Elysia's own validation answer (`type: "validation"`,
-`application/json`), not the platform's RFC 9457 Problem Details. The platform's
-default mapping declines a status Elysia already decided, so a rejected upload keeps
-the response shape Elysia gives it.
+Elysia returns `422` with `application/json` and `type: "validation"`. The default Problem Details mapping leaves Elysia's validation response in place. See [The default filter](./enhancers.md#the-default-filter).
 
 ### Limits
 
-`minSize` and `maxSize` are declared on the validator and enforced before the handler
-runs, with no dependency and no Aponia surface:
+Use `minSize` and `maxSize` to reject files outside the accepted size range before the handler runs. These options belong to Elysia's validator.
 
 ```ts
 @Post("upload", { body: t.Object({ file: t.File({ minSize: "1k", maxSize: "3m" }) }) })
 ```
 
-`type` is a content check rather than a content-type check. It inspects the file's
-bytes, so a plain-text file whose part says `text/plain` is refused by
-`t.File({ type: "text/plain" })` with `has invalid file type`, because no signature
-identifies it. Declare `type` for formats that carry one — images, audio, video,
-archives — and check anything finer in the handler. Elysia's `extension` option is not
-part of this surface: it is absent from the declared options and is not enforced
-through `t.File`.
+The `type` option checks the file signature. It suits formats with recognizable signatures, such as images, audio, video, and archives. A plain-text upload declared as `text/plain` fails `t.File({ type: "text/plain" })` with `has invalid file type` when the bytes have no signature. Check text and application-specific content in the handler. `t.File()` has no enforced `extension` option.
 
-`examples/files` runs every shape above, the refusal included, as an application you can
-start with `bun run example:files`.
+Run `bun run example:files` to try the [upload example](../../examples/files/README.md), including the whole-body rejection.
 
 ## Downloads
 
-A handler that returns a `File`, a `Bun.file(...)`, or Elysia's `file(...)` streams it:
-the platform detects the content type and the substrate adds `accept-ranges` and range
-support. What it cannot do is name it — `content-disposition` is absent — and a name
-written by hand into that header fails on the case a non-English application hits
-first. A code point above `U+00FF` is outside what a header value may carry, so the
-value escapes `application.handle` as a `TypeError` with no response at all.
+On Elysia, returning a `File`, `Bun.file(...)`, or Elysia `file(...)` streams a file with a detected media type and range support. To send a save name, use `downloadFile()`. It sets `Content-Disposition` and hands the file back to the platform. This matters for non-ASCII names because placing a code point above `U+00FF` directly in the header can cause `application.handle()` to reject with `TypeError` before it produces a response.
 
-`downloadFile` writes that one value and returns the file:
+This controller responds to `GET /reports/measurements` with a CSV attachment named `measurements.csv`. Save the controller as `src/report.controller.ts` and the CSV as `data/measurements.csv`. The server resolves the path from the controller file so the response works from any working directory.
 
 ```ts
-import {
-  Controller,
-  Get,
-  Param,
-  ResponseSettings,
-  type ResponseSettingsState,
-} from "@aponiajs/common";
+import { Controller, Get, ResponseSettings, type ResponseSettingsState } from "@aponiajs/common";
 import { downloadFile } from "@aponiajs/platform-elysia";
+import { resolve } from "node:path";
+
+const reportPath = resolve(import.meta.dir, "../data/measurements.csv");
 
 @Controller("reports")
 export class ReportController {
-  @Get(":id")
-  read(@Param("id") id: string, @ResponseSettings() set: ResponseSettingsState) {
-    return downloadFile(set, `/srv/reports/${id}.csv`, `${id}.csv`);
+  @Get("measurements")
+  read(@ResponseSettings() set: ResponseSettingsState) {
+    return downloadFile(set, reportPath, "measurements.csv");
   }
 }
 ```
 
-On Elysia it constructs no `Response`, opens no stream, and reads no file: the
-returned value is what the platform streams, so range requests and content-type
-detection stay Elysia's. On Hono and H3 the same helper is exported and returns a
-`Response` whose body is `Bun.file(path)`; import it from
-`@aponiajs/platform-hono` or `@aponiajs/platform-h3`. The header encoding is the
-shared `contentDisposition` in `@aponiajs/common`, so the name is identical
-on every platform.
-The name follows RFC 6266 with the RFC 8187 extended parameter — `filename*`
-carries the real name UTF-8 percent-encoded, and a quoted ASCII fallback carries a
-name an older client can save — so both parameters are always present and a pure-ASCII
-name is the ordinary case rather than a branch. `{ disposition: "inline" }` renders
-instead of saving. A name carrying a line break, a NUL, or a path separator is refused
-with a `TypeError`: a value an application hands a helper while it runs is a caller
-mistake, which is the runtime half of the convention the batch delivery document
-states.
+On Elysia, the helper returns the value Elysia will stream. Elysia retains content-type detection and range handling. The same helper is exported by `@aponiajs/platform-hono` and `@aponiajs/platform-h3`, where it returns a `Response` backed by `Bun.file(path)`.
 
-The helper reads no file, so a path that does not exist is not its answer to give. The file
-is opened while the response body streams, which is past the route's error path: a caller
-over a socket gets the server's own `500` rather than a `404`, and a caller through
-`application.handle` meets the failure when it reads the body. A path built from request
-input is worth checking before it is handed over.
+All three platforms use `contentDisposition` from `@aponiajs/common`. It produces a quoted ASCII `filename` per RFC 6266 and a UTF-8 percent-encoded `filename*` per RFC 8187. Both parameters are present for ASCII names too. The default disposition is `attachment`. Pass `{ disposition: "inline" }` as the fourth argument when the browser should display the content. A name containing a line break, NUL, or a path separator throws `TypeError`.
+
+The helper defers file access until streaming, outside the route's error mapping. A missing file can produce the server's `500` over a socket. With `application.handle()` the failure surfaces when the caller reads the response body. For a route that accepts a report ID, look up the ID in application records and return `404` before streaming if the report is missing. Keep filesystem paths under application control.
 
 ## Static assets
 
-`AponiaHttpApplicationOptions.staticAssets` serves one or more directories on
-every platform. The path rule and the response headers are shared; each platform
-opens the file with its own runtime:
+Use `staticAssets` in the application options to serve public files on Elysia, Hono, or H3. The platforms share path resolution and response headers. Each platform opens the file through its own runtime.
 
 ```ts
 import { AponiaFactory } from "@aponiajs/platform-elysia";
@@ -153,82 +104,62 @@ const application = await AponiaFactory.create(AppModule, {
 });
 ```
 
-| Field    | Meaning                                                                  |
-| -------- | ------------------------------------------------------------------------ |
-| `prefix` | The public path the files mount under; `/` serves them at the root.      |
-| `root`   | The directory the files are read from.                                   |
-| `index`  | The file a directory request answers; defaults to `index.html`.          |
-| `maxAge` | The `cache-control` max age in seconds, when the application states one. |
+With this configuration, `GET /assets/style.css` serves `./public/style.css` when it exists. The response includes `Cache-Control: public, max-age=60`.
 
-Several directories are one array, checked in declaration order:
+| Field    | Behavior                                                                 |
+| -------- | ------------------------------------------------------------------------ |
+| `prefix` | Mounts files at this public path. Use `/` for the root.                  |
+| `root`   | Names the directory that contains the files.                             |
+| `index`  | Names the file served for a directory request. Defaults to `index.html`. |
+| `maxAge` | Sets the `Cache-Control` max age in seconds when supplied.               |
+
+Pass an array to serve several directories. The resolver checks entries in declaration order.
 
 ```ts
-staticAssets: [
-  { prefix: "/assets", root: "./public", maxAge: 3600 },
-  { prefix: "/downloads", root: "./downloads" },
-];
+const application = await AponiaFactory.create(AppModule, {
+  staticAssets: [
+    { prefix: "/assets", root: "./public", maxAge: 3600 },
+    { prefix: "/downloads", root: "./downloads" },
+  ],
+});
 ```
 
-A file answers **before** plugins, middleware, guards, interceptors, and filters.
-An asset is fetched without the application's credentials, so nothing the
-application declares may sit in front of it; a miss continues to the routes, so
-an explicit controller path is not shadowed by a missing file. A file that does
-exist at a path a controller also claims wins — declare the static prefix away
-from the application's routes. The static prefix is independent of the
-application's `prefix`.
+Static assets are public. A matching file answers before plugins, middleware, guards, interceptors, and filters. If a file and a controller share a path, the file wins. A miss falls through to the router. Choose a distinct static prefix when controllers should keep their paths. The application's `prefix` does not change the static prefix.
 
-The shared resolver refuses a request outside the prefix, a segment that escapes
-the root (`..`, encoded or not), a backslash, a NUL, and a percent-escape that
-does not decode. A refusal is a `404` from the runtime, answered exactly as the
-runtime answers any unmatched path.
-
-The response carries the runtime's content type, a `last-modified` header, and
-the configured `cache-control`. Range and conditional requests are the runtime's
-own: this feature does not add `ETag` or `Range` handling.
-
-A custom host that states no `mountStaticAssets` fails the boot with
-`UNSUPPORTED_PLATFORM_FEATURE` rather than starting without the directory.
+The resolver rejects a path outside the prefix, a parent-directory segment (`..`, including percent-encoded forms), a backslash, a NUL, or a malformed percent escape. If no route answers the request, the runtime returns its normal `404`. A served file carries the runtime's media type, `Last-Modified`, and any configured `Cache-Control`. This feature leaves range and conditional handling to the runtime and adds no `ETag` or `Range` handling of its own. A custom host without `mountStaticAssets` fails boot with `UNSUPPORTED_PLATFORM_FEATURE`.
 
 ### Native escape hatches
 
-Two lower-level paths stay available, and they are not equivalent.
+On Elysia, choose the native plugin when you need Elysia's own lifecycle hooks. Choose a Bun directory route when you need Bun's native handling of range requests and validators.
 
-| Path                           | Needs                                                  | Inside Elysia's lifecycle | Cost                                                           |
-| ------------------------------ | ------------------------------------------------------ | ------------------------- | -------------------------------------------------------------- |
-| `@elysia/static` via `plugins` | `bun add @elysia/static` in the application            | Yes                       | A dependency the application owns; the framework gains nothing |
-| Bun native directory route     | `configureNative` setting `native.config.serve.routes` | **No**                    | The route leaves Elysia entirely, so no Elysia hook sees it    |
+| Path                           | Setup                                                           | Request handling                                                                                                           |
+| ------------------------------ | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `@elysia/static` via `plugins` | Install `@elysia/static` in the application.                    | Elysia runs its native hooks. Plugin routes sit outside AponiaJS's compiled enhancers and default Problem Details mapping. |
+| Bun native directory route     | Set `native["~config"].serve.routes` through `configureNative`. | Bun handles the request outside Elysia. A miss returns a bare `404` without a content type.                                |
 
-The plugin keeps the request inside Elysia, so Elysia's own lifecycle handles it — but not
-the enhancers or the default Problem Details mapping, which are compiled into the routes
-the platform mounts, and a plugin's route is not one of them. The native route is Bun's,
-and it answers `404` with no content type and no Problem Details for the same reason. It is
-also the one that arrives with the hardening a file server needs — canonical-path
-rejection, `Last-Modified` and a weak `ETag`, single-range `Range` requests — so choose it
-when range support matters more than the framework's own path rule.
+The Bun directory route checks canonical paths and supports `Last-Modified`, weak `ETag` values, and single-range requests. Resolve the directory from the source file so startup succeeds from any working directory.
 
 ```ts
 import { resolve } from "node:path";
-import type { Elysia } from "elysia";
 import type { ElysiaConfigurator } from "@aponiajs/platform-elysia";
+import type { Elysia } from "elysia";
 
-// `../public` from a file under `src/`: the directory is resolved from the file,
-// not from the working directory, so the route answers wherever the process starts.
 export const configureStaticAssets: ElysiaConfigurator<Elysia> = (native) => {
-  native.config.serve = {
-    ...native.config.serve,
-    routes: {
-      ...native.config.serve?.routes,
-      "/assets/*": { dir: resolve(import.meta.dir, "../public") },
+  const config = native["~config"];
+  native["~config"] = {
+    ...config,
+    serve: {
+      ...config?.serve,
+      routes: {
+        ...config?.serve?.routes,
+        "/assets/*": { dir: resolve(import.meta.dir, "../public") },
+      },
     },
   };
   return native;
 };
 ```
 
-Three details decide whether that works. The route belongs on `config.serve`, not in
-the options `listen` takes: the Bun adapter builds the routes it hands to `Bun.serve`
-from the application's own routes merged with `config.serve.routes`, so an
-`options.routes` is overwritten. The prefix must end in `/*`. And `dir` is read
-relative to the process working directory, so resolve it — a relative path works when
-the application is started from its own directory and throws `ENOENT` from anywhere
-else.
+Pass `configureStaticAssets` as `configureNative` when you create the application. End the route pattern in `/*`. The Elysia 2 Bun adapter reads `~config.serve.routes` when it builds the `Bun.serve` routes and overrides any `routes` option passed to `listen()`. A relative `dir` resolves from the process working directory and can fail with `ENOENT` when launched elsewhere.
+
+Run `bun run --cwd examples/files test` to check uploads, downloads, and the native static route. See the [Elysia package](../../packages/platform-elysia/README.md), [Files walkthrough](../learn/09-files.md), and [Native Plugins](../platforms/native-plugins.md).
