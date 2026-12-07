@@ -1,6 +1,6 @@
 {
   "name": "@aponiajs/session",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Signed session cookies and a bounded session store for an Aponia application.",
   "keywords": [
     "aponia",

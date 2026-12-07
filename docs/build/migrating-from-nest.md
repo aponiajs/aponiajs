@@ -259,7 +259,7 @@ members of its own.
 | `moduleRef.get(X)`                                                              | `.get(X)`; a request-scoped provider needs `.resolve`                                    |
 | `moduleRef.resolve(X, contextId?)`                                              | `.resolve(X, contextId?)`; no context id creates a fresh sub-tree                        |
 | `moduleRef.createNestApplication()`                                             | `moduleRef.createAponiaApplication(options?)`                                            |
-| `await app.init()`                                                              | none; the application boots when it is created                                           |
+| `await app.init()`                                                              | `await app.init()`; `handle()` and `listen()` also initialize it on first use            |
 | `request(app.getHttpServer()).get("/x")`                                        | `application.handle(new Request("http://localhost/x"))`; no port and no test HTTP client |
 
 `HttpAdapterHost.httpAdapter` is `undefined` immediately after `compile()`,
@@ -369,6 +369,9 @@ The `APP_*` tokens are pseudo-providers: they name a set of enhancers, so
 `MISSING_PROVIDER` instead of answering one instance. A class entry resolves in
 the module that declared it; a class no module provides fails with
 `MISSING_PROVIDER` rather than being constructed with no dependencies.
+`{ provide: APP_GUARD, useClass: Guard, scope: Scope.REQUEST }` resolves the
+registration in its declaring module for each HTTP request. See the
+[enhancers guide](./enhancers.md#application-level-tokens) for order and scope.
 
 ## Common surface
 

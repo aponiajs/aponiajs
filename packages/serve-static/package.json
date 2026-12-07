@@ -1,6 +1,6 @@
 {
   "name": "@aponiajs/serve-static",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Nest-compatible ServeStaticModule for serving static files and SPAs in AponiaJS.",
   "keywords": [
     "aponia",

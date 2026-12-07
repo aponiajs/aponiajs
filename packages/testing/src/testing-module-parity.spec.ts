@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Injectable,
+  LOGGER,
   Module,
   Scope,
   createToken,
@@ -111,7 +112,9 @@ describe("TestingModuleBuilder parity", () => {
     };
 
     const moduleRef = await Test.createTestingModule(ValueModule).setLogger(logger).compile();
+    expect(moduleRef.get(LOGGER)).toBe(logger);
     const application = await moduleRef.createAponiaApplication({ elysia: { precompile: false } });
+    expect(application.get(LOGGER)).toBe(logger);
     await application.handle(new Request("http://localhost/testing"));
     expect(lines.length).toBeGreaterThan(0);
     await application.close();

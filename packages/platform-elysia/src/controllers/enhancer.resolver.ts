@@ -1,12 +1,8 @@
 import {
   APP_FILTER,
-  APP_GUARD,
   APP_INTERCEPTOR,
   AponiaError,
-  getCatchMetadata,
   getTokenName,
-  type ArgumentsHost,
-  type ExecutionContext,
   type Interceptor,
   type CanActivate,
   type ClassToken,
@@ -15,21 +11,17 @@ import {
   type LoggerService,
   type ModuleDefinition,
 } from "@aponiajs/common";
-import type { AponiaContainer } from "@aponiajs/core";
-import { collectApplicationEnhancerEntries } from "@aponiajs/core";
+import {
+  collectApplicationEnhancerEntries,
+  httpEnhancerResolver,
+  resolveApplicationGuards,
+  type AponiaContainer,
+  type ResolvedApplicationFilter,
+} from "@aponiajs/core";
 import type { ElysiaErrorHook } from "../interfaces/route-compiler.interface.ts";
 
-/**
- * One filter, resolved: the instance that answers and the exception types it
- * answers.
- *
- * `catch` is what `@Catch()` recorded on the filter class itself, read as
- * declared, so a class that declared none answers for anything.
- */
-export interface ResolvedFilter {
-  readonly instance: ExceptionFilter;
-  readonly catch: readonly ClassToken<unknown>[];
-}
+/** One resolved filter and the exception types its `@Catch()` matches. */
+export type ResolvedFilter = ResolvedApplicationFilter;
 
 /** The enhancers of one scope, resolved to the instances that run them. */
 export interface ResolvedEnhancers {
@@ -186,10 +178,9 @@ function halvesOf(instance: Interceptor): InterceptorPhases {
  * The enhancers an application declares through the `APP_*` tokens.
  *
  * Each token carries one enhancer or a list of them, in run order. A class is
- * resolved through the root module, so an unreachable class fails the boot with
- * the same `MISSING_PROVIDER` an options-level enhancer raises; an instance is
- * used as given. The result merges after the options-level declaration and
- * before every controller's own, which is the order the platform runs.
+ * resolved through the module that declared the provider record. An instance
+ * is used as given. These enhancers run after the options-level declarations
+ * and before the controller's own.
  *
  * `halves` keys each resolved interceptor by the class it came from: the token
  * for a class entry, and the instance's own constructor for an instance entry.
@@ -201,15 +192,9 @@ export interface ResolvedApplicationEnhancers extends ResolvedEnhancers {
 }
 
 /**
- * Resolves `APP_GUARD`, `APP_INTERCEPTOR`, and `APP_FILTER` from the root
- * module.
+ * Resolves `APP_GUARD`, `APP_INTERCEPTOR`, and `APP_FILTER` across the module graph.
  *
- * A token no module provides resolves to nothing, which is the ordinary shape
- * of an application that declares no application-wide enhancer. A token that is
- * provided carries the enhancer or the list; a value that is neither fails with
- * `INVALID_PROVIDER` naming the token.
- *
- * @param container - The booted container whose root module declares the tokens.
+ * @param container - The application container.
  * @returns The resolved enhancers, in declaration order.
  *
  * @internal
@@ -217,45 +202,22 @@ export interface ResolvedApplicationEnhancers extends ResolvedEnhancers {
 export function resolveApplicationEnhancers(
   container: AponiaContainer,
 ): ResolvedApplicationEnhancers {
-  const guards = collectApplicationEnhancerEntries<CanActivate>(container, APP_GUARD).map(
-    (occurrence) =>
-      typeof occurrence.entry === "function"
-        ? resolveGuard(container, occurrence.module, occurrence.entry as ClassToken<unknown>)
-        : (occurrence.entry as CanActivate),
-  );
+  const guards = resolveApplicationGuards(container);
 
   const halves = new Map<ClassToken<unknown>, InterceptorPhases>();
   const interceptors = collectApplicationEnhancerEntries<Interceptor>(
     container,
     APP_INTERCEPTOR,
-  ).map((occurrence) => {
-    const entry = occurrence.entry;
-    const instance =
-      typeof entry === "function"
-        ? resolveInterceptor(container, occurrence.module, entry as ClassToken<unknown>)
-        : (entry as Interceptor);
+  ).map(({ entry, module }) => {
+    const instance = httpEnhancerResolver.interceptor(container, module, entry);
     const classToken =
-      typeof entry === "function"
-        ? (entry as ClassToken<unknown>)
-        : ((entry as object).constructor as ClassToken<unknown>);
+      typeof entry === "function" ? entry : (entry.constructor as ClassToken<unknown>);
     halves.set(classToken, halvesOf(instance));
     return instance;
   });
 
   const filters = collectApplicationEnhancerEntries<ExceptionFilter>(container, APP_FILTER).map(
-    (occurrence) => {
-      const entry = occurrence.entry;
-      const instance =
-        typeof entry === "function"
-          ? resolveFilter(container, occurrence.module, entry as ClassToken<unknown>).instance
-          : (entry as ExceptionFilter);
-      const caught = getCatchMetadata(
-        typeof entry === "function"
-          ? (entry as ClassToken<unknown>)
-          : ((entry as object).constructor as ClassToken<unknown>),
-      );
-      return Object.freeze({ instance, catch: caught });
-    },
+    ({ entry, module }) => httpEnhancerResolver.filter(container, module, entry),
   );
 
   return Object.freeze({
@@ -286,106 +248,6 @@ export function mergeResolvedEnhancers(
   });
 }
 
-/** Whether a resolution failed only because no request was active. */
-function isMissingRequestContext(error: unknown): boolean {
-  return error instanceof AponiaError && error.code === "MISSING_REQUEST_CONTEXT";
-}
-
-/**
- * Resolves one guard, deferring a request-scoped one to the request it runs for.
- *
- * A guard that depends on request state cannot exist while the route mounts, so
- * the mount keeps a forwarder that resolves the instance inside the hook the
- * request runs. The forwarder is still a `CanActivate`, so every consumer —
- * including the compiled fast path's reader — sees the same shape.
- */
-function resolveGuard(
-  container: AponiaContainer,
-  module: ModuleDefinition,
-  token: ClassToken<unknown>,
-): CanActivate {
-  try {
-    return container.resolveModuleProvider(module, token) as CanActivate;
-  } catch (error) {
-    if (!isMissingRequestContext(error)) {
-      throw error;
-    }
-    return Object.freeze({
-      canActivate: (context: ExecutionContext) =>
-        (container.resolveModuleProvider(module, token) as CanActivate).canActivate(context),
-    });
-  }
-}
-
-/**
- * Resolves one interceptor, deferring a request-scoped one to its request.
- *
- * The forwarded halves are the ones the class declares as methods. A half
- * declared as a class field exists only on an instance, and no instance exists
- * while the route mounts; a request-scoped interceptor therefore states its
- * halves as methods.
- */
-function resolveInterceptor(
-  container: AponiaContainer,
-  module: ModuleDefinition,
-  token: ClassToken<unknown>,
-): Interceptor {
-  try {
-    return container.resolveModuleProvider(module, token) as Interceptor;
-  } catch (error) {
-    if (!isMissingRequestContext(error)) {
-      throw error;
-    }
-
-    const prototype = (token as unknown as { readonly prototype?: Record<string, unknown> })
-      .prototype;
-    const resolve = (): Interceptor =>
-      container.resolveModuleProvider(module, token) as Interceptor;
-
-    return Object.freeze({
-      ...(typeof prototype?.interceptBefore === "function"
-        ? {
-            interceptBefore: (context: ExecutionContext) => resolve().interceptBefore?.(context),
-          }
-        : {}),
-      ...(typeof prototype?.interceptAfter === "function"
-        ? {
-            interceptAfter: (context: ExecutionContext, response: unknown) =>
-              resolve().interceptAfter?.(context, response),
-          }
-        : {}),
-    }) as Interceptor;
-  }
-}
-
-/** Resolves one filter, deferring a request-scoped one to its request. */
-function resolveFilter(
-  container: AponiaContainer,
-  module: ModuleDefinition,
-  token: ClassToken<unknown>,
-): ResolvedFilter {
-  try {
-    return Object.freeze({
-      instance: container.resolveModuleProvider(module, token) as ExceptionFilter,
-      catch: getCatchMetadata(token),
-    });
-  } catch (error) {
-    if (!isMissingRequestContext(error)) {
-      throw error;
-    }
-
-    const resolve = (): ExceptionFilter =>
-      container.resolveModuleProvider(module, token) as ExceptionFilter;
-
-    return Object.freeze({
-      instance: Object.freeze({
-        catch: (exception: unknown, host: ArgumentsHost) => resolve().catch(exception, host),
-      }) as ExceptionFilter,
-      catch: getCatchMetadata(token),
-    });
-  }
-}
-
 /**
  * Resolves every enhancer a controller declares, once per distinct class.
  *
@@ -406,12 +268,14 @@ export function resolveEnhancers(
   module: ModuleDefinition,
   metadata: EnhancerMetadata,
 ): ResolvedControllerEnhancers {
-  const guards = resolveOnce(metadata.guards, (guard) => resolveGuard(container, module, guard));
+  const guards = resolveOnce(metadata.guards, (guard) =>
+    httpEnhancerResolver.guard(container, module, guard),
+  );
   const interceptors = resolveOnce(metadata.interceptors, (interceptor) =>
-    resolveInterceptor(container, module, interceptor),
+    httpEnhancerResolver.interceptor(container, module, interceptor),
   );
   const filters = resolveOnce(metadata.filters, (filter) =>
-    resolveFilter(container, module, filter),
+    httpEnhancerResolver.filter(container, module, filter),
   );
 
   const halves = new Map<ClassToken<unknown>, InterceptorPhases>();

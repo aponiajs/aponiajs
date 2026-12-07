@@ -65,6 +65,9 @@ a failure is an `exception` frame with no stack or cause.
 - Routes, validation, guards, interceptors, filters, pipes, middleware, the
   route prefix, URI version mounts from `@Version()`, SSE, and lifecycle are the
   same contract as `@aponiajs/platform-elysia`.
+- HTTP guards, interceptors, and filters can inject request-scoped providers.
+  A request-scoped `APP_GUARD` is resolved in its declaring module for each
+  request. See the [enhancers guide](../../docs/build/enhancers.md).
 - The managed application carries the same Nest surface as the Elysia platform:
   `useGlobalGuards`, `useGlobalInterceptors`, `useGlobalPipes`,
   `useGlobalFilters`, `enableCors`, `useSecurityHeaders`, `setGlobalPrefix`,

@@ -6,6 +6,14 @@ All notable changes to this project are recorded here. The format follows
 notes for every published tag; this file records the changes a reader needs when
 moving between releases.
 
+## 1.0.1 — unreleased
+
+- Resolve request-scoped HTTP enhancers through the declaring module and share
+  their scope with the controller across Elysia, Hono, and H3.
+- Reuse the compiled `TestingModule` container when mounting its HTTP application.
+- Convert a standard project to a monorepo on the first `aponia generate app`
+  and honor the configured schematic collection unless `--collection` overrides it.
+
 ## 1.0.0
 
 First stable 1.0.0 release published under `latest` across all 39 AponiaJS

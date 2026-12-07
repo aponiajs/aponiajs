@@ -270,15 +270,33 @@ compiled, `moduleRef` supports:
 
 - `moduleRef.get(token)`: resolves a provider synchronously from the DI container. A controller is not a provider, so `get(SomeController)` raises `MISSING_PROVIDER`.
 - `moduleRef.resolve(token, context?)`: resolves a provider asynchronously, including scoped providers.
-- `moduleRef.createAponiaApplication(options?)`: creates and boots a complete `AponiaApplication` from this testing module with overrides preserved.
-- `moduleRef.close()`: runs lifecycle teardown hooks (`onModuleDestroy`).
+- `moduleRef.createAponiaApplication(options?)`: boots an `AponiaApplication` using the compiled container. The application and its routes use the same singleton instances as `moduleRef.get(token)`, including factory overrides.
+- `moduleRef.close()`: closes the application if one was created, or runs teardown for the compiled module alone. Closing both handles runs teardown only once.
 
-`createAponiaApplication` is this kit's `createNestApplication`: it returns the
-same booted application `AponiaFactory.create` would. There is no separate
-`app.init()`, because the boot already compiled the graph, mounted the routes,
-and ran the starting hooks. Assert its routes through
-`application.handle(new Request(...))` rather than through a test HTTP client
-against a server handle; [Migrating from NestJS](./migrating-from-nest.md#testing)
+The routes and startup hooks are ready when `createAponiaApplication()` resolves,
+including for native Elysia requests. Pass mount configuration such as `prefix`
+in the options. To use surface methods such as `app.setGlobalPrefix(...)`, pass
+`{ deferInit: true }`, configure the application, then call `await app.init()`.
+The first `app.handle(...)` or `app.listen(...)` also initializes a deferred app,
+but call `init()` before using its native Elysia object. `app.get(token)` is
+available before initialization.
+
+One compiled module owns one application; compile another module for an
+independent boot. Before startup hooks begin, retry an eager creation with
+corrected options, or correct the deferred application's surface configuration
+and retry `app.init()`. After startup hooks begin, close the failed fixture and
+compile a new one. Closing a failed mount tears down controllers already
+constructed without constructing any remaining controllers.
+
+Use `.setLogger(logger)` on the builder when compiled providers need the exact
+`LOGGER` instance. The application's `logger` option takes precedence for new
+injections after mount. Without `.setLogger()`, compiled providers hold a
+forwarding logger: it discards output before mount and forwards to the mounted
+logger afterward. If `.setLogger()` supplied an instance, replacing it at mount
+cannot change references already injected into compiled providers.
+
+Assert routes through `app.handle(new Request(...))` rather than through a test
+HTTP client against a server handle. [Migrating from NestJS](./migrating-from-nest.md#testing)
 maps the rest of the testing surface.
 
 Constructing directly stops being the right shape the moment the assertion is

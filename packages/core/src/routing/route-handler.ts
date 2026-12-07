@@ -6,7 +6,7 @@ import {
   type CompiledSlotValidator,
   type LoggerService,
 } from "@aponiajs/common";
-import { compileUnrolledGuards } from "../enhancers/enhancer-pipeline.ts";
+import { compileUnrolledGuards, extractForbiddenResponse } from "../enhancers/enhancer-pipeline.ts";
 import { StaticRouteExecutionContext } from "../enhancers/static-execution-context.ts";
 import { HttpError, matchesFilter } from "@aponiajs/common";
 import type { ResolvedPipe } from "@aponiajs/common";
@@ -401,11 +401,21 @@ export async function executeMountedRoute(
     });
   const executionContext = baseExecContext.fork(context);
 
-  if (mount.guards.length > 0 && compiled?.compiledGuardHook !== undefined) {
+  if (compiled?.compiledGuardHook !== undefined) {
     const refusal = compiled.compiledGuardHook(context);
     const settledRefusal = isPromiseLike(refusal) ? await refusal : refusal;
     if (settledRefusal !== undefined) {
       return settledRefusal;
+    }
+  } else {
+    for (const guard of mount.guards) {
+      if (!(await guard.canActivate(executionContext))) {
+        return extractForbiddenResponse(
+          context,
+          compiled?.forbiddenResponse ??
+            new HttpError("Forbidden", { code: "FORBIDDEN" }).toResponse(),
+        );
+      }
     }
   }
 

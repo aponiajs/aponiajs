@@ -253,7 +253,7 @@ versions it was generated against:
 ```ts
 // src/invokers.generated.ts
 export const controllerInvokerArtifact = Object.freeze({
-  framework: "1.0.0",
+  framework: "1.0.1",
   elysia: "2.0.0-rc.4",
   invokers: new Map([
     [UsersController, (instance: UsersController) => new Map([["ping", () => instance.ping()]])],
@@ -312,7 +312,7 @@ it was generated against:
 ```ts
 // src/descriptors.generated.ts
 export const moduleDescriptorArtifact = Object.freeze({
-  framework: "1.0.0",
+  framework: "1.0.1",
   elysia: "2.0.0-rc.4",
   modules: Object.freeze({ AppModule: AppModuleDescriptor }),
 });
@@ -589,7 +589,9 @@ route declares and resolves through the root module. `APP_GUARD`,
 `APP_INTERCEPTOR`, `APP_FILTER`, and `APP_PIPE` are the module-declared form:
 repeated registrations run in declaration order, and reading one through
 `application.get` refuses because it names a set of enhancers rather than one
-instance.
+instance. A request-scoped `APP_GUARD` resolves in its declaring module for each
+request, just as a request-scoped route enhancer resolves for its own request.
+Neither requires `RequestContextModule`.
 
 All of this reaches the routes the platform mounts from a compiled plan. A
 controller registered through its own `registerRoutes` callback owns its routes'

@@ -1,12 +1,13 @@
 import { dirname, join, relative, resolve } from "node:path";
 import type { SchematicOptions } from "@aponiajs/schematics";
+import { defaultCliConfiguration, loadCliConfiguration } from "./cli-configuration.ts";
 import { createComponentNames } from "./component-names.ts";
 import { createComponentFiles, createResourceFiles } from "./file-planner.ts";
 import { writePendingFiles } from "./file-writer.ts";
 import { registerInModule } from "./module-registration.ts";
 import {
   findModuleFile,
-  readConfiguration,
+  requireProjectConfiguration,
   readSpecDefault,
   resolveInside,
   resolveProject,
@@ -19,7 +20,8 @@ import type {
   PendingFile,
 } from "../interfaces/schematic.interface.ts";
 import type { GenerateSchematic } from "../interfaces/command.interface.ts";
-import { generateApplication, generateLibrary, generatePlugin } from "./workspace-generators.ts";
+import { generateApplication } from "./workspace-application.ts";
+import { generateLibrary, generatePlugin } from "./workspace-generators.ts";
 import { generateMcpFeature } from "./mcp-generator.ts";
 import { generateProject } from "./project-generator.ts";
 import { upgradeAponiaPackages } from "./upgrade-generator.ts";
@@ -56,17 +58,24 @@ export async function generateSchematic(
     return upgradeAponiaPackages(projectRoot, options);
   }
 
-  if (options.language === "js" && options.collection === undefined) {
+  const loaded =
+    options.schematic === "configuration" ? undefined : await loadCliConfiguration(projectRoot);
+  const configuredCollection = loaded?.configuration.collection;
+  const collection =
+    options.collection ??
+    (configuredCollection === defaultCliConfiguration.collection
+      ? undefined
+      : configuredCollection);
+  if (options.language === "js" && collection === undefined) {
     throw new Error(
       'The Aponia generator emits TypeScript only; "--language js" is not supported.',
     );
   }
-
+  if (!loaded) {
+    return generateConfiguration(projectRoot, options);
+  }
   let schematicOptions = options;
   let componentName = options.name;
-  if (options.schematic === "configuration") {
-    return generateConfiguration(projectRoot, schematicOptions);
-  }
   if (!componentName) {
     throw new Error("Schematic name is required.");
   }
@@ -83,8 +92,8 @@ export async function generateSchematic(
   }
   const names = createComponentNames(componentName);
 
-  if (options.collection !== undefined) {
-    const configuration = await readConfiguration(projectRoot);
+  if (collection !== undefined) {
+    const configuration = requireProjectConfiguration(loaded);
     const project = resolveProject(configuration, options.project);
     const sourceRoot = project.sourceRoot ?? configuration.sourceRoot ?? "src";
     const spec =
@@ -111,7 +120,7 @@ export async function generateSchematic(
         flat,
       },
       sourceRoot,
-      options.collection,
+      collection,
     );
   }
 
@@ -119,7 +128,7 @@ export async function generateSchematic(
     return generateFullApplication(projectRoot, names.fileName, schematicOptions);
   }
   if (options.schematic === "app") {
-    return generateApplication(projectRoot, names.fileName, schematicOptions);
+    return generateApplication(projectRoot, names.fileName, schematicOptions, loaded);
   }
   if (options.schematic === "library") {
     return generateLibrary(projectRoot, names, schematicOptions);
@@ -131,8 +140,7 @@ export async function generateSchematic(
     return generateMcpFeature(projectRoot, componentName, schematicOptions);
   }
 
-  const configuration = await readConfiguration(projectRoot);
-
+  const configuration = requireProjectConfiguration(loaded);
   const project = resolveProject(configuration, options.project);
   const sourceRoot = resolveInside(
     projectRoot,

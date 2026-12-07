@@ -115,8 +115,19 @@ expect(await service.findAll()).toEqual([]);
 
 - `.get(token)`: resolves a provider synchronously from the test container. A controller is not a provider, so `get(SomeController)` raises `MISSING_PROVIDER`.
 - `.resolve(token, context?)`: resolves a provider asynchronously, including scoped providers.
-- `.createAponiaApplication(options?)`: boots a full `AponiaApplication` from this testing module with all overrides intact.
-- `.close()`: runs lifecycle teardown hooks (`onModuleDestroy`).
+- `.createAponiaApplication(options?)`: boots one `AponiaApplication` backed by the compiled container. Factory overrides and other singletons are the same instances in `moduleRef.get`, `app.get`, and the routes that inject them.
+- `.close()`: closes the application if one exists, or tears down the compiled module alone. Calling both `app.close()` and `moduleRef.close()` does not repeat teardown.
+
+The native app is ready when creation resolves. To configure it with surface
+methods before mounting, pass `{ deferInit: true }`, configure it, then call
+`await app.init()` before using the native app. `app.handle(...)` and
+`app.listen(...)` also initialize a deferred app. Use a fresh
+`Test.createTestingModule(...).compile()` for an independent application.
+
+Use `.setLogger(logger)` on the builder for providers that need the exact logger
+instance during `compile()`. The application's `logger` option sets `LOGGER` for
+new injections when the app mounts. A logger injected at compile time forwards
+to the mounted logger unless the builder supplied its own instance, which is kept.
 
 ## Replacing a provider
 

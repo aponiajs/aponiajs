@@ -1,5 +1,5 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -293,7 +293,6 @@ test("applies aponia-cli.json generateOptions to a collection schematic", async 
     skipImport: false,
     crud: false,
     type: "rest",
-    collection: "./fixture",
     cwd: root,
   });
 
@@ -304,6 +303,35 @@ test("applies aponia-cli.json generateOptions to a collection schematic", async 
     flat: true,
     isEsm: false,
   });
+});
+
+test("lets an explicit collection override the configured collection, including the default package", async () => {
+  const root = await createProject();
+  await writeFixtureCollection(root);
+  await Bun.write(join(root, "aponia-cli.json"), JSON.stringify({ collection: "./uninstalled" }));
+  await Bun.write(
+    join(root, "fixture/package.json"),
+    JSON.stringify({ name: "@aponiajs/schematics" }),
+  );
+  await mkdir(join(root, "node_modules/@aponiajs"), { recursive: true });
+  await symlink("../../fixture", join(root, "node_modules/@aponiajs/schematics"));
+
+  const result = await generateSchematic({
+    command: "generate",
+    schematic: "controller",
+    name: "users",
+    collection: "@aponiajs/schematics",
+    skipImport: true,
+    spec: false,
+    flat: true,
+    crud: false,
+    type: "rest",
+    dryRun: false,
+    cwd: root,
+  });
+
+  expect(result.changes).toEqual([{ kind: "CREATE", path: "src/users.txt" }]);
+  expect(await Bun.file(join(root, "src/users.txt")).text()).toBe("controller");
 });
 
 test("passes the project's module system to a collection schematic", async () => {
@@ -625,7 +653,9 @@ test("writes the Aponia configuration and records a workspace application", asyn
     "apps/admin/tsconfig.app.json",
   );
   expect(await Bun.file(join(root, "apps/admin/tsconfig.app.json")).exists()).toBe(true);
-  expect(await Bun.file(join(root, "apps/admin/tsconfig.json")).exists()).toBe(false);
+  expect(await Bun.file(join(root, "apps/admin/tsconfig.json")).json()).toEqual({
+    extends: "./tsconfig.app.json",
+  });
   const loaded = (await Bun.file(join(root, "aponia-cli.json")).json()) as {
     readonly monorepo?: boolean;
     readonly projects?: Readonly<Record<string, { readonly type?: string }>>;

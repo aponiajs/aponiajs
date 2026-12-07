@@ -37,11 +37,17 @@ separate focused modules. `src/index.ts` is the only public barrel.
   `platform` key is dropped because an application is platform-neutral. The
   generator and the build require a configuration file; `info` and `start` read
   the defaults.
-- `@aponiajs/schematics` is the collection `aponia-cli.json` names. `--collection`
-  resolves a package's `collection.json`, validates options against its
-  `schema.json`, loads the factory, and writes the files it plans. The default
-  collection is only resolved on disk when `--collection` names it; the
-  built-in generators render Aponia sources from this package's own templates.
+- `@aponiajs/schematics` is the collection `aponia-cli.json` names by default.
+  An explicit `--collection` overrides a custom configured collection. Both
+  resolve the selected package's `collection.json`, validate options against
+  its schema, and run its factory. The configured default uses the CLI's
+  built-in templates unless `--collection` explicitly names that package.
+- On the first built-in `generate app`, `generation/workspace-application.ts`
+  moves the original application and records both applications. Root package
+  dependencies and Bun settings stay at the workspace root. The original is
+  the default project, and root application scripts delegate to its directory
+  so their relative paths continue to work. Detect collisions and unsupported
+  relative imports before writing anything; dry runs use the same preflight.
 - `webpack` and `rspack` are refused by name when a configuration loads or a
   `--builder` flag names them. `tsc` and `swc` map to the project's Bun/Vite+
   build.

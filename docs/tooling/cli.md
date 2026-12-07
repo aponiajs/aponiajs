@@ -116,8 +116,9 @@ and runtime packages cannot drift to different releases.
 }
 ```
 
-The accepted keys are `language`, `collection`, `sourceRoot`, `entryFile`,
+The accepted keys are `language`, `collection`, `root`, `sourceRoot`, `entryFile`,
 `exec`, `monorepo`, `compilerOptions`, `generateOptions`, and `projects`.
+In a workspace, `root` is the directory of the default application.
 `compilerOptions` accepts `tsConfigPath`, `webpack` (deprecated),
 `webpackConfigPath` (deprecated), `plugins`, `assets`, `deleteOutDir`,
 `allowOutsidePaths`, `manualRestart`, `builder`, `emitDeclarations`,
@@ -206,14 +207,18 @@ Component options follow Nest conventions:
 --no-interactive
 ```
 
-`--language js` is refused by name: the generator emits TypeScript only.
-`--collection <package>` resolves that package's `collection.json` and runs the
-named schematic's factory; a missing collection or schematic is a plain `Error`
-naming the package and the schematic. `generateOptions.baseDir` and
-`specFileSuffix` apply when a flag does not override them. The built-in path
-without `--collection` renders Aponia-native sources from the CLI's own
-templates; the `@aponiajs/schematics` factories render the pinned upstream Nest
-templates, which is the compatibility surface.
+The built-in generator emits TypeScript only and refuses `--language js`.
+`aponia generate` uses `--collection <package>` first, then a custom `collection`
+in `aponia-cli.json`. The selected collection's `collection.json` names the
+factory. Generation executes code from the locally resolved collection, so only
+run it in a trusted workspace. If the collection or schematic is missing, the
+command fails rather than falling back to the built-in generator.
+`generateOptions.baseDir` and `specFileSuffix` apply when a flag does not
+override them.
+
+An absent collection or the configured default `@aponiajs/schematics` uses the
+CLI's Aponia-native templates. Passing `--collection @aponiajs/schematics`
+explicitly loads the package's upstream Nest-compatible factories instead.
 
 The flags that take no value — `--dry-run`, `--skip-install`, `--flat`,
 `--spec`, `--skip-import`, `--crud`, `--publish`, `--interactive`,
@@ -253,9 +258,24 @@ the Bun starter's devtools surface; the Nest-compatible sets do not mount it.
 `.env.example`, and logger documentation to the project it emits, so no generated
 guide describes a surface the application does not mount.
 
-`aponia g app <name>` creates `apps/<name>` with `tsconfig.app.json`, adds the
-project to `aponia-cli.json` with `type: "application"`, and marks the workspace
-`monorepo: true`. `aponia g library <name>` writes
+The built-in `aponia g app <name>` creates `apps/<name>` with
+`tsconfig.app.json` and records it in `aponia-cli.json`. On the first app
+addition to a standard project, the CLI also moves the original source tree,
+`scripts/`, `test/`, and `dist/` (where present) under `apps/<original>`, using
+the original package name. It registers both applications, sets
+`monorepo: true`, and keeps the original as the default for `aponia start`,
+`aponia build`, and component generation. Use `--project <name>` to target a
+different application.
+
+The root keeps its package dependencies and Bun configuration. Starter root
+scripts such as `bun start`, `bun run build`, and `bun run test:e2e` still run
+the original application. `--dry-run` reports the planned changes without
+moving files. The command refuses occupied targets, symbolic link directories,
+and relative imports between moved code and files that stay at the workspace
+root. Custom scripts outside `scripts/`, computed paths, and relative references
+in custom tooling configuration may need manual adjustment.
+
+`aponia g library <name>` writes
 `libs/<name>/src/{index.ts, <name>.module.ts, <name>.service.ts}` plus
 `tsconfig.lib.json`, records the project with `type: "library"` and
 `entryFile: "index"`, and maps `<prefix>/<name>` in the root `tsconfig.json`.

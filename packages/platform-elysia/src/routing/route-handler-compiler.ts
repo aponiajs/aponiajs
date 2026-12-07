@@ -161,16 +161,21 @@ export function createRouteHandler(
   instance: unknown,
   route: CompiledElysiaRoute,
   globalPipes: readonly ResolvedPipe[] = [],
-  resolveInstance?: () => unknown,
+  resolveInstance?: (context: RouteContext) => unknown,
 ): (context: RouteContext) => unknown {
-  // `invoke.call(instance, ...)` below is the compiled call shape; the lambda
-  // ignores that `this` and binds the method to the request's own instance.
-  const invoke =
-    resolveInstance === undefined
-      ? handler
-      : (...arguments_: unknown[]) => handler.call(resolveInstance(), ...arguments_);
+  const possiblyAsync = isPossiblyAsync(handler, route.declaredReturnKind);
+  if (resolveInstance !== undefined && route.parameters.length === 0) {
+    const takesContext = expectsContextArgument(handler, route.declaredParameterCount);
+    const invoke = takesContext
+      ? (context: RouteContext) => handler.call(resolveInstance(context), context)
+      : (context: RouteContext) => handler.call(resolveInstance(context));
+    return possiblyAsync ? async (context) => await invoke(context) : invoke;
+  }
   if (
-    (hasRouteOrParameterPipes(route) || hasCustomParameters(route) || globalPipes.length > 0) &&
+    (resolveInstance !== undefined ||
+      hasRouteOrParameterPipes(route) ||
+      hasCustomParameters(route) ||
+      globalPipes.length > 0) &&
     route.parameters.length > 0
   ) {
     const argumentCount = (route.parameters.at(-1)?.index ?? -1) + 1;
@@ -219,14 +224,16 @@ export function createRouteHandler(
 
     if (!hasCustomParameters(route)) {
       return compilePipedRouteHandler(
-        invoke,
+        handler,
         instance,
         parameterPlans,
         argumentCount,
-        isPossiblyAsync(handler, route.declaredReturnKind),
+        possiblyAsync,
+        resolveInstance,
       );
     }
 
+    const getInstance = resolveInstance ?? (() => instance);
     return async (context: RouteContext) => {
       // The dense fast paths below index `parameterPlans` by position; a
       // decorated parameter at a non-leading index leaves gaps, and those fall
@@ -244,7 +251,7 @@ export function createRouteHandler(
           );
           const arg0 =
             plan0.pipes.length > 0 ? await executePipes(plan0.pipes, raw0, plan0.metadata) : raw0;
-          return await invoke.call(instance, arg0);
+          return await handler.call(getInstance(context), arg0);
         }
         case 2: {
           const plan0 = parameterPlans[0]!;
@@ -268,7 +275,7 @@ export function createRouteHandler(
           );
           const arg1 =
             plan1.pipes.length > 0 ? await executePipes(plan1.pipes, raw1, plan1.metadata) : raw1;
-          return await invoke.call(instance, arg0, arg1);
+          return await handler.call(getInstance(context), arg0, arg1);
         }
         case 3: {
           const plan0 = parameterPlans[0]!;
@@ -303,7 +310,7 @@ export function createRouteHandler(
           );
           const arg2 =
             plan2.pipes.length > 0 ? await executePipes(plan2.pipes, raw2, plan2.metadata) : raw2;
-          return await invoke.call(instance, arg0, arg1, arg2);
+          return await handler.call(getInstance(context), arg0, arg1, arg2);
         }
         default: {
           const arguments_: unknown[] = Array.from({ length: argumentCount });
@@ -321,7 +328,7 @@ export function createRouteHandler(
                 ? await executePipes(plan.pipes, rawValue, plan.metadata)
                 : rawValue;
           }
-          return await invoke.call(instance, ...arguments_);
+          return await handler.call(getInstance(context), ...arguments_);
         }
       }
     };
@@ -331,10 +338,7 @@ export function createRouteHandler(
     const argumentsSource = expectsContextArgument(handler, route.declaredParameterCount)
       ? "context"
       : "";
-    return compileRouteHandler(argumentsSource, isPossiblyAsync(handler, route.declaredReturnKind))(
-      invoke,
-      instance,
-    );
+    return compileRouteHandler(argumentsSource, possiblyAsync)(handler, instance);
   }
 
   const arguments_ = Array.from({ length: route.parameters.at(-1)!.index + 1 }, () => "undefined");
@@ -342,10 +346,7 @@ export function createRouteHandler(
     arguments_[parameter.index] = parameterExpression(parameter);
   }
 
-  return compileRouteHandler(
-    arguments_.join(","),
-    isPossiblyAsync(handler, route.declaredReturnKind),
-  )(invoke, instance);
+  return compileRouteHandler(arguments_.join(","), possiblyAsync)(handler, instance);
 }
 
 /**
@@ -467,10 +468,12 @@ function compilePipedRouteHandler(
   parameterPlans: readonly ParameterExecutionPlan[],
   argumentCount: number,
   possiblyAsync: boolean,
+  resolveInstance?: (context: RouteContext) => unknown,
 ): (context: RouteContext) => unknown {
+  const getInstance = resolveInstance ?? (() => instance);
   if (parameterPlans.length === 1 && argumentCount === 1) {
     const plan0 = parameterPlans[0]!;
-    if (plan0.pipes.length === 0) {
+    if (plan0.pipes.length === 0 && resolveInstance === undefined) {
       const raw0 = parameterExpression({
         index: plan0.index,
         kind: plan0.kind,
@@ -485,13 +488,13 @@ function compilePipedRouteHandler(
           extractPipedParameter(context, plan0),
           plan0.metadata,
         );
-        return await handler.call(instance, v0);
+        return await handler.call(getInstance(context), v0);
       };
     }
     return (context: RouteContext) =>
       thenOrCall(
         executePipesSyncOrAsync(plan0.pipes, extractPipedParameter(context, plan0), plan0.metadata),
-        (v0) => handler.call(instance, v0),
+        (v0) => handler.call(getInstance(context), v0),
       );
   }
 
@@ -506,7 +509,7 @@ function compilePipedRouteHandler(
             ? await executePipesSyncOrAsync(plan.pipes, raw, plan.metadata)
             : raw;
       }
-      return await handler.call(instance, ...args);
+      return await handler.call(getInstance(context), ...args);
     };
   }
 
@@ -524,9 +527,9 @@ function compilePipedRouteHandler(
       args[plan.index] = value;
     }
     if (hasPromise) {
-      return Promise.all(args).then((resolved) => handler.call(instance, ...resolved));
+      return Promise.all(args).then((resolved) => handler.call(getInstance(context), ...resolved));
     }
-    return handler.call(instance, ...args);
+    return handler.call(getInstance(context), ...args);
   };
 }
 

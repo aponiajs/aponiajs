@@ -94,7 +94,10 @@ export interface LifecycleCollectionOptions {
   /** Whether controllers take part; a provider-only pass states `false`. */
   readonly includeControllers?: boolean;
   /** Whether one controller takes part; a platform states its own descriptor kind. */
-  readonly includeController?: (controller: ControllerDefinition) => boolean;
+  readonly includeController?: (
+    controller: ControllerDefinition,
+    module: ModuleDefinition,
+  ) => boolean;
   /**
    * Whether the module order is reversed for a stopping pass.
    *
@@ -154,7 +157,7 @@ export function collectLifecycleCalls(
     }
     if (includeControllers) {
       for (const controller of module.controllers) {
-        if (!includeController(controller)) {
+        if (!includeController(controller, module)) {
           continue;
         }
         if (container.controllerScope(module, controller) === "request") {

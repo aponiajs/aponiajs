@@ -211,7 +211,7 @@ export function registerCompiledElysiaRoutes(
   strictCodegen = false,
   viewRenderer?: RouteViewRenderer,
   globalPipes: readonly ResolvedPipe[] = [],
-  instanceResolver?: () => unknown,
+  instanceResolver?: (context: RouteContext) => unknown,
   prefix = "",
   recordMatchedRoutes = false,
 ): ReadonlySet<string | symbol> {

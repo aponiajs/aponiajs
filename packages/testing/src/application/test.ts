@@ -1,7 +1,6 @@
 import {
   AponiaError,
   Module,
-  Reflector,
   isApplicationEnhancerToken,
   isForwardRef,
   provideAlias,
@@ -17,12 +16,11 @@ import {
   type Token,
   type TokenMap,
 } from "@aponiajs/common";
-import { ContextIdFactory, createContainer, type AponiaContainer } from "@aponiajs/core";
+import { ContextIdFactory, type AponiaContainer } from "@aponiajs/core";
 import {
   AponiaFactory,
   compileRootModuleAsync,
   type AponiaApplication,
-  type AponiaApplicationOptions,
 } from "@aponiajs/platform-elysia";
 import { applyProviderOverrides } from "../overrides/provider-overrides.ts";
 import { replaceCompiledModule } from "../overrides/module-overrides.ts";
@@ -31,6 +29,7 @@ import type {
   OverrideFactoryOptions,
   OverrideProviderBuilder,
   TestingModule,
+  TestingModuleApplicationOptions,
   TestingModuleBuilder,
 } from "../interfaces/testing-module.interface.ts";
 
@@ -170,12 +169,12 @@ class TestingModuleBuilderImpl implements TestingModuleBuilder {
     const finalRoot =
       overrides.size > 0 ? applyProviderOverrides(compiledRoot, overrides) : compiledRoot;
 
-    const container = createContainer(finalRoot, [provideClass(Reflector, [])]);
-    for (const module of container.graph.modules) {
-      await container.initializeModuleAsync(module);
+    const prepared = AponiaFactory.prepareApplication(finalRoot, this.#logger);
+    for (const module of prepared.container.graph.modules) {
+      await prepared.container.initializeModuleAsync(module);
     }
 
-    return new TestingModuleImpl(finalRoot, container, this.#logger);
+    return new TestingModuleImpl(prepared, this.#logger);
   }
 
   #createSyntheticModule(): ModuleClass | ModuleDefinition {
@@ -189,19 +188,19 @@ class TestingModuleBuilderImpl implements TestingModuleBuilder {
 }
 
 class TestingModuleImpl implements TestingModule {
-  readonly #rootDefinition: ModuleDefinition;
-  readonly #container: AponiaContainer;
+  readonly #prepared: ReturnType<typeof AponiaFactory.prepareApplication>;
   readonly #logger: LoggerService | undefined;
-  #closed = false;
 
   constructor(
-    rootDefinition: ModuleDefinition,
-    container: AponiaContainer,
+    prepared: ReturnType<typeof AponiaFactory.prepareApplication>,
     logger?: LoggerService,
   ) {
-    this.#rootDefinition = rootDefinition;
-    this.#container = container;
+    this.#prepared = prepared;
     this.#logger = logger;
+  }
+
+  get #container(): AponiaContainer {
+    return this.#prepared.container;
   }
 
   get<T>(token: Token<T>): T {
@@ -237,43 +236,18 @@ class TestingModuleImpl implements TestingModule {
     }
   }
 
-  async createAponiaApplication(
-    options: AponiaApplicationOptions = {},
-  ): Promise<AponiaApplication> {
-    return AponiaFactory.create(this.#rootDefinition, {
-      logger: this.#logger ?? false,
-      ...options,
-    });
+  createAponiaApplication({
+    deferInit,
+    ...options
+  }: TestingModuleApplicationOptions = {}): Promise<AponiaApplication> {
+    return this.#prepared.createApplication(
+      { logger: this.#logger ?? false, ...options },
+      deferInit,
+    );
   }
 
-  async close(): Promise<void> {
-    if (this.#closed) {
-      return;
-    }
-    this.#closed = true;
-    for (const module of this.#container.graph.modules) {
-      for (const provider of module.providers) {
-        if (isApplicationEnhancerToken(provider.provide)) {
-          continue;
-        }
-        if (this.#container.providerScope(module, provider) !== "singleton") {
-          continue;
-        }
-        try {
-          const instance = this.#container.resolveProvider(module, provider);
-          if (
-            typeof instance === "object" &&
-            instance !== null &&
-            "onModuleDestroy" in instance &&
-            typeof (instance as { onModuleDestroy: unknown }).onModuleDestroy === "function"
-          ) {
-            await (instance as { onModuleDestroy: () => unknown }).onModuleDestroy();
-          }
-        } catch {
-          // teardown is safe
-        }
-      }
-    }
+  close(): Promise<void> {
+    return this.#prepared.close();
   }
 }
 

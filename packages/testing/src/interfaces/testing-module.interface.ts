@@ -141,6 +141,12 @@ export interface TestingModuleBuilder {
   compile(): Promise<TestingModule>;
 }
 
+/** Options for mounting an HTTP application from a compiled testing module. */
+export interface TestingModuleApplicationOptions extends AponiaApplicationOptions {
+  /** Return before mounting so surface methods can configure the application. */
+  readonly deferInit?: boolean;
+}
+
 /**
  * A compiled testing module providing DI resolution and application bootstrapping.
  */
@@ -163,15 +169,16 @@ export interface TestingModule {
   resolve<T>(token: Token<T>, context?: object): Promise<T>;
 
   /**
-   * Boots a complete HTTP application from this testing module.
+   * Boots one HTTP application backed by this module's compiled container.
+   * Pass `deferInit: true` to configure it before `init`, `handle`, or `listen`.
    *
-   * @param options - Application options forwarded to AponiaFactory.
-   * @returns The booted AponiaApplication.
+   * @param options - Application options for the HTTP mount.
+   * @returns The application sharing this module's singleton instances.
    */
-  createAponiaApplication(options?: AponiaApplicationOptions): Promise<AponiaApplication>;
+  createAponiaApplication(options?: TestingModuleApplicationOptions): Promise<AponiaApplication>;
 
   /**
-   * Closes the testing module and runs all lifecycle teardown hooks.
+   * Runs teardown once, closing the application as well if one exists.
    */
   close(): Promise<void>;
 }

@@ -1,6 +1,6 @@
 {
   "name": "@aponiajs/platform-elysia",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Elysia application platform for Aponia HTTP controllers and WebSocket gateways.",
   "keywords": [
     "aponia",

@@ -1,4 +1,4 @@
-import { resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { loadCliConfiguration, mergeConfiguration } from "../generation/cli-configuration.ts";
 import { resolveProject } from "../generation/project-configuration.ts";
 import type { AponiaCliConfiguration } from "../interfaces/cli-configuration.interface.ts";
@@ -32,7 +32,9 @@ export async function runStartCommand(options: StartCommandOptions): Promise<num
     project.entryFile ??
     configuration.entryFile ??
     "main";
-  const file = options.path ?? entryPath(entryFile, options.prod === true);
+  const sourceRoot = project.sourceRoot ?? configuration.sourceRoot ?? "src";
+  const sourceDirectory = relative(workingDirectory, resolve(root, sourceRoot));
+  const file = options.path ?? entryPath(entryFile, options.prod === true, sourceDirectory);
   const arguments_: string[] = [exec];
 
   if (exec === "bun") {
@@ -42,8 +44,9 @@ export async function runStartCommand(options: StartCommandOptions): Promise<num
     if (options.debug) {
       arguments_.push("--inspect");
     }
+    arguments_.push("--");
   }
-  arguments_.push(file);
+  arguments_.push(resolve(workingDirectory, file));
 
   const child = Bun.spawn(arguments_, {
     cwd: workingDirectory,
@@ -55,7 +58,7 @@ export async function runStartCommand(options: StartCommandOptions): Promise<num
   return await child.exited;
 }
 
-function entryPath(entry: string, prod: boolean): string {
+function entryPath(entry: string, prod: boolean, sourceDirectory: string): string {
   const hasExtension = /\.[cm]?[jt]s$/.test(entry);
   if (prod) {
     return hasExtension ? entry : `dist/${entry}.js`;
@@ -63,7 +66,7 @@ function entryPath(entry: string, prod: boolean): string {
   if (hasExtension || entry.includes("/")) {
     return entry;
   }
-  return `src/${entry}.ts`;
+  return join(sourceDirectory, `${entry}.ts`);
 }
 
 async function readStartConfiguration(

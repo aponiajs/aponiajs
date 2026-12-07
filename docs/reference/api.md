@@ -785,6 +785,7 @@ Snapshot contract version 1.
 - `formatMissingProviderDiagnostic` (value)
 - `getApplicationContainer` (value)
 - `getProviderDependencies` (value)
+- `httpEnhancerResolver` (value)
 - `isMiddlewareRouteExcluded` (value)
 - `isValidRequestId` (value)
 - `lifecycleCallable` (value)

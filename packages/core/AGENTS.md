@@ -77,7 +77,9 @@ container.
   because the four `APP_*` tokens are exempt from the duplicate-token rule and a
   module may declare the same one more than once. `container.resolveProvider`
   resolves one record directly; token lookup alone remains for ordinary
-  providers.
+  providers. HTTP enhancer bindings defer request-scoped guards, interceptors,
+  and filters named by class, and resolve scoped `APP_GUARD` registrations
+  by their exact records. Hooks supply the request, not a new container.
 - `get()` enforces root-module visibility on purpose. `resolveModuleProvider()`
   is the platform SPI for resolving inside an arbitrary module and is not
   application API; keep it marked `@internal`.

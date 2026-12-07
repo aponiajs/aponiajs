@@ -1,6 +1,23 @@
 import type { AnyElysia } from "elysia";
-import type { AponiaRootModule } from "@aponiajs/common";
-import { bootstrapAponiaApplication } from "./application-bootstrap.ts";
+import {
+  collectLifecycleCalls,
+  readApplicationShutdown,
+  type AponiaContainer,
+} from "@aponiajs/core";
+import {
+  AponiaError,
+  type AponiaRootModule,
+  type ControllerDefinition,
+  type LoggerService,
+  type ModuleDefinition,
+} from "@aponiajs/common";
+import {
+  bootstrapAponiaApplication,
+  createElysiaRoot,
+  prepareApplicationContainer,
+  runShutdownHooks,
+} from "./application-bootstrap.ts";
+import type { ApplicationBootstrapResult } from "../interfaces/application-bootstrap.interface.ts";
 import { AponiaApplication } from "./aponia-elysia-application.ts";
 import { AponiaApplicationContext } from "./application-context.ts";
 import type {
@@ -72,22 +89,125 @@ export class AponiaFactory {
       {
         rootModule,
         options,
-        reboot: async (rebootOptions) => {
-          const rebound = await bootstrapAponiaApplication(rootModule, rebootOptions);
-          return {
-            nativeApplication: rebound.nativeApplication,
-            logger: rebound.logger,
-            ...(rebound.releaseRequest === undefined
-              ? {}
-              : { releaseRequest: rebound.releaseRequest }),
-            ...(rebound.staticDispatch === undefined
-              ? {}
-              : { staticDispatch: rebound.staticDispatch }),
-          };
-        },
+        reboot: (rebootOptions) => bootstrapAponiaApplication(rootModule, rebootOptions),
       },
       staticDispatch,
     );
+  }
+
+  /**
+   * Prepares one DI container and one optional HTTP mount. The caller may resolve
+   * providers before creating the application; either owner can close the fixture.
+   *
+   * @internal
+   */
+  static prepareApplication(
+    rootModule: ModuleDefinition,
+    logger?: LoggerService,
+  ): {
+    readonly container: AponiaContainer;
+    readonly createApplication: (
+      options: AponiaApplicationOptions,
+      deferInit?: boolean,
+    ) => Promise<AponiaApplication>;
+    readonly close: () => Promise<void>;
+  } {
+    const prepared = prepareApplicationContainer(rootModule, logger);
+    const { container } = prepared;
+    const constructedControllers = new WeakMap<ModuleDefinition, Set<ControllerDefinition>>();
+    let application: AponiaApplication | undefined;
+    let native: ReturnType<typeof createElysiaRoot> | undefined;
+    let lifecycleStarted = false;
+    let deferred = false;
+    let closing: Promise<void> | undefined;
+    let closingFixture: Promise<void> | undefined;
+
+    const close = (closeActiveConnections?: boolean, signal?: string) =>
+      (closing ??= (async () => {
+        const shutdown = readApplicationShutdown(native);
+        if (shutdown !== undefined) {
+          await shutdown(closeActiveConnections, signal);
+          return;
+        }
+        const hooks = {
+          includeController: (controller: ControllerDefinition, module: ModuleDefinition) =>
+            constructedControllers.get(module)?.has(controller) === true,
+          reverseModules: true,
+        };
+        const logger = prepared.logger;
+        await runShutdownHooks(
+          collectLifecycleCalls(container, "beforeApplicationShutdown", hooks),
+          logger,
+          signal,
+        );
+        await runShutdownHooks(collectLifecycleCalls(container, "onModuleDestroy", hooks), logger);
+        await runShutdownHooks(
+          collectLifecycleCalls(container, "onApplicationShutdown", hooks),
+          logger,
+          signal,
+        );
+      })());
+
+    const createFacade = (options: AponiaApplicationOptions) => {
+      native = createElysiaRoot(rootModule, options);
+      prepared.bindNativeApplication(native);
+      let mount: Promise<ApplicationBootstrapResult> | undefined;
+      return new AponiaApplication(native, logger, undefined, {
+        rootModule,
+        options,
+        deferredClose: close,
+        reboot: (mountOptions) =>
+          (mount ??= bootstrapAponiaApplication(rootModule, mountOptions, {
+            prepared,
+            nativeApplication: (native ??= createElysiaRoot(rootModule, mountOptions)),
+            recordConstructedController(module, controller) {
+              let controllers = constructedControllers.get(module);
+              if (controllers === undefined) {
+                controllers = new Set();
+                constructedControllers.set(module, controllers);
+              }
+              controllers.add(controller);
+            },
+            beginLifecycle: () => {
+              lifecycleStarted = true;
+            },
+          }).catch((error: unknown) => {
+            // Before hooks run, retry against a clean native app. Once hooks start,
+            // replaying them could re-open resources on the same singleton.
+            if (!lifecycleStarted) {
+              mount = undefined;
+              native = undefined;
+            }
+            throw error;
+          })),
+      });
+    };
+
+    const createApplication = async (options: AponiaApplicationOptions, deferInit = false) => {
+      if (closing !== undefined || closingFixture !== undefined) {
+        throw new AponiaError("INVALID_CONFIGURATION", "Cannot mount a closed module container.");
+      }
+      const app = (application ??= createFacade(options));
+      if (deferInit) {
+        deferred = true;
+        return app;
+      }
+      try {
+        return await app.init();
+      } catch (error) {
+        // A caller that never received a facade can retry creation with new options.
+        if (!lifecycleStarted && !deferred && application === app) {
+          application = undefined;
+        }
+        throw error;
+      }
+    };
+
+    return Object.freeze({
+      container,
+      createApplication,
+      close: () => (closingFixture ??= application?.close() ?? close()),
+    });
   }
 
   /**

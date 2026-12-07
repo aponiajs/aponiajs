@@ -23,7 +23,7 @@ export interface MountedRoute {
   /** The controller instance, or the request-scoped factory below. */
   readonly instance: unknown;
   /** Resolves the instance for a request-scoped controller, in this request's context. */
-  readonly resolveInstance?: (context: object) => unknown;
+  readonly resolveInstance?: (context: PlatformRouteContext) => unknown;
   /** Guard instances in run order. */
   readonly guards: readonly CanActivate[];
   /** Interceptor instances in run order. */

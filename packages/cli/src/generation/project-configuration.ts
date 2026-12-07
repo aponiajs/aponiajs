@@ -5,6 +5,7 @@ import { scanSourceFiles } from "./file-scanner.ts";
 import type {
   AponiaCliConfiguration,
   GenerateDefaults,
+  LoadedCliConfiguration,
   ResolvedProject,
 } from "../interfaces/cli-configuration.interface.ts";
 import type { FindModuleFileOptions } from "../interfaces/schematic.interface.ts";
@@ -22,7 +23,12 @@ import type { GenerateSchematic } from "../interfaces/command.interface.ts";
  * @throws A plain `Error` when the directory declares no configuration.
  */
 export async function readConfiguration(projectRoot: string): Promise<AponiaCliConfiguration> {
-  const loaded = await loadCliConfiguration(projectRoot);
+  return requireProjectConfiguration(await loadCliConfiguration(projectRoot));
+}
+
+export function requireProjectConfiguration(
+  loaded: LoadedCliConfiguration,
+): AponiaCliConfiguration {
   if (loaded.source === "defaults") {
     throw new Error(
       'Could not find "aponia-cli.json" (or a legacy "aponia.json"). Run the command from an Aponia project root.',
@@ -42,12 +48,20 @@ export function resolveProject(
   configuration: AponiaCliConfiguration,
   requestedProject: string | undefined,
 ): ResolvedProject {
-  if (!requestedProject) {
-    return {};
+  const defaultRoot = configuration.root;
+  const name =
+    requestedProject ??
+    (defaultRoot === undefined
+      ? undefined
+      : Object.entries(configuration.projects ?? {}).find(
+          ([, project]) => project.root === defaultRoot,
+        )?.[0]);
+  if (name === undefined) {
+    return configuration.root === undefined ? {} : { root: configuration.root };
   }
-  const project = configuration.projects?.[requestedProject];
+  const project = configuration.projects?.[name];
   if (!project) {
-    throw new Error(`Unknown project "${requestedProject}" in aponia-cli.json.`);
+    throw new Error(`Unknown project "${name}" in aponia-cli.json.`);
   }
   const fallbackSourceRoot =
     project.root === undefined ? (configuration.sourceRoot ?? "src") : join(project.root, "src");

@@ -7,7 +7,6 @@ import {
   Logger,
   NOOP_LOGGER,
   Reflector,
-  getCatchMetadata,
   getControllerMetadata,
   getWebSocketServerProperties,
   notifySystemLogger,
@@ -15,8 +14,6 @@ import {
   provideValue,
   type CanActivate,
   type ClassToken,
-  type ExceptionFilter,
-  type Interceptor,
   type LoggerService,
   type ModuleDefinition,
   type PipeType,
@@ -73,7 +70,14 @@ import {
 } from "@aponiajs/core";
 import { installShutdownSignalHandlers } from "@aponiajs/common";
 import { createShutdown } from "@aponiajs/core";
-import { resolveClasses, resolveGatewayFilters, resolveGlobal } from "@aponiajs/core";
+import {
+  httpEnhancerResolver,
+  resolveApplicationFilters,
+  resolveApplicationGuards,
+  resolveApplicationInterceptors,
+  resolveGatewayFilters,
+  type ResolvedApplicationFilter,
+} from "@aponiajs/core";
 import { createRequestPipeline } from "@aponiajs/common";
 import { compareRouteSpecificity } from "@aponiajs/common";
 import { mergeGatewayOptions } from "@aponiajs/common";
@@ -606,6 +610,10 @@ function resolveLogger(option: AponiaHttpApplicationOptions["logger"]): LoggerSe
   return option as LoggerService | undefined;
 }
 
+function toKernelFilter(filter: ResolvedApplicationFilter) {
+  return Object.freeze({ instance: filter.instance, exceptions: filter.catch });
+}
+
 export function createBootstrapFactory<TNative>(host: PlatformHost<TNative, unknown>) {
   return Object.freeze({
     /**
@@ -706,43 +714,25 @@ export function createBootstrapFactory<TNative>(host: PlatformHost<TNative, unkn
       host.mountStaticAssets(configured, assets);
     }
 
-    const optionGuards = resolveClasses<CanActivate>(
-      container,
-      container.graph.root,
-      options.guards ?? [],
-    );
-    const optionInterceptors = resolveClasses<Interceptor>(
-      container,
-      container.graph.root,
-      options.interceptors ?? [],
-    );
-    const optionFilters = resolveClasses<ExceptionFilter>(
-      container,
-      container.graph.root,
-      options.filters ?? [],
-    ).map((instance) =>
-      Object.freeze({
-        instance,
-        exceptions: getCatchMetadata(instance.constructor as ClassToken<unknown>),
-      }),
-    );
+    const root = container.graph.root;
     const globalGuards = Object.freeze([
-      ...optionGuards,
-      ...resolveGlobal<CanActivate>(container, APP_GUARD),
+      ...(options.guards ?? []).map((entry) => httpEnhancerResolver.guard(container, root, entry)),
+      ...resolveApplicationGuards(container),
     ]);
     const globalInterceptors = Object.freeze([
-      ...optionInterceptors,
-      ...resolveGlobal<Interceptor>(container, APP_INTERCEPTOR),
-    ]);
-    const globalFilters = Object.freeze([
-      ...optionFilters,
-      ...resolveGlobal<ExceptionFilter>(container, APP_FILTER).map((instance) =>
-        Object.freeze({
-          instance,
-          exceptions: getCatchMetadata(instance.constructor as ClassToken<unknown>),
-        }),
+      ...(options.interceptors ?? []).map((entry) =>
+        httpEnhancerResolver.interceptor(container, root, entry),
       ),
+      ...resolveApplicationInterceptors(container),
     ]);
+    const globalFilters = Object.freeze(
+      [
+        ...(options.filters ?? []).map((entry) =>
+          httpEnhancerResolver.filter(container, root, entry),
+        ),
+        ...resolveApplicationFilters(container),
+      ].map(toKernelFilter),
+    );
     const globalPipes = Object.freeze([
       ...(options.pipes ?? []).map((pipe) => resolveApplicationPipe(pipe, container)),
       ...resolveApplicationPipes(container),
@@ -791,25 +781,29 @@ export function createBootstrapFactory<TNative>(host: PlatformHost<TNative, unkn
               instance,
               ...(requestScoped
                 ? {
-                    resolveInstance: (context: object) =>
-                      container.instantiateController(module, definition, context),
+                    resolveInstance: (context: PlatformRouteContext) =>
+                      container.instantiateController(
+                        module,
+                        definition,
+                        container.httpRequestScope(context),
+                      ),
                   }
                 : {}),
               guards: Object.freeze([
                 ...globalGuards,
-                ...resolveClasses<CanActivate>(container, module, route.enhancers.guards),
+                ...route.enhancers.guards.map((entry) =>
+                  httpEnhancerResolver.guard(container, module, entry),
+                ),
               ]),
               interceptors: Object.freeze([
                 ...globalInterceptors,
-                ...resolveClasses<Interceptor>(container, module, route.enhancers.interceptors),
+                ...route.enhancers.interceptors.map((entry) =>
+                  httpEnhancerResolver.interceptor(container, module, entry),
+                ),
               ]),
               filters: Object.freeze([
-                ...resolveClasses<ExceptionFilter>(container, module, route.enhancers.filters).map(
-                  (filter) =>
-                    Object.freeze({
-                      instance: filter,
-                      exceptions: getCatchMetadata(filter.constructor as ClassToken<unknown>),
-                    }),
+                ...route.enhancers.filters.map((entry) =>
+                  toKernelFilter(httpEnhancerResolver.filter(container, module, entry)),
                 ),
                 ...globalFilters,
               ]),

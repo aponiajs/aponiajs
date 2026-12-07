@@ -326,8 +326,8 @@ options remain the descriptor path.
 
 `APP_GUARD`, `APP_INTERCEPTOR`, `APP_FILTER`, and `APP_PIPE` from
 `@aponiajs/common` declare the same application-wide enhancers from a module's
-providers instead of the factory options. Each token carries one enhancer — a
-class the root module can reach, or an instance — or a list of them in run order:
+providers instead of the factory options. Each registration carries one enhancer
+or an ordered list. Classes resolve in the declaring module:
 
 ```ts
 import { APP_FILTER, APP_GUARD, Module } from "@aponiajs/common";
@@ -343,15 +343,21 @@ import { APP_FILTER, APP_GUARD, Module } from "@aponiajs/common";
 export class AppModule {}
 ```
 
-A token no module provides declares nothing. A class entry resolves through the
-root module exactly as an enhancer named by a decorator does, so an unreachable
-class fails the boot with `MISSING_PROVIDER`. The container registers one
-provider per token in a module, so several `{ provide: APP_GUARD, ... }` entries
-in one module are refused as a duplicate provider — provide an array instead.
+A token no module provides declares nothing. An unreachable class entry fails
+boot with `MISSING_PROVIDER`. Repeated registrations run in module and provider
+declaration order; an array expands where it was declared. A class named in two
+registrations may share one singleton instance, but both registrations run.
+These tokens merge after the factory options and before the controller's own
+declarations.
 
-These tokens merge after the factory options and before every controller's own
-declarations, which is the global position in the order below. A class both the
-options and a token name resolves to one instance and runs once.
+A request-scoped guard can be registered directly with
+`{ provide: APP_GUARD, useClass: AuthGuard, scope: Scope.REQUEST }` (import
+`Scope` from `@aponiajs/common`). Elysia, Hono, and H3 resolve the exact provider
+record in its declaring module for each request, so the guard can inject
+providers that module does not export. A guard that injects a request-scoped
+provider also resolves per request. A scoped guard factory must return at least
+one guard. An empty result refuses the request with `403`. These registrations
+work with or without `RequestContextModule`.
 
 ## Order and precedence
 
@@ -411,13 +417,12 @@ dependencies. An instance passes through as given.
 ## Resolution
 
 An enhancer class named in a decorator, a plan, or an option **must be a declared
-provider** in a module the controller's module can reach. A singleton enhancer
-is resolved once while that controller mounts, never per route. An enhancer that
-is declared request-scoped — or that depends on request-scoped state and so
-bubbles to it — is resolved inside the request it runs for instead; its class is
-still one provider, and its halves are the ones the class declares as methods,
-because a half declared as a class field exists only on an instance that the
-mount cannot build.
+provider** in a module the controller's module can reach. Singleton instances
+are shared across routes. A guard, interceptor, or filter that is request-scoped
+or depends on request-scoped state resolves inside the HTTP request it runs for
+on Elysia, Hono, and H3. The controller and its enhancers share the same
+request scope. The platform calls the interceptor phases present on the
+resolved instance, including phases declared as class fields.
 
 Nest instantiates a guard passed to `@UseGuards()` without it being declared.
 That is not carried: an undeclared class has no place in the module graph, so
@@ -427,8 +432,8 @@ every dependency. A class that is not declared or not reachable fails the mount
 with `MISSING_PROVIDER`, the code the container already raises for an unresolvable
 dependency — before the application can listen.
 
-Global enhancers resolve through the root module, so a class the root cannot
-reach fails the boot the same way.
+Enhancers named in the factory options resolve through the root module, so a
+class the root cannot reach fails boot the same way.
 
 Guards and interceptors apply to HTTP routes. A WebSocket gateway is a class
 provider, not a controller; its handshake guards come from the gateway options,

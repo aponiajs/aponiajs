@@ -1,9 +1,11 @@
 import {
   AponiaError,
+  HttpAdapterHost,
   Logger,
   LOGGER,
   NOOP_LOGGER,
   Reflector,
+  Scope,
   VIEW_ENGINE,
   getDeprecationMetadata,
   getMessagePatternMetadata,
@@ -11,12 +13,16 @@ import {
   joinPaths,
   notifySystemLogger,
   provideClass,
+  provideFactory,
   provideValue,
   type ClassToken,
+  type ControllerDefinition,
   type EnhancerMetadata,
   type LoggerService,
   type MiddlewareConsumer,
+  type ModuleDefinition,
   type MountedRoute,
+  type RouteContext,
   type Token,
   type ViewEngine,
 } from "@aponiajs/common";
@@ -117,6 +123,88 @@ import {
   type MicroserviceRuntime,
 } from "../microservices/microservice-runtime.ts";
 
+export function createElysiaRoot(root: ModuleDefinition, options: AponiaApplicationOptions) {
+  return new Elysia({ abortSignal: false, ...options.elysia, name: root.id });
+}
+
+/** Supplies the boot's predefined providers even when DI is compiled before HTTP exists. */
+export function prepareApplicationContainer(
+  root: ModuleDefinition,
+  logger: LoggerService | undefined,
+  nativeApplication?: AnyElysia,
+) {
+  const containerRef = createApplicationContainerRef();
+  const diagnosticsRef = createBootDiagnosticsRef();
+  const httpAdapterHost =
+    nativeApplication === undefined ? new HttpAdapterHost<AnyElysia>() : undefined;
+  let activeLogger = logger;
+  let injectedLogger = logger ?? NOOP_LOGGER;
+  if (httpAdapterHost !== undefined && logger === undefined) {
+    injectedLogger = Object.freeze<LoggerService>({
+      log: (...args) => activeLogger?.log(...args),
+      fatal: (...args) => activeLogger?.fatal(...args),
+      error: (...args) => activeLogger?.error(...args),
+      warn: (...args) => activeLogger?.warn(...args),
+      debug: (...args) => activeLogger?.debug?.(...args),
+      verbose: (...args) => activeLogger?.verbose?.(...args),
+    });
+  }
+  const container = createContainer(root, [
+    provideValue(APPLICATION_CONTAINER, containerRef),
+    provideValue(BOOT_DIAGNOSTICS, diagnosticsRef),
+    // Keep the compile-time reference usable without caching it for later injections.
+    httpAdapterHost === undefined
+      ? provideValue(LOGGER, injectedLogger)
+      : provideFactory(LOGGER, [], () => injectedLogger, { scope: Scope.TRANSIENT }),
+    provideValue(LazyModuleLoader, new LazyModuleLoader(logger)),
+    provideValue(
+      PLATFORM_ADAPTER_HOST,
+      Object.freeze({
+        platform: "elysia",
+        get nativeApplication() {
+          return nativeApplication;
+        },
+      }),
+    ),
+    providePlatformCapabilities({
+      platform: "elysia",
+      capabilities: ["http", "websockets", "streaming", "multipart", "backgroundWork"],
+    }),
+    provideClass(Reflector, []),
+    httpAdapterHost === undefined
+      ? provideHttpAdapterHost()
+      : provideValue(HttpAdapterHost, httpAdapterHost),
+  ]);
+  containerRef.current = container;
+  return {
+    container,
+    diagnosticsRef,
+    get logger() {
+      return activeLogger;
+    },
+    bindLogger(applicationLogger: LoggerService | undefined) {
+      activeLogger = applicationLogger;
+      injectedLogger = applicationLogger ?? NOOP_LOGGER;
+    },
+    bindNativeApplication(application: AnyElysia) {
+      nativeApplication = application;
+      httpAdapterHost?.setHttpAdapter(application);
+      diagnosticsRef.current = undefined;
+      attachApplicationContainer(application, container);
+    },
+  };
+}
+
+interface PreparedApplicationMount {
+  readonly prepared: ReturnType<typeof prepareApplicationContainer>;
+  readonly nativeApplication: ReturnType<typeof createElysiaRoot>;
+  readonly recordConstructedController: (
+    module: ModuleDefinition,
+    controller: ControllerDefinition,
+  ) => void;
+  readonly beginLifecycle: () => void;
+}
+
 /**
  * Compile and mount one Aponia module graph onto a native Elysia instance.
  *
@@ -125,8 +213,10 @@ import {
 export async function bootstrapAponiaApplication(
   rootModule: AponiaRootModule,
   options: AponiaApplicationOptions | ConfiguredAponiaApplicationOptions<AnyElysia> = {},
+  mount?: PreparedApplicationMount,
 ): Promise<ApplicationBootstrapResult> {
   const logger = createSystemLogger(options.logger);
+  mount?.prepared.bindLogger(logger);
   if (logger !== undefined) {
     notifySystemLogger(logger);
   }
@@ -154,7 +244,9 @@ export async function bootstrapAponiaApplication(
     aponiaVersion,
     logger,
   );
-  const compiledRootModule = await compileModuleInMemoryAsync(rootSelection.rootModule);
+  const compiledRootModule =
+    mount?.prepared.container.graph.root ??
+    (await compileModuleInMemoryAsync(rootSelection.rootModule));
   // Which graph served the application is decided by the shape of the root the
   // selector resolved, never by re-reading the artifact: a descriptor is data
   // the container compiles as it stands, while a class and a dynamic module both
@@ -162,40 +254,15 @@ export async function bootstrapAponiaApplication(
   const graph: "declared" | "decorated" = isModuleDefinition(rootSelection.rootModule)
     ? "declared"
     : "decorated";
-  const lazyModuleLoader = new LazyModuleLoader(logger);
-  // Created before the container so the running platform is injectable from the
-  // first provider: `configureNative` must return the instance it receives, so
-  // the identity this publishes is the one every request reaches.
-  const baseApplication = new Elysia({
-    abortSignal: false,
-    ...options.elysia,
-    name: compiledRootModule.id,
-  });
-  const containerRef = createApplicationContainerRef();
-  const diagnosticsRef = createBootDiagnosticsRef();
-  const container = createContainer(compiledRootModule, [
-    provideValue(APPLICATION_CONTAINER, containerRef),
-    provideValue(BOOT_DIAGNOSTICS, diagnosticsRef),
-    provideValue(LOGGER, logger ?? NOOP_LOGGER),
-    provideValue(LazyModuleLoader, lazyModuleLoader),
-    provideValue(
-      PLATFORM_ADAPTER_HOST,
-      Object.freeze({ platform: "elysia", nativeApplication: baseApplication }),
-    ),
-    providePlatformCapabilities({
-      platform: "elysia",
-      capabilities: ["http", "websockets", "streaming", "multipart", "backgroundWork"],
-    }),
-    provideClass(Reflector, []),
-    provideHttpAdapterHost(),
-  ]);
+  // The native host is injectable before the first provider initializes.
+  const baseApplication = mount?.nativeApplication ?? createElysiaRoot(compiledRootModule, options);
+  const prepared =
+    mount?.prepared ?? prepareApplicationContainer(compiledRootModule, logger, baseApplication);
+  const { container, diagnosticsRef } = prepared;
   // Refused before anything mounts: a registration that needs a capability this
   // platform does not have must not leave a half-mounted application.
   assertPlatformCapabilities(container);
-  containerRef.current = container;
-  // Attached before any package mounts: a platform adapter reads the container
-  // while the boot is still composing, not only once the application is built.
-  attachApplicationContainer(baseApplication, container);
+  prepared.bindNativeApplication(baseApplication);
   // The root may import a module that imports `RequestContextModule` without
   // re-exporting the service — `AuthModule` and `TenantModule` do. Root
   // visibility alone would leave the ambient accessor unset, so a request-scoped
@@ -481,10 +548,15 @@ export async function bootstrapAponiaApplication(
         }
       }
 
+      const resolveInstance = requestScoped
+        ? (context: RouteContext) =>
+            container.instantiateController(module, controller, container.httpRequestScope(context))
+        : undefined;
       const instance = requestScoped
         ? controller.useClass.prototype
         : container.instantiateController(module, controller);
       if (!requestScoped) {
+        mount?.recordConstructedController(module, controller);
         collectMessageHandlers(messageHandlers, controller, instance);
       }
       // Every enhancer this controller's routes declare is resolved here, while
@@ -516,7 +588,7 @@ export async function bootstrapAponiaApplication(
           !requestScoped && options.strictCodegen === true,
           viewRenderer,
           globalPipes,
-          requestScoped ? () => container.instantiateController(module, controller) : undefined,
+          resolveInstance,
           prefix,
           recordMatchedRoutes,
         );
@@ -566,9 +638,7 @@ export async function bootstrapAponiaApplication(
               controller: (controller.useClass ??
                 controller.token) as unknown as MountedRoute["controller"],
               instance,
-              ...(requestScoped
-                ? { resolveInstance: () => container.instantiateController(module, controller) }
-                : {}),
+              ...(resolveInstance === undefined ? {} : { resolveInstance }),
               guards: [...globalEnhancers.guards, ...resolvedRouteEnhancers.guards],
               interceptors: [
                 ...globalEnhancers.interceptors,
@@ -615,6 +685,7 @@ export async function bootstrapAponiaApplication(
   // it. The hooks do not interleave with instantiation: every module's providers
   // and controllers exist before the first hook runs, so what this orders is
   // modules rather than isolating one.
+  mount?.beginLifecycle();
   for (const call of collectLifecycleCalls(container, "onModuleInit", {
     includeController: isElysiaController,
   })) {
@@ -888,7 +959,7 @@ function registerControllerRoutes(
   strictCodegen: boolean,
   viewRenderer: RouteViewRenderer | undefined,
   globalPipes: readonly ResolvedPipe[],
-  instanceResolver?: () => unknown,
+  instanceResolver?: (context: RouteContext) => unknown,
   prefix = "",
   recordMatchedRoutes = false,
 ): ReadonlySet<string | symbol> | undefined {

@@ -1,13 +1,17 @@
 import {
+  APP_GUARD,
   Body,
+  Catch,
   Controller,
   Get,
   Header,
   HttpCode,
   HttpStatus,
+  Inject,
   Injectable,
   Module,
   Post,
+  Scope,
   UseFilters,
   UseGuards,
   UseInterceptors,
@@ -43,6 +47,7 @@ export interface ConformanceDriver extends ConformanceApplication {
 /** Boots one fresh application for one case. */
 export type ConformanceCreate = (
   options?: AponiaHttpApplicationOptions,
+  rootModule?: AponiaRootModule,
 ) => Promise<ConformanceDriver>;
 
 /** One case every platform must pass. */
@@ -194,6 +199,272 @@ class ConformanceModule {
 }
 
 const cases: ConformanceCase[] = [
+  {
+    name: "runs scoped route enhancers with one shared instance per request",
+    async run(create) {
+      @Injectable({ scope: Scope.REQUEST })
+      class RequestState {
+        count = 0;
+      }
+
+      @Injectable()
+      class CountingInterceptor implements Interceptor {
+        constructor(@Inject(RequestState) readonly state: RequestState) {}
+
+        interceptBefore = (): void => {
+          this.state.count += 1;
+        };
+
+        interceptAfter(_context: ExecutionContext, response: unknown): string {
+          return `${String(response)}:${this.state.count}`;
+        }
+      }
+
+      class RecordedError extends Error {}
+
+      @Injectable()
+      @Catch(RecordedError)
+      class CountingFilter implements ExceptionFilter {
+        constructor(@Inject(RequestState) readonly state: RequestState) {}
+
+        catch(): Response {
+          return new Response(String(this.state.count), { status: 599 });
+        }
+      }
+
+      @Controller("scoped")
+      @UseInterceptors(CountingInterceptor)
+      @UseFilters(CountingFilter)
+      class ScopedController {
+        constructor(@Inject(RequestState) readonly state: RequestState) {}
+
+        @Get()
+        plain(): string {
+          return `ok:${this.state.count}`;
+        }
+
+        @Get("recorded")
+        recorded(): never {
+          throw new RecordedError();
+        }
+
+        @Get("unmatched")
+        unmatched(): never {
+          throw new Error("unmatched");
+        }
+      }
+
+      @Module({
+        controllers: [ScopedController],
+        providers: [RequestState, CountingInterceptor, CountingFilter],
+      })
+      class ScopedRouteModule {}
+
+      const app = await create({ logger: false }, ScopedRouteModule);
+      try {
+        const request = new Request("http://localhost/scoped");
+        const [plain, repeated, recorded, unmatched] = await Promise.all([
+          app.handle(request),
+          app.handle(request),
+          app.handle(new Request("http://localhost/scoped/recorded")),
+          app.handle(new Request("http://localhost/scoped/unmatched")),
+        ]);
+        assertEqual(await plain.text(), "ok:1:1", "controller and interceptor share state");
+        assertEqual(await repeated.text(), "ok:1:1", "each dispatch gets its own scope");
+        assertEqual(recorded.status, 599, "matching scoped filter status");
+        assertEqual(await recorded.text(), "1", "filter shares interceptor request state");
+        assertEqual(unmatched.status, 500, "scoped filter preserves @Catch matching");
+      } finally {
+        await app.close();
+      }
+    },
+  },
+  {
+    name: "resolves imported APP_GUARD records in declaration order per request",
+    async run(create) {
+      const checks: string[] = [];
+      const bothStarted = Promise.withResolvers<void>();
+      let instances = 0;
+      let entered = 0;
+
+      @Injectable()
+      class PrivatePolicy {
+        readonly allowed = "allow";
+      }
+
+      @Injectable()
+      class RequestGuard implements CanActivate {
+        #request?: Request;
+
+        constructor(@Inject(PrivatePolicy) readonly policy: PrivatePolicy) {
+          instances += 1;
+        }
+
+        async canActivate(context: ExecutionContext): Promise<boolean> {
+          const { request } = context.getContext();
+          this.#request = request;
+          const decision = request.headers.get("x-decision");
+          checks.push(`request:${decision}`);
+          entered += 1;
+          if (entered === 2) {
+            bothStarted.resolve();
+          }
+          await bothStarted.promise;
+          return this.#request === request && decision === this.policy.allowed;
+        }
+      }
+
+      @Injectable({ scope: Scope.REQUEST })
+      class RequestPolicy {}
+
+      @Injectable()
+      class FinalGuard implements CanActivate {
+        canActivate(context: ExecutionContext): boolean {
+          checks.push(`last:${context.getContext().request.headers.get("x-decision")}`);
+          return true;
+        }
+      }
+
+      @Module({
+        providers: [
+          PrivatePolicy,
+          RequestPolicy,
+          FinalGuard,
+          {
+            provide: APP_GUARD,
+            useValue: [
+              {
+                canActivate(context: ExecutionContext): boolean {
+                  checks.push(`first:${context.getContext().request.headers.get("x-decision")}`);
+                  return true;
+                },
+              },
+            ],
+          },
+          { provide: APP_GUARD, useClass: RequestGuard, scope: Scope.REQUEST },
+          {
+            provide: APP_GUARD,
+            inject: [RequestPolicy],
+            useFactory: () => [FinalGuard],
+          },
+        ],
+      })
+      class AccessModule {}
+
+      @Injectable({ scope: Scope.REQUEST })
+      @Controller("guarded")
+      class GuardedController {
+        @Get()
+        plain(): string {
+          return "ok";
+        }
+      }
+
+      @Module({ imports: [AccessModule], controllers: [GuardedController] })
+      class ScopedGuardModule {}
+
+      const app = await create({ logger: false }, ScopedGuardModule);
+      try {
+        assertEqual(instances, 0, "guard instances at boot");
+        const request = (decision: string): Request =>
+          new Request("http://localhost/guarded", { headers: { "x-decision": decision } });
+        const [allowed, denied] = await Promise.all([
+          app.handle(request("allow")),
+          app.handle(request("deny")),
+        ]);
+        assertEqual(allowed.status, 200, "guarded success");
+        assertEqual(denied.status, 403, "guarded refusal");
+        assertEqual(instances, 2, "guard instances across requests");
+        for (const decision of ["allow", "deny"]) {
+          assertDeepEqual(
+            checks.filter((check) => check.endsWith(`:${decision}`)),
+            decision === "allow"
+              ? ["first:allow", "request:allow", "last:allow"]
+              : ["first:deny", "request:deny"],
+            "ordered guard occurrences",
+          );
+        }
+      } finally {
+        await app.close();
+      }
+    },
+  },
+  {
+    name: "refuses a request when a scoped guard factory returns no guards",
+    async run(create) {
+      @Controller("guard-factory")
+      class GuardFactoryController {
+        @Get()
+        plain(): string {
+          return "ok";
+        }
+      }
+
+      for (const binding of [undefined, []] as const) {
+        @Module({
+          controllers: [GuardFactoryController],
+          providers: [{ provide: APP_GUARD, scope: Scope.REQUEST, useFactory: () => binding }],
+        })
+        class GuardFactoryModule {}
+
+        const app = await create({ logger: false }, GuardFactoryModule);
+        try {
+          const response = await app.handle(new Request("http://localhost/guard-factory"));
+          assertEqual(response.status, 403, "a scoped guard factory requires a decision");
+        } finally {
+          await app.close();
+        }
+      }
+    },
+  },
+  {
+    name: "uses the exception types of a filter supplied by a provider",
+    async run(create) {
+      class RecordedError extends Error {}
+      class FilterToken {}
+
+      @Catch(RecordedError)
+      class TypedFilter implements ExceptionFilter {
+        catch(): Response {
+          return new Response("caught", { status: 599 });
+        }
+      }
+
+      @Controller("typed-filter")
+      @UseFilters(FilterToken)
+      class TypedFilterController {
+        @Get("recorded")
+        recorded(): never {
+          throw new RecordedError();
+        }
+
+        @Get("unmatched")
+        unmatched(): never {
+          throw new Error("unmatched");
+        }
+      }
+
+      for (const scope of [Scope.DEFAULT, Scope.REQUEST]) {
+        @Module({
+          controllers: [TypedFilterController],
+          providers: [{ provide: FilterToken, useFactory: () => new TypedFilter(), scope }],
+        })
+        class TypedFilterModule {}
+
+        const app = await create({ logger: false }, TypedFilterModule);
+        try {
+          const [recorded, unmatched] = await Promise.all([
+            app.handle(new Request("http://localhost/typed-filter/recorded")),
+            app.handle(new Request("http://localhost/typed-filter/unmatched")),
+          ]);
+          assertEqual(recorded.status, 599, "the filter answers its declared exception");
+          assertEqual(unmatched.status, 500, "the filter declines other exceptions");
+        } finally {
+          await app.close();
+        }
+      }
+    },
+  },
   {
     name: "answers a plain route with 200 and its body",
     async run(create) {
@@ -478,8 +749,8 @@ export type ConformanceBoot = (
  * @returns The factory the cases call.
  */
 export function conformanceCreate(boot: ConformanceBoot): ConformanceCreate {
-  return async (options) => {
-    const application = await boot(ConformanceModule, options);
+  return async (options, rootModule = ConformanceModule) => {
+    const application = await boot(rootModule, options);
     return {
       name: "platform",
       handle: async (request) => await application.handle(request),

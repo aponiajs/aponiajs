@@ -2980,6 +2980,10 @@
           "kind": "type"
         },
         {
+          "name": "httpEnhancerResolver",
+          "kind": "value"
+        },
+        {
           "name": "INQUIRER",
           "kind": "value"
         },

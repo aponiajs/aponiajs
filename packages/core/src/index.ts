@@ -42,6 +42,7 @@ export { isValidRequestId, resolveRequestId } from "./request-context/request-co
 export { locateRequestContext } from "./request-context/request-context-locator.ts";
 export {
   collectApplicationEnhancerEntries,
+  httpEnhancerResolver,
   resolveApplicationEnhancer,
   resolveApplicationFilters,
   resolveApplicationGuards,

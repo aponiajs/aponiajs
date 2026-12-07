@@ -45,6 +45,10 @@ owns it.
   pass before the wrapper is returned.
   `configureNative` must return the instance it receives. The application's own
   enhancer declarations resolve between the first pass and the controller loop.
+  The internal `AponiaFactory.prepareApplication` seam gives a caller one compiled
+  container before the HTTP mount. It mounts eagerly by default and lets a caller
+  defer mounting until `init()`, `handle()`, or `listen()` to configure the surface
+  first. The native host is bound to that mount and both handles share shutdown.
 - `AponiaFactory.createApplicationContext` boots the provider graph without a
   listener or controller mount. It runs provider lifecycle hooks and owns the
   same shutdown order; `collectLifecycleCalls(..., false)` is the provider-only
@@ -198,8 +202,10 @@ owns it.
   declare the same token more than once, and every registration runs. A class
   entry resolves in its declaring module; there is no `Reflect.construct`
   fallback, so a class no module provides fails the boot with
-  `MISSING_PROVIDER`. Reading an `APP_*` token through `application.get` or
-  `ModuleRef.get` refuses with `MISSING_PROVIDER` and `pseudoProvider: true`.
+  `MISSING_PROVIDER`. A request-scoped `APP_GUARD` provider record is resolved
+  in the current HTTP request rather than at boot. Reading an `APP_*` token
+  through `application.get` or `ModuleRef.get` refuses with `MISSING_PROVIDER`
+  and `pseudoProvider: true`.
 - `AponiaApplication` carries the Nest surface: `useGlobalGuards`,
   `useGlobalInterceptors`, `useGlobalPipes`, `useGlobalFilters`, `enableCors`,
   `useSecurityHeaders`, `setGlobalPrefix`, `enableVersioning`,
@@ -232,11 +238,11 @@ owns it.
 - An enhancer named by a decorator, a declared plan, or an option is resolved as
   a provider while its controller mounts — once per distinct class, never per
   route or per request — and a request-scoped enhancer is resolved inside the
-  request it runs for, behind a forwarder the mount builds when the resolution
-  reports `MISSING_REQUEST_CONTEXT`. A request-scoped interceptor states its
-  halves as methods; a field-declared half exists only on an instance. A class
-  the graph cannot reach fails the mount with `MISSING_PROVIDER` rather than
-  leaving a route quietly unguarded, unwrapped, or unfiltered.
+  request it runs for, behind a forwarder built by the shared core resolver.
+  The controller and its request-scoped enhancers share one scope, with or without
+  `RequestContextModule`. A request-scoped interceptor can declare phases as
+  methods or class fields. A class the graph cannot reach fails the mount with
+  `MISSING_PROVIDER` before the route is registered.
 - Every route the platform mounts from a compiled plan carries the default
   Problem Details mapping last in its own `error` array, behind the filters it
   declares, so the array reads `[...method, ...controller, ...global, default]`;

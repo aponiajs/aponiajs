@@ -7,9 +7,8 @@ specific to this package.
 
 The test kit: a boot with sane defaults and a teardown a case can rely on, a
 provider override that rewrites the compiled graph, the `handle`-first assertion
-path, and the port a WebSocket case genuinely needs. It depends on `common` and
-`platform-elysia`, with `elysia` as a peer, and it is a leaf — nothing in the
-framework depends on it.
+path, and the port a WebSocket case genuinely needs. It depends on `common`,
+`core`, and `platform-elysia`, with `elysia` as a peer.
 
 | Domain         | Owns                                                                                                                    |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -29,9 +28,9 @@ name one rewrite is a second contract to keep. Type-only contracts live in
   platform.** `compileRootModule` (already exported from
   `@aponiajs/platform-elysia`) produces the tree, `applyProviderOverrides`
   substitutes the provider record for each overridden token, and the rewritten
-  root travels to `AponiaFactory.create`, which compiles it as it would compile a
-  descriptor an application wrote. Nothing in `packages/platform-elysia` knows
-  this package exists, and nothing in it needed a seam added. A guard,
+  root is consumed without further changes by either `AponiaFactory.create` or
+  `AponiaFactory.prepareApplication`. The platform knows nothing about the
+  override. A guard,
   interceptor, or filter override is that same provider rewrite under another
   name. A route-level pipe class is the one enhancer the platform constructs
   directly rather than resolving, so `overridePipe` rewrites the compiled route
@@ -54,7 +53,7 @@ name one rewrite is a second contract to keep. Type-only contracts live in
   `DUPLICATE_MODULE` — a boot that fails for a reason the application never
   stated. `src/overrides/provider-overrides.spec.ts` boots a diamond, so removing the
   memo is a failing test rather than a rare crash.
-- **`compile()` with nothing overridden hands the root straight to the factory.**
+- **`createTestApplication(...).compile()` with nothing overridden hands the root straight to the factory.**
   A boot with no overrides has no graph to rewrite, and rewriting it anyway would
   change what the boot reports: a descriptor root reports `graph: "declared"` and
   a class root reports `"decorated"`, so compiling every root unconditionally
@@ -94,6 +93,13 @@ name one rewrite is a second contract to keep. Type-only contracts live in
   `close()`, and `Symbol.asyncDispose` from this wrapper instead. Provider
   overrides stay the Elysia builder's, because its rewrite compiles through
   `@aponiajs/platform-elysia`'s lowering.
+- **A `TestingModule` and its application share one container.** `compile()`
+  initializes the overridden provider graph, and `createAponiaApplication()`
+  uses the platform's prepared mount without constructing another graph.
+  Creation mounts routes and runs startup hooks by default. With `deferInit: true`,
+  `app.init()` or the first `handle()` or `listen()` mounts the configured app.
+  Both close handles join the same teardown. Both lanes check factory override
+  identity and lifecycle across the module, a route, and the application facade.
 - **`close()` is idempotent and `Symbol.asyncDispose` is the same call.** A test
   that opened a listener must not be able to leak it, whether it closed in a
   `finally` or fell out of an `await using` scope on a throw. The shutdown hooks

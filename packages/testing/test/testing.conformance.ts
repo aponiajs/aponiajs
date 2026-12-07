@@ -3,9 +3,12 @@ import {
   Controller,
   Get,
   Inject,
+  LOGGER,
   Module,
   createToken,
+  provideFactory,
   provideValue,
+  type LoggerService,
   type ModuleImport,
 } from "@aponiajs/common";
 import { AponiaFactory, getApplicationDiagnostics } from "@aponiajs/platform-elysia";
@@ -189,21 +192,109 @@ test("boots as the factory does when nothing is overridden, and closes twice", a
   expect(assertions).toHaveLength(1);
 });
 
-test("the Vite+ lane creates testing module and resolves providers with overrides", async () => {
+test("a Vite+ testing module and its app use and close the same compiled singleton", async () => {
+  const hooks: string[] = [];
+  let factories = 0;
   const moduleRef = await Test.createTestingModule({
     controllers: [ConformanceController],
     providers: [provideValue(CONFORMANCE_GREETER, { greet: () => "conformance-real" })],
   })
     .overrideProvider(CONFORMANCE_GREETER)
-    .useValue({ greet: (name: string) => `conformance-mock-${name}` })
+    .useFactory(() => {
+      factories++;
+      return {
+        greet: (name: string) => `conformance-mock-${name}-${hooks.join(",")}`,
+        onModuleInit: () => hooks.push("init"),
+        onApplicationBootstrap: () => hooks.push("bootstrap"),
+        onModuleDestroy: () => hooks.push("destroy"),
+      };
+    })
     .compile();
 
   const greeter = moduleRef.get(CONFORMANCE_GREETER);
-  expect(greeter.greet("VitePlus")).toBe("conformance-mock-VitePlus");
+  expect(hooks).toEqual([]);
+  const app = await moduleRef.createAponiaApplication({ prefix: "/api" });
+  try {
+    expect(app.get(CONFORMANCE_GREETER)).toBe(greeter);
+    expect(hooks).toEqual(["init", "bootstrap"]);
 
-  const app = await moduleRef.createAponiaApplication();
-  const res = await app.handle(new Request("http://localhost/greeting"));
-  expect(await res.text()).toBe("conformance-mock-Ada");
+    const res = await app
+      .getNativeApplication()
+      .handle(new Request("http://localhost/api/greeting"));
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("conformance-mock-Ada-init,bootstrap");
+    expect(await app.init()).toBe(app);
+    expect(app.get(CONFORMANCE_GREETER)).toBe(greeter);
+    expect(factories).toBe(1);
+  } finally {
+    await moduleRef.close();
+    await app.close();
+  }
+  expect(hooks).toEqual(["init", "bootstrap", "destroy"]);
+});
 
+test("a deferred Vite+ testing application uses surface options on its first handle", async () => {
+  const moduleRef = await Test.createTestingModule({
+    controllers: [ConformanceController],
+    providers: [provideValue(CONFORMANCE_GREETER, { greet: () => "deferred" })],
+  }).compile();
+  try {
+    const app = await moduleRef.createAponiaApplication({ deferInit: true });
+    app.setGlobalPrefix("/api");
+    const response = await app.handle(new Request("http://localhost/api/greeting"));
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("deferred");
+  } finally {
+    await moduleRef.close();
+  }
+});
+
+test("a Vite+ testing module destroys only controllers constructed before a mount error", async () => {
+  const events: string[] = [];
+  const failure = new Error("controller failed");
+  @Controller("/opened")
+  class OpenedController {
+    onModuleDestroy() {
+      events.push("destroyed");
+    }
+  }
+  @Controller("/broken")
+  class BrokenController {
+    constructor() {
+      events.push("failed");
+      throw failure;
+    }
+  }
+  const moduleRef = await Test.createTestingModule({
+    controllers: [OpenedController, BrokenController],
+  }).compile();
+  await expect(moduleRef.createAponiaApplication()).rejects.toBe(failure);
   await moduleRef.close();
+  expect(events).toEqual(["failed", "destroyed"]);
+});
+
+test("a Vite+ testing application adopts its logger without replacing compiled providers", async () => {
+  const lines: unknown[] = [];
+  const logger: LoggerService = {
+    log: (message) => {
+      lines.push(message);
+    },
+    fatal() {},
+    error() {},
+    warn() {},
+  };
+  const token = createToken<{ logger: LoggerService }>("compiled.logger");
+  const moduleRef = await Test.createTestingModule({
+    providers: [provideFactory(token, [LOGGER], (injectedLogger) => ({ logger: injectedLogger }))],
+  }).compile();
+  const provider = moduleRef.get(token);
+  try {
+    const app = await moduleRef.createAponiaApplication({ logger });
+    expect(app.get(LOGGER)).toBe(logger);
+    expect(app.get(token)).toBe(provider);
+    provider.logger.log("same provider");
+    expect(lines).toContain("same provider");
+  } finally {
+    await moduleRef.close();
+  }
 });

@@ -54,7 +54,13 @@ describe("Nest CLI surface", () => {
         cwd: root,
       });
       expect(code).toBe(0);
-      expect(spawn.mock.calls[0]?.[0]).toEqual(["bun", "--watch", "--inspect", "src/app.ts"]);
+      expect(spawn.mock.calls[0]?.[0]).toEqual([
+        "bun",
+        "--watch",
+        "--inspect",
+        "--",
+        join(root, "src/app.ts"),
+      ]);
     } finally {
       spawn.mockRestore();
     }
@@ -75,7 +81,7 @@ describe("Nest CLI surface", () => {
         cwd: root,
       });
       expect(code).toBe(0);
-      expect(spawn.mock.calls[0]?.[0]).toEqual(["bun", "src/main.ts"]);
+      expect(spawn.mock.calls[0]?.[0]).toEqual(["bun", "--", join(root, "src/main.ts")]);
       expect(spawn.mock.calls[0]?.[1]).toMatchObject({ cwd: root });
     } finally {
       spawn.mockRestore();
@@ -112,7 +118,7 @@ describe("Nest CLI surface", () => {
         cwd: root,
       });
       expect(code).toBe(0);
-      expect(spawn.mock.calls[0]?.[0]).toEqual(["bun", "src/main.ts"]);
+      expect(spawn.mock.calls[0]?.[0]).toEqual(["bun", "--", join(root, "apps/api/src/main.ts")]);
       expect(spawn.mock.calls[0]?.[1]).toMatchObject({ cwd: join(root, "apps/api") });
     } finally {
       spawn.mockRestore();

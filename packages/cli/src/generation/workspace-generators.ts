@@ -1,10 +1,9 @@
-import { mkdir, readdir, rm } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import { constantCase } from "change-case";
 import { join } from "node:path";
 import { aponiaVersion } from "../version.ts";
 import type { ComponentNames } from "../interfaces/component-names.interface.ts";
 import { createAgentGuideLinks, createFile, writePendingFiles } from "./file-writer.ts";
-import { generateProject } from "./project-generator.ts";
 import type {
   GenerateSchematicOptions,
   GenerateSchematicResult,
@@ -13,129 +12,6 @@ import type {
 
 /** The package a generator writes: a Nest-style module library or a plugin. */
 type PackageKind = "module" | "plugin";
-
-export async function generateApplication(
-  projectRoot: string,
-  name: string,
-  options: GenerateSchematicOptions,
-): Promise<GenerateSchematicResult> {
-  const appsDirectory = join(projectRoot, "apps");
-  if (!options.dryRun) {
-    await mkdir(appsDirectory, { recursive: true });
-  }
-  const result = await generateProject({
-    name,
-    cwd: appsDirectory,
-    dryRun: options.dryRun,
-    skipInstall: true,
-    skipGit: true,
-    skipSkills: true,
-    type: "bun",
-    testRunner: "bun",
-    strict: options.strict ?? true,
-  });
-
-  const files = result.files.map((file) => toAppFile(file));
-  if (!options.dryRun) {
-    await renameAppTsconfig(projectRoot, join(appsDirectory, name));
-    await registerWorkspaceProject(projectRoot, name, "application");
-  }
-  return {
-    dryRun: options.dryRun,
-    changes: files.map((file) => ({ kind: "CREATE", path: join("apps", name, file) })),
-  };
-}
-
-function toAppFile(file: string): string {
-  return file === "tsconfig.json" ? "tsconfig.app.json" : file;
-}
-
-async function renameAppTsconfig(projectRoot: string, appDirectory: string): Promise<void> {
-  const source = Bun.file(join(appDirectory, "tsconfig.json"));
-  if (!(await source.exists())) {
-    return;
-  }
-  const rootTsconfigExists = await Bun.file(join(projectRoot, "tsconfig.json")).exists();
-  const content = await source.text();
-  await Bun.write(
-    join(appDirectory, "tsconfig.app.json"),
-    rootTsconfigExists ? content.replace(/^\{/, `{\n  "extends": "../../tsconfig.json",`) : content,
-  );
-  await rm(join(appDirectory, "tsconfig.json"), { force: true });
-  const buildFile = Bun.file(join(appDirectory, "tsconfig.build.json"));
-  if (await buildFile.exists()) {
-    await Bun.write(
-      join(appDirectory, "tsconfig.build.json"),
-      (await buildFile.text()).replace(
-        '"extends": "./tsconfig.json"',
-        '"extends": "./tsconfig.app.json"',
-      ),
-    );
-  }
-}
-
-async function ensureWorkspaceRoot(projectRoot: string, workspaceGlob: string): Promise<void> {
-  const tsconfigPath = join(projectRoot, "tsconfig.json");
-  if (!(await Bun.file(tsconfigPath).exists())) {
-    await Bun.write(tsconfigPath, `${JSON.stringify({ compilerOptions: {} }, undefined, 2)}\n`);
-  }
-
-  const manifestPath = join(projectRoot, "package.json");
-  const manifestFile = Bun.file(manifestPath);
-  const manifest = (await manifestFile.exists())
-    ? ((await manifestFile.json()) as {
-        readonly workspaces?: readonly string[];
-        readonly [key: string]: unknown;
-      })
-    : { name: "workspace", private: true, type: "module" };
-  const workspaces = [...new Set([...(manifest.workspaces ?? []), workspaceGlob])].toSorted();
-  await Bun.write(manifestPath, `${JSON.stringify({ ...manifest, workspaces }, undefined, 2)}\n`);
-}
-
-async function registerWorkspaceProject(
-  projectRoot: string,
-  name: string,
-  type: "application" | "library",
-): Promise<void> {
-  await ensureWorkspaceRoot(projectRoot, `${type === "application" ? "apps" : "libs"}/*`);
-  const configurationPath = join(projectRoot, "aponia-cli.json");
-  const configurationFile = Bun.file(configurationPath);
-  const configuration = (await configurationFile.exists())
-    ? ((await configurationFile.json()) as Record<string, unknown>)
-    : {
-        collection: "@aponiajs/schematics",
-        sourceRoot: "src",
-        entryFile: "main",
-        language: "ts",
-        compilerOptions: { deleteOutDir: true },
-      };
-  const projects = (configuration.projects as Record<string, unknown> | undefined) ?? {};
-  const root = `${type === "application" ? "apps" : "libs"}/${name}`;
-  const entryFile = type === "application" ? "main" : "index";
-  const tsConfigPath =
-    type === "application" ? `${root}/tsconfig.app.json` : `${root}/tsconfig.lib.json`;
-  await Bun.write(
-    configurationPath,
-    `${JSON.stringify(
-      {
-        ...configuration,
-        monorepo: true,
-        projects: {
-          ...projects,
-          [name]: {
-            type,
-            root,
-            entryFile,
-            sourceRoot: `${root}/src`,
-            compilerOptions: { tsConfigPath },
-          },
-        },
-      },
-      undefined,
-      2,
-    )}\n`,
-  );
-}
 
 export async function generateLibrary(
   projectRoot: string,

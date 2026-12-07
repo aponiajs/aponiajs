@@ -14,7 +14,11 @@ function applyForbiddenStatus(context: RouteContext): void {
   }
 }
 
-function extractForbiddenResponse(context: RouteContext, forbiddenResponse: unknown): unknown {
+/** Applies the guard refusal settings and copies the response template. */
+export function extractForbiddenResponse(
+  context: RouteContext,
+  forbiddenResponse: unknown,
+): unknown {
   applyForbiddenStatus(context);
   return forbiddenResponse instanceof Response ? forbiddenResponse.clone() : forbiddenResponse;
 }

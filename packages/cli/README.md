@@ -88,8 +88,19 @@ The generate command supports the Aponia schematic catalog: application, sub-app
 (`app`), library, configuration, upgrade, plugin, mcp, class, controller,
 decorator, filter, gateway, guard, interface, interceptor, middleware, module,
 pipe, provider, resolver, resource, and service. Nest aliases are supported, and
-`router`, `routers`, and `route` map to Aponia controllers. `--collection`
-resolves a package's `collection.json`.
+`router`, `routers`, and `route` map to Aponia controllers. A custom `collection`
+in `aponia-cli.json` selects its schematic factory unless `--collection` overrides
+it. Generation executes code from the locally resolved collection; use it in a
+trusted workspace. The configured default `@aponiajs/schematics` keeps the CLI's
+native templates;
+explicitly passing `--collection @aponiajs/schematics` uses the package's
+Nest-compatible factories.
+
+The first built-in `aponia generate app <name>` moves the original application
+under `apps/<original>/`, creates `apps/<name>/`, and registers both. The
+original stays the default, and the root keeps its package dependencies,
+Bun configuration, and starter commands. Use `--dry-run` to preview the move
+or `--project <name>` to target a different app in later commands.
 
 Generated controllers, providers, services, modules, resources, gateways,
 guards, interceptors, pipes, middleware, and filters are registered in the nearest Aponia module

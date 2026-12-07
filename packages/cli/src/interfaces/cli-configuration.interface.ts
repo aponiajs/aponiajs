@@ -151,6 +151,8 @@ export interface AponiaCliConfiguration {
   readonly language?: string;
   /** The schematic collection the CLI reads. */
   readonly collection?: string;
+  /** The default application's root, relative to the workspace. */
+  readonly root?: string;
   /** The source root generation reads and writes. */
   readonly sourceRoot?: string;
   /** The entry file a project builds and starts. */

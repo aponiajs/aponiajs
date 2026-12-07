@@ -14,7 +14,9 @@ The Aponia dependency injection and module runtime:
 - value, factory, class, and alias providers;
 - full provider lifetimes (`Scope.DEFAULT`, `Scope.REQUEST`, `Scope.TRANSIENT`);
 - circular dependency resolution via `forwardRef()`;
-- stable diagnostics for invalid graphs, dependency cycles, and scope hierarchy.
+- stable diagnostics for invalid graphs, dependency cycles, and scope hierarchy;
+- shared HTTP enhancer resolution, including request-scoped `APP_GUARD`
+  registrations resolved in the module that declares them.
 
 Most HTTP applications receive this package through
 `@aponiajs/platform-elysia`. Install it directly when building a platform

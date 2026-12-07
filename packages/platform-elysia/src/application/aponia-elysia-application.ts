@@ -18,7 +18,11 @@ import {
   mergeApplicationSurfaceOptions,
   type AponiaApplicationSurfaceConfig,
 } from "@aponiajs/common";
-import { readApplicationShutdown, type StaticDispatchTable } from "@aponiajs/core";
+import {
+  readApplicationShutdown,
+  type ApplicationShutdown,
+  type StaticDispatchTable,
+} from "@aponiajs/core";
 import { installShutdownSignalHandlers } from "./shutdown-signals.ts";
 
 /**
@@ -41,6 +45,7 @@ export interface AponiaApplicationBoot {
   readonly rootModule: unknown;
   readonly options: AponiaApplicationOptions;
   readonly reboot: ApplicationReboot;
+  readonly deferredClose?: ApplicationShutdown;
 }
 
 /**
@@ -65,6 +70,8 @@ export class AponiaApplication<TNativeApplication extends AnyElysia = Elysia> {
   readonly #boot: AponiaApplicationBoot | undefined;
   readonly #surface: AponiaApplicationSurfaceConfig = createApplicationSurfaceConfig();
   #applied = false;
+  #initializing: Promise<this> | undefined;
+  #closing: Promise<void> | undefined;
   /**
    * Whether this application already owns the process's stop signals.
    *
@@ -292,10 +299,14 @@ export class AponiaApplication<TNativeApplication extends AnyElysia = Elysia> {
    * @returns This application, ready to serve.
    */
   async init(): Promise<this> {
-    if (this.#applied || !this.#surface.enabled) {
+    if (this.#closing !== undefined) {
+      throw new AponiaError("INVALID_CONFIGURATION", "Cannot initialize a closed application.");
+    }
+    if (this.#applied || (!this.#surface.enabled && this.#boot?.deferredClose === undefined)) {
       return this;
     }
-    if (this.#boot === undefined) {
+    const boot = this.#boot;
+    if (boot === undefined) {
       throw new AponiaError(
         "INVALID_CONFIGURATION",
         "This application was not produced by AponiaFactory.create, so it has no root module to reconfigure.",
@@ -303,17 +314,22 @@ export class AponiaApplication<TNativeApplication extends AnyElysia = Elysia> {
       );
     }
 
-    const rebound = await this.#boot.reboot(
-      mergeApplicationSurfaceOptions(this.#boot.options, this.#surface),
-    );
-    this.#nativeApplication = rebound.nativeApplication as TNativeApplication;
-    this.#logger = rebound.logger;
-    this.#releaseRequest = rebound.releaseRequest;
-    this.#staticDispatch = rebound.staticDispatch;
-    this.#applied = true;
-    // A new native instance means the stop signals belong to the old one.
-    this.#shutdownSignalsInstalled = false;
-    return this;
+    this.#initializing ??= boot
+      .reboot(mergeApplicationSurfaceOptions(boot.options, this.#surface))
+      .then((rebound) => {
+        this.#nativeApplication = rebound.nativeApplication as TNativeApplication;
+        this.#logger = rebound.logger;
+        this.#releaseRequest = rebound.releaseRequest;
+        this.#staticDispatch = rebound.staticDispatch;
+        this.#applied = true;
+        // A new native instance means the stop signals belong to the old one.
+        this.#shutdownSignalsInstalled = false;
+        return this;
+      })
+      .finally(() => {
+        this.#initializing = undefined;
+      });
+    return this.#initializing;
   }
 
   /**
@@ -328,6 +344,12 @@ export class AponiaApplication<TNativeApplication extends AnyElysia = Elysia> {
    * ```
    */
   handle(request: Request): Response | Promise<Response> {
+    if (
+      this.#boot?.deferredClose !== undefined &&
+      (!this.#applied || this.#closing !== undefined)
+    ) {
+      return this.init().then(() => this.handle(request));
+    }
     if (this.#staticDispatch !== undefined) {
       const fast = this.#staticDispatch.dispatch(request);
       if (fast !== undefined) {
@@ -369,6 +391,9 @@ export class AponiaApplication<TNativeApplication extends AnyElysia = Elysia> {
    */
   async listen(port: number, options: AponiaListenOptions = {}): Promise<this> {
     try {
+      if (this.#boot?.deferredClose !== undefined) {
+        await this.init();
+      }
       this.#nativeApplication.listen(port);
       await this.#nativeApplication.modules;
       this.#logger?.log("Aponia application successfully started", "AponiaApplication");
@@ -402,6 +427,16 @@ export class AponiaApplication<TNativeApplication extends AnyElysia = Elysia> {
   }
 
   async close(closeActiveConnections = true, signal?: string): Promise<void> {
+    const deferredClose = this.#boot?.deferredClose;
+    if (deferredClose !== undefined) {
+      this.#closing ??= (async () => {
+        // A failed mount still leaves a compiled container to close.
+        await this.#initializing?.catch(() => undefined);
+        await deferredClose(closeActiveConnections, signal);
+      })();
+      return this.#closing;
+    }
+
     // A boot attaches the plan; an application no boot produced has none, and
     // keeps the behaviour this method had before the seam existed.
     const shutdown = readApplicationShutdown(this.#nativeApplication);

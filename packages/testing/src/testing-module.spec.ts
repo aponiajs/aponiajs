@@ -3,12 +3,17 @@ import {
   Controller,
   createToken,
   Get,
+  HttpAdapterHost,
   Inject,
   Injectable,
+  LOGGER,
   Module,
+  provideFactory,
   provideValue,
   Scope,
+  type LoggerService,
 } from "@aponiajs/common";
+import { Elysia } from "elysia";
 import { Test } from "./index.ts";
 
 const DATABASE_TOKEN = createToken<DatabaseService>("test.database");
@@ -181,25 +186,264 @@ describe("Test.createTestingModule", () => {
     expect(r1A).not.toBe(r2);
   });
 
-  test("boots complete HTTP application via createAponiaApplication() with overrides intact", async () => {
-    const mockDb: DatabaseService = {
-      query: () => ["http-mock-user"],
-    };
-
-    const moduleRef = await Test.createTestingModule({
-      imports: [UsersModule],
-    })
+  test("mounts the compiled singleton and shares startup and teardown between the module and app", async () => {
+    const hooks: string[] = [];
+    let factories = 0;
+    const moduleRef = await Test.createTestingModule({ imports: [UsersModule] })
       .overrideProvider(DATABASE_TOKEN)
-      .useValue(mockDb)
+      .useFactory(() => {
+        factories++;
+        const names = ["first"];
+        return {
+          query: () => names,
+          async onModuleInit() {
+            hooks.push("init");
+          },
+          onApplicationBootstrap() {
+            hooks.push("bootstrap");
+          },
+          beforeApplicationShutdown() {
+            hooks.push("beforeShutdown");
+          },
+          onModuleDestroy() {
+            hooks.push("destroy");
+          },
+          onApplicationShutdown() {
+            hooks.push("shutdown");
+          },
+        };
+      })
       .compile();
 
-    const app = await moduleRef.createAponiaApplication();
-    const response = await app.handle(new Request("http://localhost/users"));
+    const users = moduleRef.get(UsersService);
+    users.getUsers().push("same-instance");
+    expect(hooks).toEqual([]);
+    const options = { prefix: "/api", elysia: { precompile: false } } as const;
+    const [app, sameApp] = await Promise.all([
+      moduleRef.createAponiaApplication(options),
+      moduleRef.createAponiaApplication(options),
+    ]);
+    try {
+      expect(sameApp).toBe(app);
+      expect(app.get(UsersService)).toBe(users);
+      expect(factories).toBe(1);
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual(["http-mock-user"]);
+      const request = () => new Request("http://localhost/api/users");
+      const native = app.getNativeApplication();
+      const direct = await native.handle(request());
+      expect(direct.status).toBe(200);
+      expect(await direct.json()).toEqual(["first", "same-instance"]);
+      expect(hooks).toEqual(["init", "bootstrap"]);
+      await Promise.all([app.init(), app.init()]);
+      expect(app.getNativeApplication()).toBe(native);
+      expect(await (await app.handle(request())).json()).toEqual(["first", "same-instance"]);
+    } finally {
+      await app.close();
+      await moduleRef.close();
+    }
+    expect(hooks).toEqual(["init", "bootstrap", "beforeShutdown", "destroy", "shutdown"]);
+  });
 
+  test("retries eager creation with corrected options before startup", async () => {
+    const moduleRef = await Test.createTestingModule(UsersModule).compile();
+    const users = moduleRef.get(UsersService);
+    try {
+      const attempt = await moduleRef
+        .createAponiaApplication({ prefix: "?invalid" })
+        .catch((error: unknown) => error);
+      expect(attempt).toMatchObject({ code: "INVALID_CONFIGURATION_VALUE" });
+      const app = await moduleRef.createAponiaApplication({ prefix: "/fixed" });
+      expect(app.get(UsersService)).toBe(users);
+      const response = await app
+        .getNativeApplication()
+        .handle(new Request("http://localhost/fixed/users"));
+      expect(await response.json()).toEqual(["real-1", "real-2"]);
+    } finally {
+      await moduleRef.close();
+    }
+  });
+
+  test("only tears down controllers constructed before a mount failure", async () => {
+    const hooks: string[] = [];
+    const failure = new Error("controller construction failed");
+
+    @Controller("/constructed")
+    class ConstructedController {
+      onModuleInit() {
+        hooks.push("init");
+      }
+      beforeApplicationShutdown() {
+        hooks.push("beforeShutdown");
+      }
+      onModuleDestroy() {
+        hooks.push("destroy");
+      }
+      onApplicationShutdown() {
+        hooks.push("shutdown");
+      }
+    }
+
+    @Controller("/failing")
+    class FailingController {
+      constructor() {
+        hooks.push("failed");
+        throw failure;
+      }
+    }
+
+    @Controller("/not-constructed")
+    class UnreachedController {
+      constructor() {
+        hooks.push("unreached");
+      }
+    }
+
+    const moduleRef = await Test.createTestingModule({
+      controllers: [ConstructedController, FailingController, UnreachedController],
+    }).compile();
+    expect(await moduleRef.createAponiaApplication().catch((error: unknown) => error)).toBe(
+      failure,
+    );
+    await Promise.all([moduleRef.close(), moduleRef.close()]);
+    expect(hooks).toEqual(["failed", "beforeShutdown", "destroy", "shutdown"]);
+  });
+
+  test("adopts the application logger for new injections and forwards logs from compiled providers", async () => {
+    const lines: unknown[] = [];
+    const record = (message: unknown) => {
+      lines.push(message);
+    };
+    const logger: LoggerService = {
+      log: record,
+      fatal: record,
+      warn: record,
+      error: record,
+      debug: record,
+      verbose: record,
+    };
+    const token = createToken<LoggerService>("compiled.logger");
+    @Controller("/logger")
+    class LoggerController {
+      constructor(@Inject(LOGGER) readonly injectedLogger: LoggerService) {}
+
+      @Get()
+      read() {
+        return this.injectedLogger === logger;
+      }
+    }
+
+    const moduleRef = await Test.createTestingModule({
+      controllers: [LoggerController],
+      providers: [provideFactory(token, [LOGGER], (injectedLogger) => injectedLogger)],
+    }).compile();
+    const earlyLogger = moduleRef.get(token);
+    earlyLogger.log("before-mount");
+    const app = await moduleRef.createAponiaApplication({ logger });
+    try {
+      expect(moduleRef.get(token)).toBe(earlyLogger);
+      expect(moduleRef.get(LOGGER)).toBe(logger);
+      expect(app.get(LOGGER)).toBe(logger);
+      expect(await (await app.handle(new Request("http://localhost/logger"))).json()).toBe(true);
+      earlyLogger.log("log");
+      earlyLogger.fatal("fatal");
+      earlyLogger.warn("warn");
+      earlyLogger.error("error");
+      earlyLogger.debug?.("debug");
+      earlyLogger.verbose?.("verbose");
+      expect(lines).not.toContain("before-mount");
+      expect(lines.slice(-6)).toEqual(["log", "fatal", "warn", "error", "debug", "verbose"]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  test("retries a refused mount with corrected options, reusing the same container and native bindings", async () => {
+    const moduleRef = await Test.createTestingModule(UsersModule).compile();
+    const host = moduleRef.get(HttpAdapterHost);
+    expect(() => host.httpAdapter).toThrow(
+      expect.objectContaining({ code: "INVALID_NATIVE_APPLICATION" }),
+    );
+
+    const app = await moduleRef.createAponiaApplication({
+      deferInit: true,
+      elysia: { precompile: false },
+      plugins: [new Elysia().get("/native", () => "plugin")],
+    });
+    const users = moduleRef.get(UsersService);
+    try {
+      app.setGlobalPrefix("?invalid");
+      expect(await app.init().catch((error: unknown) => error)).toMatchObject({
+        code: "INVALID_CONFIGURATION_VALUE",
+      });
+      expect(app.get(UsersService)).toBe(users);
+
+      app.setGlobalPrefix("/api");
+      expect(await app.listen(0)).toBe(app);
+      expect(app.getHttpServer()).toBeDefined();
+      expect(app.get(HttpAdapterHost)).toBe(host);
+      expect(host.httpAdapter).toBe(app.getNativeApplication());
+      const response = await app.handle(new Request("http://localhost/native"));
+      expect(await response.text()).toBe("plugin");
+      const route = await app.handle(new Request("http://localhost/api/users"));
+      expect(await route.json()).toEqual(["real-1", "real-2"]);
+    } finally {
+      await moduleRef.close();
+    }
+    expect(app.getHttpServer()).toBeUndefined();
+  });
+
+  test("closes a prepared but uninitialized application without running startup hooks", async () => {
+    const hooks: string[] = [];
+    const token = createToken("uninitialized.fixture");
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        provideValue(token, {
+          onModuleInit: () => hooks.push("init"),
+          onModuleDestroy: () => hooks.push("destroy"),
+        }),
+      ],
+    }).compile();
+    const app = await moduleRef.createAponiaApplication({ deferInit: true });
+
+    await Promise.all([moduleRef.close(), app.close()]);
+    expect(hooks).toEqual(["destroy"]);
+    expect(await app.init().catch((error: unknown) => error)).toMatchObject({
+      code: "INVALID_CONFIGURATION",
+    });
+    const reopening = moduleRef.createAponiaApplication();
+    expect(await reopening.catch((error: unknown) => error)).toMatchObject({
+      code: "INVALID_CONFIGURATION",
+    });
+  });
+
+  test("does not replay failed startup hooks on the same compiled singleton", async () => {
+    const failure = new Error("module startup failed");
+    let started = 0;
+    let destroyed = 0;
+    @Controller("/startup")
+    class StartupController {
+      onModuleInit() {
+        started++;
+        throw failure;
+      }
+      onModuleDestroy() {
+        destroyed++;
+      }
+    }
+    const moduleRef = await Test.createTestingModule({
+      controllers: [StartupController],
+    }).compile();
+    expect(await moduleRef.createAponiaApplication().catch((error: unknown) => error)).toBe(
+      failure,
+    );
+    const retry = await moduleRef
+      .createAponiaApplication({ prefix: "/another" })
+      .catch((error: unknown) => error);
+    expect(retry).toBe(failure);
     await moduleRef.close();
+    await moduleRef.close();
+    expect(started).toBe(1);
+    expect(destroyed).toBe(1);
   });
 
   test("runs lifecycle onModuleDestroy hooks on close() and is idempotent", async () => {

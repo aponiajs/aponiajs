@@ -1,8 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdir, mkdtemp, readlink, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readlink, rename, rm, stat, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  generateProject,
   generateSchematic,
   schematicNames,
   parseArguments,
@@ -280,6 +281,250 @@ test("renders the built-in application starter for every module system", async (
     );
   }
 });
+
+const appGenerationOptions = {
+  command: "generate",
+  schematic: "app",
+  name: "admin",
+  dryRun: false,
+  skipImport: false,
+  crud: false,
+  type: "rest",
+} as const;
+
+test("preserves restricted permissions on files rewritten or copied during app migration", async () => {
+  const projectRoot = await createStandardApplication();
+  const rootFiles = ["package.json", "aponia-cli.json", "tsconfig.build.json"];
+  for (const path of rootFiles) {
+    await chmod(join(projectRoot, path), 0o600);
+  }
+
+  await generateSchematic({ ...appGenerationOptions, cwd: projectRoot });
+
+  for (const path of [
+    ...rootFiles,
+    "apps/storefront/package.json",
+    "apps/storefront/aponia-cli.json",
+  ]) {
+    expect((await stat(join(projectRoot, path))).mode & 0o777, path).toBe(0o600);
+  }
+});
+
+test("moves the original application on the first app generation and keeps it the default", async () => {
+  const projectRoot = await createStandardApplication();
+  const options = { ...appGenerationOptions, cwd: projectRoot };
+  const manifest = Bun.file(join(projectRoot, "package.json"));
+  const originalManifest = await manifest.text();
+  const config = Bun.file(join(projectRoot, "aponia-cli.json"));
+  const originalConfig = await config.text();
+  const dryRun = await generateSchematic({ ...options, dryRun: true });
+  expect(dryRun.changes).toContainEqual({ kind: "UPDATE", path: "aponia-cli.json" });
+  expect(dryRun.changes).toContainEqual({ kind: "CREATE", path: "apps/storefront/src" });
+  expect(await manifest.text()).toBe(originalManifest);
+  expect(await config.text()).toBe(originalConfig);
+  expect(await Bun.file(join(projectRoot, "src/custom.txt")).text()).toBe("keep this source asset");
+
+  const result = await generateSchematic(options);
+  expect(result.changes).toEqual(dryRun.changes);
+  expect(await config.json()).toMatchObject({
+    monorepo: true,
+    root: "apps/storefront",
+    sourceRoot: "apps/storefront/src",
+    projects: {
+      storefront: {
+        type: "application",
+        root: "apps/storefront",
+        sourceRoot: "apps/storefront/src",
+      },
+      admin: { type: "application", root: "apps/admin", sourceRoot: "apps/admin/src" },
+    },
+  });
+  expect(await manifest.json()).toMatchObject({
+    name: "storefront",
+    workspaces: ["apps/*"],
+    scripts: { check: "vp check" },
+    dependencies: { "@aponiajs/common": aponiaVersion },
+  });
+  expect(await Bun.file(join(projectRoot, "bunfig.toml")).text()).toBe(
+    "# keep the workspace config\n",
+  );
+  expect((await stat(join(projectRoot, "apps/storefront/bunfig.toml"))).mode & 0o077).toBe(0);
+  expect(await Bun.file(join(projectRoot, "tsconfig.build.json")).json()).toMatchObject({
+    include: ["apps/storefront/src"],
+  });
+  expect(await Bun.file(join(projectRoot, "src/main.ts")).exists()).toBe(false);
+  expect(await Bun.file(join(projectRoot, "apps/storefront/src/custom.txt")).text()).toBe(
+    "keep this source asset",
+  );
+  expect(await Bun.file(join(projectRoot, "apps/storefront/test/app.e2e-spec.ts")).exists()).toBe(
+    true,
+  );
+  expect(await Bun.file(join(projectRoot, "apps/admin/src/main.ts")).exists()).toBe(true);
+  expect(await Bun.file(join(projectRoot, "apps/admin/tsconfig.app.json")).exists()).toBe(true);
+
+  const started = Bun.spawnSync([process.execPath, "run", "start"], { cwd: projectRoot });
+  expect(started.exitCode, started.stderr.toString()).toBe(0);
+  expect(started.stdout.toString()).toContain("original app");
+  const cli = Bun.spawnSync(
+    [process.execPath, join(import.meta.dir, "../../bin/aponia.ts"), "start"],
+    { cwd: projectRoot },
+  );
+  expect(cli.exitCode, cli.stderr.toString()).toBe(0);
+  expect(cli.stdout.toString()).toContain("original app");
+  await Bun.write(join(projectRoot, "apps/storefront/-entry.ts"), 'console.log("override");\n');
+  const overridden = Bun.spawnSync(
+    [process.execPath, join(import.meta.dir, "../../bin/aponia.ts"), "start", "--path=-entry.ts"],
+    { cwd: projectRoot },
+  );
+  expect(overridden.exitCode, overridden.stderr.toString()).toBe(0);
+  expect(overridden.stdout.toString()).toContain("override");
+
+  await generateSchematic({ ...options, name: "reports" });
+  const service = await generateSchematic({ ...options, schematic: "service", name: "orders" });
+  expect(service.changes).toContainEqual({
+    kind: "UPDATE",
+    path: "apps/storefront/src/app.module.ts",
+  });
+  expect(await config.json()).toMatchObject({
+    root: "apps/storefront",
+    projects: { reports: { root: "apps/reports" } },
+  });
+});
+
+test.each(["storefront", "admin"])("refuses a conflicting app path: %s", async (name) => {
+  const projectRoot = await createStandardApplication();
+  const config = Bun.file(join(projectRoot, "aponia-cli.json"));
+  const originalConfig = await config.text();
+  const existingPath = join(projectRoot, "apps", name, "keep.txt");
+  await Bun.write(existingPath, "existing data");
+
+  for (const dryRun of [true, false]) {
+    expect(
+      generateSchematic({ ...appGenerationOptions, dryRun, cwd: projectRoot }),
+    ).rejects.toThrow("already exists");
+  }
+  expect(await config.text()).toBe(originalConfig);
+  expect(await Bun.file(join(projectRoot, "src/custom.txt")).text()).toBe("keep this source asset");
+  expect(await Bun.file(existingPath).text()).toBe("existing data");
+});
+
+test("refuses a symbolic link in place of the apps directory", async () => {
+  const projectRoot = await createStandardApplication();
+  await mkdir(join(projectRoot, "target"));
+  await symlink("target", join(projectRoot, "apps"));
+
+  expect(generateSchematic({ ...appGenerationOptions, cwd: projectRoot })).rejects.toThrow(
+    "not a file or symbolic link",
+  );
+  expect(await Bun.file(join(projectRoot, "src/main.ts")).exists()).toBe(true);
+  expect(await Bun.file(join(projectRoot, "target/admin/package.json")).exists()).toBe(false);
+});
+
+test("keeps existing apps, custom entry files, and source-relative test and build imports working", async () => {
+  const projectRoot = await createStandardApplication();
+  await rename(join(projectRoot, "src"), join(projectRoot, "server"));
+  await Bun.write(join(projectRoot, "server/boot.ts"), 'console.log("custom entry");\n');
+  await Bun.write(join(projectRoot, "server/value.ts"), 'export const value = "moved value";\n');
+  await Bun.write(
+    join(projectRoot, "scripts/build.ts"),
+    'import { value } from "../server/value.ts";\nconsole.log(value);\n',
+  );
+  const inspect = Bun.file(join(projectRoot, "scripts/inspect.ts"));
+  await Bun.write(inspect, (await inspect.text()).replaceAll("../src/", "../server/"));
+  await Bun.write(
+    join(projectRoot, "test/app.e2e-spec.ts"),
+    'import { test, expect } from "bun:test";\nimport { value } from "../server/value.ts";\ntest("reads the same source", () => expect(value).toBe("moved value"));\n',
+  );
+  const config = Bun.file(join(projectRoot, "aponia-cli.json"));
+  await Bun.write(
+    config,
+    JSON.stringify({
+      sourceRoot: "server",
+      entryFile: "boot",
+      generateOptions: { baseDir: "server/features", spec: false },
+      projects: {
+        worker: { type: "application", root: "apps/worker", sourceRoot: "apps/worker/src" },
+      },
+    }),
+  );
+  await mkdir(join(projectRoot, "server/features"));
+  await Bun.write(
+    join(projectRoot, "server/features/feature.module.ts"),
+    'import { Module } from "@aponiajs/common";\n@Module({})\nexport class FeatureModule {}\n',
+  );
+  await Bun.write(
+    join(projectRoot, "apps/worker/src/main.ts"),
+    'console.log("existing worker");\n',
+  );
+  const options = { ...appGenerationOptions, cwd: projectRoot };
+
+  await generateSchematic(options);
+  expect(await config.json()).toMatchObject({
+    sourceRoot: "apps/storefront/server",
+    entryFile: "boot",
+    projects: {
+      worker: { root: "apps/worker" },
+      storefront: { sourceRoot: "apps/storefront/server", entryFile: "boot" },
+    },
+  });
+  expect(await Bun.file(join(projectRoot, "apps/worker/src/main.ts")).text()).toContain(
+    "existing worker",
+  );
+  for (const [arguments_, expected] of [
+    [[join(import.meta.dir, "../../bin/aponia.ts"), "start"], "custom entry"],
+    [["run", "build"], "moved value"],
+    [["run", "test:e2e"], "1 pass"],
+  ] as const) {
+    const result = Bun.spawnSync([process.execPath, ...arguments_], { cwd: projectRoot });
+    expect(result.exitCode, result.stderr.toString()).toBe(0);
+    expect(result.stdout.toString() + result.stderr.toString()).toContain(expected);
+  }
+  const service = { ...options, schematic: "service", name: "orders" } as const;
+  const defaults = await generateSchematic(service);
+  expect(defaults.changes).toContainEqual({
+    kind: "CREATE",
+    path: "apps/storefront/server/features/orders/orders.service.ts",
+  });
+  const admin = await generateSchematic({ ...service, project: "admin" });
+  expect(admin.changes).toContainEqual({
+    kind: "CREATE",
+    path: "apps/admin/src/orders/orders.service.ts",
+  });
+});
+
+test.each([
+  ["build.ts", "./src/main.ts"],
+  ["src/custom.ts", "../vite.config.ts"],
+])(
+  "refuses to break a relative import across the workspace boundary: %s",
+  async (filename, imported) => {
+    const projectRoot = await createStandardApplication();
+    await Bun.write(join(projectRoot, filename), `import ${JSON.stringify(imported)};\n`);
+    expect(generateSchematic({ ...appGenerationOptions, cwd: projectRoot })).rejects.toThrow(
+      "would break the relative import",
+    );
+    expect(await Bun.file(join(projectRoot, "src/main.ts")).exists()).toBe(true);
+    expect(await Bun.file(join(projectRoot, "apps/admin/package.json")).exists()).toBe(false);
+  },
+);
+
+async function createStandardApplication(): Promise<string> {
+  const directory = await mkdtemp(join(tmpdir(), "aponia-app-migration-"));
+  temporaryDirectories.push(directory);
+  await generateProject({
+    name: "storefront",
+    cwd: directory,
+    skipInstall: true,
+    skipGit: true,
+    skipSkills: true,
+  });
+  const projectRoot = join(directory, "storefront");
+  await Bun.write(join(projectRoot, "src/main.ts"), 'console.log("original app");\n');
+  await Bun.write(join(projectRoot, "src/custom.txt"), "keep this source asset");
+  await Bun.write(join(projectRoot, "bunfig.toml"), "# keep the workspace config\n");
+  await chmod(join(projectRoot, "bunfig.toml"), 0o600);
+  return projectRoot;
+}
 
 test("generates application and library workspaces with synchronized dependencies", async () => {
   const projectRoot = await createProjectRoot("aponia-workspace-schematics-");

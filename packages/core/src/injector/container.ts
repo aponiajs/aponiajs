@@ -93,6 +93,15 @@ export class AponiaContainer {
     this.#contextGuard = isOpen;
   }
 
+  /** Reuses the ambient scope or the adapter's context for this dispatch. @internal */
+  httpRequestScope(context: { readonly request: Request }): object {
+    const current = this.#contextAccessor?.();
+    return current !== undefined &&
+      (current as { readonly request?: unknown }).request === context.request
+      ? current
+      : context;
+  }
+
   /**
    * The lifetime a provider is instantiated with.
    *
