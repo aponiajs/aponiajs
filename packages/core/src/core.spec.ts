@@ -132,7 +132,7 @@ describe("@aponiajs/core module graph", () => {
     expect(() => compileModuleGraph(root)).toThrow(
       expect.objectContaining({
         code: "DUPLICATE_MODULE",
-        details: { module: "duplicate" },
+        details: expect.objectContaining({ module: "duplicate" }),
       }),
     );
   });
@@ -176,13 +176,19 @@ describe("@aponiajs/core module graph", () => {
     expect(() => compileModuleGraph(duplicateProviders)).toThrow(
       expect.objectContaining({
         code: "DUPLICATE_PROVIDER",
-        details: { module: "duplicate-providers", token: "duplicate-value" },
+        details: expect.objectContaining({
+          module: "duplicate-providers",
+          token: "duplicate-value",
+        }),
       }),
     );
     expect(() => compileModuleGraph(duplicateControllers)).toThrow(
       expect.objectContaining({
         code: "DUPLICATE_PROVIDER",
-        details: { module: "duplicate-controllers", token: "DuplicateController" },
+        details: expect.objectContaining({
+          module: "duplicate-controllers",
+          token: "DuplicateController",
+        }),
       }),
     );
   });

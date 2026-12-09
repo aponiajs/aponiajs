@@ -456,7 +456,9 @@ test.serial("logs and rethrows native listen failures", async () => {
 
   try {
     expect(application.listen(3_000)).rejects.toBe(failure);
-    expect(logger.errors).toEqual([failure]);
+    expect(logger.errors).toEqual([
+      "error[APO-E200]: listen failed\n  = help: Fix the handler so it does not throw, or add an exception filter that answers this failure.",
+    ]);
   } finally {
     listen.mockRestore();
   }

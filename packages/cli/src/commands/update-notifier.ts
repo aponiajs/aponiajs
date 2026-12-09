@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { formatDiagnostic } from "@aponiajs/common";
 import type {
   PackageUpdateNotice,
   SecurityAdvisoryNotice,
@@ -162,35 +163,54 @@ export function formatUpdateAdvisoryBanner(report: UpdateCheckReport): string | 
     return undefined;
   }
 
-  const lines: string[] = [];
-  if (report.advisories.length > 0) {
-    lines.push("[aponia] SECURITY / DANGEROUS PATCH ADVISORY:");
-    for (const advisory of report.advisories) {
-      const fix =
-        advisory.fixedVersion !== undefined ? ` -> upgrade to >= ${advisory.fixedVersion}` : "";
-      const summary = advisory.summary !== undefined ? ` (${advisory.summary})` : "";
-      lines.push(
-        `  - ${advisory.packageName}@${advisory.currentVersion}: ${advisory.advisoryIds.join(", ")}${fix}${summary}`,
+  const warnings: string[] = [];
+  for (const advisory of report.advisories) {
+    const summary = advisory.summary !== undefined ? ` (${advisory.summary})` : "";
+    warnings.push(
+      formatDiagnostic(
+        {
+          severity: "warning",
+          code: "APO-W104",
+          title: `SECURITY / DANGEROUS PATCH ADVISORY: ${advisory.packageName}@${advisory.currentVersion} has ${advisory.advisoryIds.join(", ")}${summary}.`,
+          help:
+            advisory.fixedVersion !== undefined
+              ? `upgrade to >= ${advisory.fixedVersion}.`
+              : "Check the advisory for a fixed version and upgrade.",
+        },
+        { stream: "stderr" },
+      ),
+    );
+  }
+
+  for (const update of report.updates) {
+    if (update.deprecated !== undefined) {
+      warnings.push(
+        formatDiagnostic(
+          {
+            severity: "warning",
+            code: "APO-W105",
+            title: `${update.packageName}@${update.currentVersion} DEPRECATED: ${update.deprecated}`,
+            help: `Upgrade ${update.packageName} to a supported release.`,
+          },
+          { stream: "stderr" },
+        ),
+      );
+    } else if (update.latestVersion !== undefined) {
+      warnings.push(
+        formatDiagnostic(
+          {
+            severity: "warning",
+            code: "APO-W105",
+            title: `${update.packageName} has an update available: ${update.currentVersion} -> ${update.latestVersion}.`,
+            help: `Upgrade ${update.packageName} to ${update.latestVersion}.`,
+          },
+          { stream: "stderr" },
+        ),
       );
     }
   }
 
-  if (report.updates.length > 0) {
-    lines.push("[aponia] Package updates / notices available:");
-    for (const update of report.updates) {
-      if (update.deprecated !== undefined) {
-        lines.push(
-          `  - ${update.packageName}@${update.currentVersion} DEPRECATED: ${update.deprecated}`,
-        );
-      } else if (update.latestVersion !== undefined) {
-        lines.push(
-          `  - ${update.packageName}: ${update.currentVersion} -> ${update.latestVersion}`,
-        );
-      }
-    }
-  }
-
-  return lines.join("\n");
+  return warnings.join("\n\n");
 }
 
 function collectInstalledPackages(cwd: string, cliVersion: string): PackageSpec[] {

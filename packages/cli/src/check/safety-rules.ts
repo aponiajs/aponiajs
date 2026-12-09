@@ -18,9 +18,11 @@ import { analyzeModuleDescriptors } from "../generation/module-descriptors.ts";
  * is stable across releases so a diagnostic can be searched and suppressed.
  *
  * Mirrors `SafetyRuleCode` in `@aponiajs/core`
- * (`packages/core/src/scanner/diagnostic-formatter.ts`). The CLI is
- * independent of the runtime packages, so the union is declared locally and
- * must be kept in step with that source by hand.
+ * (`packages/core/src/scanner/diagnostic-formatter.ts`): the union is
+ * declared locally and must be kept in step with that source by hand. The
+ * rendering is shared instead: `formatCompilerIssue` formats through the
+ * one formatter in `@aponiajs/common`, the CLI's one import from the
+ * runtime packages.
  */
 export type SafetyRuleCode = "APO-E101" | "APO-E102" | "APO-E103" | "APO-E104" | "APO-E105";
 
@@ -29,7 +31,8 @@ export type SafetyRuleCode = "APO-E101" | "APO-E102" | "APO-E103" | "APO-E104" |
  * diagnostic needs: the rule, the location, the source line, and the fix.
  *
  * Mirrors `SafetyDiagnostic` in `@aponiajs/core`; the two shapes are kept in
- * step by hand, and `formatSafetyIssue` renders the same layout as
+ * step by hand, and `formatSafetyIssue` renders through the one formatter in
+ * `@aponiajs/common`, so the layout cannot drift from
  * `formatSafetyDiagnostic` in that package.
  */
 export interface SafetyIssue {

@@ -242,14 +242,18 @@ describe("@Version", () => {
     }).catch((error: unknown) => error);
 
     expect(failure).toMatchObject({ code: "INVALID_CONFIGURATION_VALUE" });
-    expect((failure as { details?: unknown }).details).toEqual({
-      issues: [
-        'versioning.type must be "uri", "header", "media-type", or "custom"',
-        "versioning.header must be a non-empty string",
-        "versioning.parameter must be a non-empty string",
-        "versioning.defaultVersion must be a non-empty string when present",
-      ],
-    });
+    expect((failure as { details?: unknown }).details).toEqual(
+      expect.objectContaining({
+        issues: [
+          'versioning.type must be "uri", "header", "media-type", or "custom"',
+          "versioning.header must be a non-empty string",
+          "versioning.parameter must be a non-empty string",
+          "versioning.defaultVersion must be a non-empty string when present",
+        ],
+      }),
+    );
+    const details = (failure as { details: { diagnostic: { code: string } } }).details;
+    expect(details.diagnostic.code).toBe("APO-E205");
   });
 
   test("carries a version from a declared route plan", async () => {

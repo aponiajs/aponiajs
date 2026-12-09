@@ -1,4 +1,4 @@
-import { AponiaError } from "../exceptions/aponia-error.ts";
+import { diagnosticError } from "../diagnostics/diagnostic-formatter.ts";
 
 /**
  * Normalizes the application's route prefix.
@@ -19,9 +19,18 @@ export function normalizeRoutePrefix(prefix: string | undefined): string {
   }
 
   if (typeof prefix !== "string") {
-    throw new AponiaError("INVALID_CONFIGURATION_VALUE", "The route prefix is not a string.", {
-      issues: Object.freeze(['"prefix" must be a string']),
-    });
+    throw diagnosticError(
+      "INVALID_CONFIGURATION_VALUE",
+      {
+        code: "APO-E205",
+        title: "The route prefix is not a string.",
+        note: '"prefix" must be a string',
+        help: "Pass a string route prefix, or omit it.",
+      },
+      {
+        issues: Object.freeze(['"prefix" must be a string']),
+      },
+    );
   }
 
   const trimmed = prefix.trim();
@@ -30,9 +39,18 @@ export function normalizeRoutePrefix(prefix: string | undefined): string {
   }
 
   if (!trimmed.startsWith("/")) {
-    throw new AponiaError("INVALID_CONFIGURATION_VALUE", 'The route prefix must begin with "/".', {
-      issues: Object.freeze(['"prefix" must begin with "/"']),
-    });
+    throw diagnosticError(
+      "INVALID_CONFIGURATION_VALUE",
+      {
+        code: "APO-E205",
+        title: 'The route prefix must begin with "/".',
+        note: '"prefix" must begin with "/"',
+        help: 'Prefix the route prefix with "/", e.g. "/api".',
+      },
+      {
+        issues: Object.freeze(['"prefix" must begin with "/"']),
+      },
+    );
   }
 
   let end = trimmed.length;

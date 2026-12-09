@@ -266,7 +266,7 @@ test.serial("rejects a malformed aponia.json with the original parse failure", a
   expect(await failureOf(readConfiguration(projectRoot))).toBeInstanceOf(SyntaxError);
   expect(await runCliFrom(projectRoot, ["generate", "service", "users"])).toEqual({
     exitCode: 1,
-    errors: [expect.stringMatching(/^Aponia CLI error: /)],
+    errors: [expect.stringMatching(/^error\[APO-E301\]: /)],
   });
 });
 
@@ -277,7 +277,7 @@ test.serial("rejects an empty aponia.json even though the file exists", async ()
   expect(await failureOf(readConfiguration(projectRoot))).toBeInstanceOf(SyntaxError);
   expect(await runCliFrom(projectRoot, ["generate", "service", "users"])).toEqual({
     exitCode: 1,
-    errors: [expect.stringMatching(/^Aponia CLI error: /)],
+    errors: [expect.stringMatching(/^error\[APO-E301\]: /)],
   });
 });
 
@@ -291,7 +291,7 @@ test.serial(
     expect(await runCliFrom(nestedDirectory, ["generate", "service", "users"])).toEqual({
       exitCode: 1,
       errors: [
-        'Aponia CLI error: Could not find "aponia-cli.json" (or a legacy "aponia.json"). Run the command from an Aponia project root.',
+        'error[APO-E301]: Could not find "aponia-cli.json" (or a legacy "aponia.json").\n  = help: Run the command from an Aponia project root, or pass --config <path> to name the configuration file.',
       ],
     });
     expect(await Bun.file(join(nestedDirectory, "users")).exists()).toBe(false);

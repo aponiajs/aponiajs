@@ -19,12 +19,12 @@ test("the Vite+ lane formats actionable missing provider diagnostics", () => {
     isExported: false,
   });
 
-  expect(formatted).toContain("MISSING_PROVIDER");
-  expect(formatted).toContain("Diagnosis:");
+  expect(formatted).toContain("error[APO-E201]:");
+  expect(formatted).toContain("= note:");
   expect(formatted).toContain(
     '"UsersService" is declared in "UsersModule", and "OrdersModule" imports "UsersModule"',
   );
-  expect(formatted).toContain("Quick Fix:");
+  expect(formatted).toContain("= help:");
   expect(formatted).toContain("+    exports: [UsersService]");
 });
 

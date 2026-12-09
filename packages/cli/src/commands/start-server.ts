@@ -1,4 +1,5 @@
 import { join, relative, resolve } from "node:path";
+import { cliDiagnosticError } from "./cli-diagnostic.ts";
 import { loadCliConfiguration, mergeConfiguration } from "../generation/cli-configuration.ts";
 import { resolveProject } from "../generation/project-configuration.ts";
 import type { AponiaCliConfiguration } from "../interfaces/cli-configuration.interface.ts";
@@ -78,7 +79,11 @@ async function readStartConfiguration(
   }
   const file = Bun.file(resolve(root, config));
   if (!(await file.exists())) {
-    throw new Error(`Could not find configuration "${config}".`);
+    throw cliDiagnosticError(
+      "APO-E301",
+      `Could not find configuration "${config}".`,
+      "Pass an existing configuration file with --config, or run the command from a directory with one.",
+    );
   }
   return mergeConfiguration((await file.json()) as Record<string, unknown>, "aponia-cli.json");
 }

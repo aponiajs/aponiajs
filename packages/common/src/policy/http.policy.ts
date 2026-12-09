@@ -9,7 +9,7 @@ type AponiaContainer = {
     token: import("../interfaces/token.interface.ts").Token<T>,
   ): T;
 };
-import { AponiaError } from "../exceptions/aponia-error.ts";
+import { diagnosticError } from "../diagnostics/diagnostic-formatter.ts";
 import { createToken } from "../tokens/token.ts";
 import { provideFactory, provideValue } from "../providers/provider.ts";
 import { type ModuleDefinition } from "../interfaces/module.interface.ts";
@@ -481,9 +481,16 @@ function resolveCors(options: CorsOptions | boolean | undefined): ResolvedCors |
     issues.push('"cors.maxAge" must be a non-negative integer');
   }
   if (issues.length > 0) {
-    throw new AponiaError("INVALID_CONFIGURATION_VALUE", "The CORS policy is invalid.", {
-      issues: Object.freeze(issues),
-    });
+    throw diagnosticError(
+      "INVALID_CONFIGURATION_VALUE",
+      {
+        code: "APO-E205",
+        title: "The CORS policy is invalid.",
+        note: issues.join("; "),
+        help: "Correct the named policy values and try again.",
+      },
+      { issues: Object.freeze(issues) },
+    );
   }
 
   return Object.freeze({
@@ -551,9 +558,18 @@ function resolveCompression(
     options.threshold !== undefined &&
     (!Number.isInteger(options.threshold) || options.threshold < 0)
   ) {
-    throw new AponiaError("INVALID_CONFIGURATION_VALUE", "The compression policy is invalid.", {
-      issues: Object.freeze(['"compression.threshold" must be a non-negative integer']),
-    });
+    throw diagnosticError(
+      "INVALID_CONFIGURATION_VALUE",
+      {
+        code: "APO-E205",
+        title: "The compression policy is invalid.",
+        note: '"compression.threshold" must be a non-negative integer',
+        help: "Correct the named policy values and try again.",
+      },
+      {
+        issues: Object.freeze(['"compression.threshold" must be a non-negative integer']),
+      },
+    );
   }
   if (options.enabled === false) {
     return undefined;

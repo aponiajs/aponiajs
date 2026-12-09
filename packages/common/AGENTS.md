@@ -20,6 +20,7 @@ compile-time-only contract.
 | `tokens/`        | Injection token contracts and helpers                                                                |
 | `enhancers/`     | Enhancer decorators and metadata, the guard/interceptor/filter contracts, and `Reflector`            |
 | `exceptions/`    | `AponiaError`, `HttpException`, `HttpStatus`, `IntrinsicException`, and the built-in exceptions      |
+| `diagnostics/`   | The one rustc-style diagnostic formatter every surface renders through: codes, rendering, and the error-to-diagnostic lowering |
 | `interfaces/`    | The type-only contracts every domain shares: module, provider, token, route, lifecycle, logger       |
 | `services/`      | `LoggerService` implementations, log-value rendering, and the logger observer                        |
 | `pipes/`         | Pipe contracts, `@UsePipes()`, `ValidationPipe`, and the built-in transformation pipes               |

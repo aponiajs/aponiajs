@@ -1,4 +1,4 @@
-import { AponiaError } from "../exceptions/aponia-error.ts";
+import { diagnosticError } from "../diagnostics/diagnostic-formatter.ts";
 import { versionPathSegment } from "./versioning.ts";
 import { stripRoutePrefix } from "./route-prefix.ts";
 import type {
@@ -124,9 +124,16 @@ function resolveVersioning(
     issues.push("versioning.defaultVersion must be a non-empty string when present");
   }
   if (issues.length > 0) {
-    throw new AponiaError("INVALID_CONFIGURATION_VALUE", "The versioning options are invalid.", {
-      issues: Object.freeze([...issues]),
-    });
+    throw diagnosticError(
+      "INVALID_CONFIGURATION_VALUE",
+      {
+        code: "APO-E205",
+        title: "The versioning options are invalid.",
+        note: issues.join("; "),
+        help: "Correct the named versioning values and try again.",
+      },
+      { issues: Object.freeze([...issues]) },
+    );
   }
   return Object.freeze({
     type: options.type as "header" | "media-type" | "custom",

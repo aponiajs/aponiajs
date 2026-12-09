@@ -78,6 +78,23 @@ export type {
 } from "./interfaces/enhancer.interface.ts";
 export { AponiaError } from "./exceptions/aponia-error.ts";
 export type { AponiaErrorCode } from "./exceptions/aponia-error.interface.ts";
+export {
+  containsRenderedDiagnostic,
+  diagnosticError,
+  formatAponiaError,
+  formatDiagnostic,
+  formatErrorForLog,
+  shouldColorDiagnostics,
+  toDiagnostic,
+  toDiagnosticCode,
+} from "./diagnostics/diagnostic-formatter.ts";
+export type {
+  DiagnosticCode,
+  DiagnosticLocation,
+  DiagnosticRenderOptions,
+  DiagnosticSeverity,
+  RustDiagnostic,
+} from "./diagnostics/diagnostic-formatter.ts";
 export { HttpException } from "./exceptions/http.exception.ts";
 export { IntrinsicException } from "./exceptions/intrinsic.exception.ts";
 export { httpStatus } from "./exceptions/http-status.ts";

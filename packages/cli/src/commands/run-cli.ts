@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { formatDiagnostic } from "@aponiajs/common";
 import { formatBuildReport } from "../generation/build-report.ts";
 import { generateInvokers } from "../generation/invoker-generator.ts";
 import { generateProject } from "../generation/project-generator.ts";
@@ -10,6 +11,7 @@ import { frameworkContract } from "../contracts/framework-contract.ts";
 import { initAgent } from "../agent/init-agent.ts";
 import { aponiaVersion } from "../version.ts";
 import { parseArguments } from "./arguments.ts";
+import { cliDiagnosticError, formatCliError } from "./cli-diagnostic.ts";
 import { runDevServer } from "./dev-server.ts";
 import { helpText } from "./help-text.ts";
 import { runInfoCommand } from "./info.ts";
@@ -135,7 +137,17 @@ export async function runCli(arguments_: readonly string[]): Promise<number> {
         const checked = await checkLibrary({ path: command.path, publish: true });
         if (!checked.ok) {
           for (const issue of checked.issues) {
-            console.error(issue);
+            console.error(
+              formatDiagnostic(
+                {
+                  severity: "error",
+                  code: "APO-E301",
+                  title: issue,
+                  help: "Fix the issue and run the check again.",
+                },
+                { stream: "stderr" },
+              ),
+            );
           }
           return 1;
         }
@@ -207,7 +219,14 @@ export async function runCli(arguments_: readonly string[]): Promise<number> {
       } else {
         console.log(`Library check failed: ${result.directory}`);
         for (const issue of result.issues) {
-          console.log(`  - ${issue}`);
+          console.log(
+            formatDiagnostic({
+              severity: "error",
+              code: "APO-E301",
+              title: issue,
+              help: "Fix the issue and run the check again.",
+            }),
+          );
         }
       }
       return result.ok ? 0 : 1;
@@ -243,8 +262,7 @@ export async function runCli(arguments_: readonly string[]): Promise<number> {
     console.log(`Next: cd ${command.directory ?? command.name} && bun run dev`);
     return 0;
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error(`Aponia CLI error: ${message}`);
+    console.error(formatCliError(error));
     return 1;
   }
 }
@@ -264,12 +282,20 @@ async function runBuildCommand(command: BuildCommandOptions): Promise<number> {
       ];
 
   if (command.all && projects.length === 0) {
-    throw new Error('No projects are configured; "--all" has nothing to build.');
+    throw cliDiagnosticError(
+      "APO-E301",
+      'No projects are configured; "--all" has nothing to build.',
+      "Configure at least one project in aponia-cli.json, or build a single project by name.",
+    );
   }
 
   for (const [name, project] of projects) {
     if (project === undefined && command.project !== undefined) {
-      throw new Error(`Unknown project "${name}" in aponia-cli.json.`);
+      throw cliDiagnosticError(
+        "APO-E301",
+        `Unknown project "${name}" in aponia-cli.json.`,
+        `Add a project named "${name}" to aponia-cli.json, or build without --project to use the default project.`,
+      );
     }
     const directory =
       command.path === undefined
@@ -356,7 +382,11 @@ async function readBuildConfiguration(
   }
   const file = Bun.file(resolve(root, config));
   if (!(await file.exists())) {
-    throw new Error(`Could not find configuration "${config}".`);
+    throw cliDiagnosticError(
+      "APO-E301",
+      `Could not find configuration "${config}".`,
+      "Pass an existing configuration file with --config, or run the command from a directory with one.",
+    );
   }
   return mergeConfiguration((await file.json()) as Record<string, unknown>, "aponia-cli.json");
 }
@@ -374,8 +404,10 @@ async function runAddCommand(command: AddCommandOptions): Promise<number> {
     })
     .find((entry) => entry !== undefined);
   if (schematic === undefined) {
-    throw new Error(
+    throw cliDiagnosticError(
+      "APO-E301",
       `The package "${command.library}" publishes no add schematic. Expected one of: ${addSchematicNames.join(", ")}.`,
+      "Choose a package that publishes an add schematic, or add the package by hand.",
     );
   }
 
@@ -399,7 +431,11 @@ async function runAddCommand(command: AddCommandOptions): Promise<number> {
       stderr: "inherit",
     });
     if ((await install.exited) !== 0) {
-      throw new Error("The package manager failed after adding the package.");
+      throw cliDiagnosticError(
+        "APO-E300",
+        "The package manager failed after adding the package.",
+        "Run `bun install` yourself and read the package manager's own error.",
+      );
     }
   }
 

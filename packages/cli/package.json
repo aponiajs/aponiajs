@@ -53,6 +53,7 @@
     "prepublishOnly": "bun run build"
   },
   "dependencies": {
+    "@aponiajs/common": "workspace:*",
     "@aponiajs/schematics": "workspace:*",
     "change-case": "^5.4.4",
     "inflection": "^3.0.2",
@@ -61,7 +62,6 @@
     "yargs-parser": "^22.0.0"
   },
   "devDependencies": {
-    "@aponiajs/common": "workspace:*",
     "@aponiajs/platform-elysia": "workspace:*",
     "@types/yargs-parser": "^21.0.3"
   },

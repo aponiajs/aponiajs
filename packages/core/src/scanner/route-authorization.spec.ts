@@ -115,15 +115,19 @@ describe("@aponiajs/core route authorization guards", () => {
     );
 
     expect(error.code).toBe("UNGUARDED_AUTHORIZATION");
-    expect(error.details).toEqual({
-      module: "UsersModule",
-      controller: "UsersController",
-      method: "GET",
-      path: "/users",
-      roles: ["admin"],
-      permissions: [],
-      missingGuards: ["RolesGuard"],
-    });
+    expect(error.details).toEqual(
+      expect.objectContaining({
+        module: "UsersModule",
+        controller: "UsersController",
+        method: "GET",
+        path: "/users",
+        roles: ["admin"],
+        permissions: [],
+        missingGuards: ["RolesGuard"],
+      }),
+    );
+    expect((error.details.diagnostic as { code: string }).code).toBe("APO-E203");
+    expect(error.message).toContain("error[APO-E203]:");
   });
 
   test("refuses a route that declares roles when only an authentication guard runs", () => {

@@ -27,6 +27,9 @@ import {
 // it rather than the barrel: the surface is a route an application mounts, and
 // this is the pair that route calls.
 import { handlersOf } from "../../test/support/boot.ts";
+// The one-line form the endpoint logs the refusal in: a report is a single log
+// row, so the command's own wording is compared the way the row states it.
+import { oneLine } from "../logging/one-line.ts";
 
 /**
  * The build-verdict endpoint. It has two halves that fail differently: the
@@ -138,7 +141,9 @@ async function commandRefusal(projectRoot: string): Promise<string> {
   try {
     await generateInvokers({ cwd: projectRoot, dryRun: true });
   } catch (error) {
-    return error instanceof Error ? error.message : String(error);
+    // The endpoint logs the refusal through `oneLine`, so the comparison reads
+    // the same one-line form rather than the raw multi-line message.
+    return oneLine(error);
   }
 
   throw new Error(`a build accepted a project this case expects it to refuse: ${projectRoot}`);

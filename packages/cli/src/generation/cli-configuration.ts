@@ -1,5 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { formatDiagnostic } from "@aponiajs/common";
+import { cliDiagnosticError } from "../commands/cli-diagnostic.ts";
 import {
   configurationFileName,
   legacyConfigurationFileName,
@@ -79,7 +81,15 @@ export async function loadCliConfiguration(projectRoot: string): Promise<LoadedC
       () => {
         legacyWarningEmitted = true;
       },
-      "aponia.json is deprecated; rename it to aponia-cli.json. Support will be removed in the next minor release.",
+      formatDiagnostic(
+        {
+          severity: "warning",
+          code: "APO-W101",
+          title: "aponia.json is deprecated; rename it to aponia-cli.json.",
+          help: "Rename the file to aponia-cli.json. Support will be removed in the next minor release.",
+        },
+        { stream: "stderr" },
+      ),
     );
   }
 
@@ -182,14 +192,26 @@ function normalizeLanguage(value: unknown, source: ConfigurationSource): string 
   }
   const normalized = value === "typescript" ? "ts" : value === "javascript" ? "js" : undefined;
   if (normalized === undefined) {
-    throw new Error(`Unrecognized language "${value}" in ${sourceName(source)}. Use "ts" or "js".`);
+    throw cliDiagnosticError(
+      "APO-E301",
+      `Unrecognized language "${value}" in ${sourceName(source)}.`,
+      'Use "ts" or "js".',
+    );
   }
   warnOnce(
     () => languageWarningEmitted,
     () => {
       languageWarningEmitted = true;
     },
-    `Language "${value}" is deprecated in ${sourceName(source)}; use "${normalized}".`,
+    formatDiagnostic(
+      {
+        severity: "warning",
+        code: "APO-W102",
+        title: `Language "${value}" is deprecated in ${sourceName(source)}.`,
+        help: `Use "${normalized}".`,
+      },
+      { stream: "stderr" },
+    ),
   );
   return normalized;
 }
@@ -222,13 +244,19 @@ export function assertSupportedBuilder(compilerOptions: AponiaCompilerOptions): 
     throw refusedBuilder(type);
   }
   if (type !== "tsc" && type !== "swc") {
-    throw new Error(`Unknown builder "${String(type)}". Use "tsc" or "swc".`);
+    throw cliDiagnosticError(
+      "APO-E301",
+      `Unknown builder "${String(type)}".`,
+      'Use "tsc" or "swc".',
+    );
   }
 }
 
 function refusedBuilder(builder: "webpack" | "rspack"): Error {
-  return new Error(
-    `The "${builder}" builder is not supported by the Aponia CLI. Use "tsc" or "swc": both map to the workspace's Bun/Vite+ build.`,
+  return cliDiagnosticError(
+    "APO-E301",
+    `The "${builder}" builder is not supported by the Aponia CLI.`,
+    'Use "tsc" or "swc": both map to the workspace\'s Bun/Vite+ build.',
   );
 }
 
@@ -263,11 +291,20 @@ async function readJsonObject(file: Bun.BunFile, name: string): Promise<Record<s
     return parsed;
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    const message = `Could not parse "${name}". Ensure it contains valid JSON. Reason: ${reason}`;
+    const diagnostic = formatDiagnostic(
+      {
+        severity: "error",
+        code: "APO-E301",
+        title: `Could not parse "${name}". Ensure it contains valid JSON.`,
+        note: `Reason: ${reason}`,
+        help: "Fix the JSON in the configuration file and run the command again.",
+      },
+      { stream: "stderr" },
+    );
     if (error instanceof SyntaxError) {
-      throw new SyntaxError(message);
+      throw new SyntaxError(diagnostic);
     }
-    throw new Error(message);
+    throw new Error(diagnostic);
   }
 }
 

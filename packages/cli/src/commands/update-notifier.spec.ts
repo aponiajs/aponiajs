@@ -150,6 +150,74 @@ describe("aponia dev update & dangerous-patch notifier", () => {
     }
   });
 
+  it("names the advisory check when no fixed version exists", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "aponia-update-nofix-test-"));
+    const cachePath = join(dir, "cache", "update-check.json");
+    try {
+      writeFileSync(
+        join(dir, "package.json"),
+        JSON.stringify({
+          name: "sample-app",
+          dependencies: { "@aponiajs/core": "1.0.0-beta.64" },
+        }),
+      );
+
+      const mockFetch = (async (input: string | URL | Request) => {
+        const parsedUrl = new URL(
+          typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
+        );
+        if (
+          parsedUrl.hostname === "registry.npmjs.org" &&
+          parsedUrl.pathname === "/%40aponiajs%2Fcore"
+        ) {
+          return new Response(
+            JSON.stringify({ "dist-tags": { latest: "0.5.0", beta: "1.0.0-beta.64" } }),
+            { status: 200 },
+          );
+        }
+        if (parsedUrl.hostname === "api.osv.dev" && parsedUrl.pathname === "/v1/querybatch") {
+          return new Response(
+            JSON.stringify({
+              results: [
+                {
+                  vulns: [
+                    {
+                      id: "GHSA-9999-yyyy",
+                      summary: "Unpatched prototype pollution in core",
+                      affected: [{ ranges: [{ events: [{ introduced: "0.0.0" }] }] }],
+                    },
+                  ],
+                },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response("not found", { status: 404 });
+      }) as unknown as typeof fetch;
+
+      const report = await checkForUpdatesAndAdvisories({
+        cwd: dir,
+        cachePath,
+        cliVersion: "1.0.0-beta.64",
+        fetch: mockFetch,
+        now: () => 10_000,
+      });
+
+      expect(report).toBeDefined();
+      expect(report!.advisories).toHaveLength(1);
+      expect(report!.advisories[0]!.advisoryIds).toEqual(["GHSA-9999-yyyy"]);
+      expect(report!.advisories[0]!.fixedVersion).toBeUndefined();
+
+      const banner = formatUpdateAdvisoryBanner(report!);
+      expect(banner).toContain("SECURITY / DANGEROUS PATCH ADVISORY");
+      expect(banner).toContain("GHSA-9999-yyyy");
+      expect(banner).toContain("Check the advisory for a fixed version and upgrade.");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("fails silently when offline or timed out and returns undefined banner when clean", async () => {
     const dir = mkdtempSync(join(tmpdir(), "aponia-offline-test-"));
     const cachePath = join(dir, "cache.json");

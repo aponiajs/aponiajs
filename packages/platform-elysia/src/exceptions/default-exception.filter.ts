@@ -1,4 +1,9 @@
-import { AponiaError, formatLogValue, type LoggerService } from "@aponiajs/common";
+import {
+  AponiaError,
+  formatErrorForLog,
+  formatLogValue,
+  type LoggerService,
+} from "@aponiajs/common";
 import { ElysiaStatus } from "elysia";
 import type { ResolvedFilter } from "../controllers/enhancer.resolver.ts";
 import type { ElysiaErrorHook } from "../interfaces/route-compiler.interface.ts";
@@ -200,7 +205,12 @@ export function reportThroughLogger(
   context: string,
 ): void {
   try {
-    logger?.error(failure, context);
+    // The log line renders the failure as a rustc-style diagnostic; a failure
+    // already rendered passes through, so a converted throw site is never
+    // wrapped a second time. The record beside this call keeps the exception's
+    // own account through `formatLogValue`, so the devtools `/requests` entry
+    // states the failure the same way it always did.
+    logger?.error(formatErrorForLog(failure), context);
   } catch (loggerFailure) {
     announceLoggerFailure(loggerFailure, context);
   }
@@ -237,18 +247,22 @@ function announceLoggerFailure(loggerFailure: unknown, context: string): void {
  * record's field is named for — `mappedExceptions`, keyed by the request the
  * mapping saw.
  *
- * The rendering is `@aponiajs/common`'s `formatLogValue`, the same call the
- * devtools log stream renders a line through, so `/requests` and `/logs` cannot
- * disagree about one failure and the literal a value that refuses everything is
- * stated as is the same word on both. It is total, which is why it may be called
- * here at all: this runs inside a route-local `error` hook whose return value is
- * the response, and this call is not guarded — a throw out of it would leave the
- * hook and replace the application's Problem Details answer with the engine's own
- * page. The logger call below runs the same rendering through this package's
- * guard, so a refusal there is announced on `stderr` instead of escaping the
- * hook. The record is written above that call because it costs nothing and
- * depends on no guard; the placement protects nothing, and it is the guard alone
- * that leaves the record and the Problem Details answer standing.
+ * The rendering is `@aponiajs/common`'s `formatLogValue`, the exception's own
+ * account — name and message, never the stack — which is what the record's
+ * field is named for. The log line beside this call renders the same failure
+ * as a rustc-style diagnostic through `formatErrorForLog`; the record keeps
+ * this plainer form so the devtools `/requests` entry states the failure the
+ * same way it always did, and so the two surfaces disagree about form only,
+ * never about which failure they describe. It is total, which is why it may
+ * be called here at all: this runs inside a route-local `error` hook whose
+ * return value is the response, and this call is not guarded — a throw out of
+ * it would leave the hook and replace the application's Problem Details answer
+ * with the engine's own page. The logger call below runs the same rendering
+ * through this package's guard, so a refusal there is announced on `stderr`
+ * instead of escaping the hook. The record is written above that call because
+ * it costs nothing and depends on no guard; the placement protects nothing,
+ * and it is the guard alone that leaves the record and the Problem Details
+ * answer standing.
  */
 function recordMappedException(
   mappedExceptions: WeakMap<Request, string>,

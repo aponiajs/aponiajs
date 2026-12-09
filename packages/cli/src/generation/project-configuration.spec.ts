@@ -37,7 +37,7 @@ test("reads project configuration and rejects a missing configuration file", asy
 
   const missingRoot = await createTemporaryDirectory();
   expect(readConfiguration(missingRoot)).rejects.toThrow(
-    'Could not find "aponia-cli.json" (or a legacy "aponia.json"). Run the command from an Aponia project root.',
+    'error[APO-E301]: Could not find "aponia-cli.json" (or a legacy "aponia.json").\n  = help: Run the command from an Aponia project root, or pass --config <path> to name the configuration file.',
   );
 });
 
@@ -96,7 +96,7 @@ test("refuses the webpack and rspack builders by name", async () => {
     );
 
     expect(readConfiguration(projectRoot)).rejects.toThrow(
-      `The "${builder}" builder is not supported by the Aponia CLI. Use "tsc" or "swc": both map to the workspace's Bun/Vite+ build.`,
+      `error[APO-E301]: The "${builder}" builder is not supported by the Aponia CLI.\n  = help: Use "tsc" or "swc": both map to the workspace's Bun/Vite+ build.`,
     );
   }
 });

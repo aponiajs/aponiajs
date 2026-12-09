@@ -309,11 +309,14 @@ owns it.
   its routes fails the boot. `packages/devtools` has one report of its own that
   is a failure — the row it writes for a route analysis it could not read, which
   a throw would otherwise turn into a failed `/aot` request instead of the
-  degraded half that endpoint promises — and it is guarded. The rendering is
-  `@aponiajs/common`'s `formatLogValue`, the same call the devtools log stream
-  renders a line through, so the two surfaces cannot disagree about one failure;
-  it is total, and a thrown value that refuses to be rendered is recorded as the
-  literal `[unrenderable]` rather than allowed to throw inside the error path. A
+  degraded half that endpoint promises — and it is guarded. The log line renders
+  the failure as a rustc-style diagnostic through `@aponiajs/common`'s
+  `formatErrorForLog`, while the record the mapping keeps states the same failure
+  through `formatLogValue` — the exception's own account, name and message, never
+  the stack — so the two surfaces disagree about form only, never about which
+  failure they describe; both renderings are total, and a thrown value that
+  refuses to be rendered is recorded as the literal `[unrenderable]` rather than
+  allowed to throw inside the error path. A
   declared filter that throws is caught, logged the same way, and treated as
   declining, so the array continues to what answers next. The
   default hook is synchronous, so a route with no declared filter compiles the

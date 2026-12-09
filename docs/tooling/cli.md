@@ -476,7 +476,7 @@ aponia check examples/basic         # check one project
 aponia check --path examples/basic  # the same, with the --path spelling
 ```
 
-Each finding is a rustc-style diagnostic with an `APO-E###` code, a `file:line:col` location, a source snippet, and a `help:` suggestion:
+Each finding is a rustc-style diagnostic with an `APO-E###` code, a `file:line:col` location, a source snippet, and a `help:` suggestion. The format is the same one every surface renders; see [Rust-style diagnostics](../build/invariants.md#rust-style-diagnostics) for the full format, the code registry, and the color rule:
 
 ```text
 error[APO-E102]: mutable shared state in long-lived class "CounterService": field "count" is written outside the constructor

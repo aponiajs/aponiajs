@@ -159,7 +159,7 @@ class CounterService {
           root: "/definitely/not/a/directory",
         });
         expect(typeof code).toBe("number");
-        expect(errors.join("\n")).toContain("aponia dev: the safety watch failed:");
+        expect(errors.join("\n")).toContain("error[APO-E300]: the safety watch failed:");
       } finally {
         error.mockRestore();
       }

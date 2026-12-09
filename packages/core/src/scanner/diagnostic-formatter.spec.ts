@@ -19,12 +19,12 @@ describe("DI Diagnostic Formatter", () => {
       isExported: false,
     });
 
-    expect(formatted).toContain("MISSING_PROVIDER");
-    expect(formatted).toContain("Diagnosis:");
+    expect(formatted).toContain("error[APO-E201]:");
+    expect(formatted).toContain("= note:");
     expect(formatted).toContain(
       '"UsersService" is declared in "UsersModule", and "OrdersModule" imports "UsersModule"',
     );
-    expect(formatted).toContain("Quick Fix:");
+    expect(formatted).toContain("= help:");
     expect(formatted).toContain("+    exports: [UsersService]");
   });
 
@@ -36,12 +36,12 @@ describe("DI Diagnostic Formatter", () => {
       isImported: false,
     });
 
-    expect(formatted).toContain("MISSING_PROVIDER");
-    expect(formatted).toContain("Diagnosis:");
+    expect(formatted).toContain("error[APO-E201]:");
+    expect(formatted).toContain("= note:");
     expect(formatted).toContain(
       '"AuthService" is declared in "AuthModule", but "BillingModule" does not import "AuthModule"',
     );
-    expect(formatted).toContain("Quick Fix:");
+    expect(formatted).toContain("= help:");
     expect(formatted).toContain("+    imports: [AuthModule]");
   });
 
@@ -51,12 +51,12 @@ describe("DI Diagnostic Formatter", () => {
       requestingModule: "AppModule",
     });
 
-    expect(formatted).toContain("MISSING_PROVIDER");
-    expect(formatted).toContain("Diagnosis:");
+    expect(formatted).toContain("error[APO-E201]:");
+    expect(formatted).toContain("= note:");
     expect(formatted).toContain(
       'Token "ConfigService" is not declared in any module in the dependency graph',
     );
-    expect(formatted).toContain("Quick Fix:");
+    expect(formatted).toContain("= help:");
     expect(formatted).toContain("+    providers: [ConfigService]");
   });
 
@@ -90,11 +90,19 @@ describe("DI Diagnostic Formatter", () => {
       expect(error).toBeInstanceOf(AponiaError);
       const aponiaError = error as AponiaError;
       expect(aponiaError.code).toBe("MISSING_PROVIDER");
-      expect(aponiaError.message).toContain("[Aponia DI Error] MISSING_PROVIDER");
-      expect(aponiaError.message).toContain("Quick Fix:");
+      expect(aponiaError.message).toContain("error[APO-E201]:");
+      expect(aponiaError.message).toContain("= help:");
       expect(aponiaError.message).toContain("+    exports: [UsersService]");
-      expect(typeof aponiaError.details.diagnostic).toBe("string");
-      expect(aponiaError.details.diagnostic).toContain("UsersModule");
+      const diagnostic = aponiaError.details.diagnostic as {
+        code: string;
+        title: string;
+        note: string;
+        help: string;
+      };
+      expect(diagnostic.code).toBe("APO-E201");
+      expect(diagnostic.title).toContain("UsersService");
+      expect(diagnostic.note).toContain("UsersModule");
+      expect(diagnostic.help).toContain("+    exports: [UsersService]");
     }
   });
 

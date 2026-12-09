@@ -66,7 +66,10 @@ describe("@aponiajs/core container edges", () => {
     const error = captureAponiaError(() => createContainer(module).get(self));
 
     expect(error.code).toBe("PROVIDER_CYCLE");
-    expect(error.details).toEqual({ cycle: ["self-cycle:self", "self-cycle:self"] });
+    expect(error.details).toEqual(
+      expect.objectContaining({ cycle: ["self-cycle:self", "self-cycle:self"] }),
+    );
+    expect((error.details.diagnostic as { code: string }).code).toBe("APO-E210");
     expect(Object.isFrozen(error.details)).toBe(true);
   });
 
@@ -80,7 +83,10 @@ describe("@aponiajs/core container edges", () => {
     const error = captureAponiaError(() => createContainer(module).get(alias));
 
     expect(error.code).toBe("PROVIDER_CYCLE");
-    expect(error.details).toEqual({ cycle: ["alias-cycle:alias", "alias-cycle:alias"] });
+    expect(error.details).toEqual(
+      expect.objectContaining({ cycle: ["alias-cycle:alias", "alias-cycle:alias"] }),
+    );
+    expect((error.details.diagnostic as { code: string }).code).toBe("APO-E210");
   });
 
   test("reports the full resolution path for an indirect provider cycle", () => {
@@ -100,9 +106,12 @@ describe("@aponiajs/core container edges", () => {
     const error = captureAponiaError(() => createContainer(module).get(first));
 
     expect(error.code).toBe("PROVIDER_CYCLE");
-    expect(error.details).toEqual({
-      cycle: ["indirect:first", "indirect:second", "indirect:third", "indirect:first"],
-    });
+    expect(error.details).toEqual(
+      expect.objectContaining({
+        cycle: ["indirect:first", "indirect:second", "indirect:third", "indirect:first"],
+      }),
+    );
+    expect((error.details.diagnostic as { code: string }).code).toBe("APO-E210");
   });
 
   test("constructs a controller once and injects the shared provider instance", () => {

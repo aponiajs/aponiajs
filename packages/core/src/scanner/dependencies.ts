@@ -1,4 +1,4 @@
-import { AponiaError, type InjectionDependency, type Provider } from "@aponiajs/common";
+import { diagnosticError, type InjectionDependency, type Provider } from "@aponiajs/common";
 
 /**
  * Why a value cannot serve as a provider, or `undefined` when it can.
@@ -77,9 +77,13 @@ export function getProviderDependencies(provider: Provider): readonly InjectionD
     case "factory":
       return provider.inject;
     default:
-      throw new AponiaError(
+      throw diagnosticError(
         "INVALID_PROVIDER",
-        `A provider of kind "${String((provider as { readonly kind?: unknown }).kind)}" is not one this release can read.`,
+        {
+          code: "APO-E214",
+          title: `A provider of kind "${String((provider as { readonly kind?: unknown }).kind)}" is not one this release can read.`,
+          help: "Declare the provider with one of the four provider kinds (value, class, factory, alias).",
+        },
         { kind: String((provider as { readonly kind?: unknown }).kind) },
       );
   }

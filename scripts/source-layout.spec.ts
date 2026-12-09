@@ -81,6 +81,7 @@ const packageLayouts: readonly PackageLayout[] = [
       "capabilities",
       "configuration",
       "decorators",
+      "diagnostics",
       "discovery",
       "enhancers",
       "exceptions",

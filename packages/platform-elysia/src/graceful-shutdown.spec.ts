@@ -238,7 +238,13 @@ describe("installing the shutdown signal handlers", () => {
     probe.emit("SIGTERM");
     await settle();
 
-    expect(logger.failures).toEqual([{ failure, context: "AponiaApplication" }]);
+    expect(logger.failures).toEqual([
+      {
+        failure:
+          "error[APO-E200]: the teardown refused to stop\n  = help: Fix the handler so it does not throw, or add an exception filter that answers this failure.",
+        context: "AponiaApplication",
+      },
+    ]);
     // Reported rather than swallowed, and the exit happens anyway: a shutdown
     // path may not become a call that cannot complete.
     expect(probe.kills).toEqual([{ pid: probe.target.pid, signal: "SIGTERM" }]);

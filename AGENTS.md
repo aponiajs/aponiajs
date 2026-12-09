@@ -476,7 +476,9 @@ them.
 ### CLI
 
 Independent of the runtime packages and driven by libraries rather than
-hand-rolled parsing. `commands/arguments.ts` parses with `yargs-parser`;
+hand-rolled parsing, with one narrow exception: the CLI imports the
+diagnostic formatter from `@aponiajs/common`, the one formatter every surface
+renders through (see `packages/cli/AGENTS.md`). `commands/arguments.ts` parses with `yargs-parser`;
 `generation/component-names.ts` derives names with `change-case` and
 `inflection`; `generation/project-generator.ts` renders
 `templates/application`; `generation/schematic-generator.ts` orchestrates

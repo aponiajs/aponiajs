@@ -45,7 +45,8 @@ describe("@aponiajs/core graph compilation edges", () => {
     const error = captureAponiaError(() => compileModuleGraph(cyclic));
 
     expect(error.code).toBe("MODULE_CYCLE");
-    expect(error.details).toEqual({ cycle: ["self", "self"] });
+    expect(error.details).toEqual(expect.objectContaining({ cycle: ["self", "self"] }));
+    expect((error.details.diagnostic as { code: string }).code).toBe("APO-E208");
     expect(Object.isFrozen(error.details)).toBe(true);
   });
 
@@ -63,9 +64,12 @@ describe("@aponiajs/core graph compilation edges", () => {
     const error = captureAponiaError(() => compileModuleGraph(first));
 
     expect(error.code).toBe("MODULE_CYCLE");
-    expect(error.details).toEqual({
-      cycle: ["depth-first", "depth-second", "depth-third", "depth-first"],
-    });
+    expect(error.details).toEqual(
+      expect.objectContaining({
+        cycle: ["depth-first", "depth-second", "depth-third", "depth-first"],
+      }),
+    );
+    expect((error.details.diagnostic as { code: string }).code).toBe("APO-E208");
   });
 
   test("treats a shared instanceId on distinct module ids as one module identity", () => {
@@ -77,7 +81,8 @@ describe("@aponiajs/core graph compilation edges", () => {
     const error = captureAponiaError(() => compileModuleGraph(root));
 
     expect(error.code).toBe("DUPLICATE_MODULE");
-    expect(error.details).toEqual({ module: "beta" });
+    expect(error.details).toEqual(expect.objectContaining({ module: "beta" }));
+    expect((error.details.diagnostic as { code: string }).code).toBe("APO-E207");
   });
 
   test("compiles a module imported twice through one definition only once", () => {
@@ -171,11 +176,14 @@ describe("@aponiajs/core graph compilation edges", () => {
     const error = captureAponiaError(() => compileModuleGraph(root));
 
     expect(error.code).toBe("AMBIGUOUS_PROVIDER");
-    expect(error.details).toEqual({
-      module: "re-export-root",
-      token: "re-export-value",
-      candidates: ["re-export-left", "re-export-right"],
-    });
+    expect(error.details).toEqual(
+      expect.objectContaining({
+        module: "re-export-root",
+        token: "re-export-value",
+        candidates: ["re-export-left", "re-export-right"],
+      }),
+    );
+    expect((error.details.diagnostic as { code: string }).code).toBe("APO-E202");
   });
 });
 
@@ -192,11 +200,14 @@ describe("@aponiajs/core provider shapes", () => {
     const error = captureAponiaError(() => compileModuleGraph(module));
 
     expect(error.code).toBe("INVALID_PROVIDER");
-    expect(error.details).toEqual({
-      module: "app",
-      index: 0,
-      problem: expect.any(String),
-    });
+    expect(error.details).toEqual(
+      expect.objectContaining({
+        module: "app",
+        index: 0,
+        problem: expect.any(String),
+      }),
+    );
+    expect((error.details.diagnostic as { code: string }).code).toBe("APO-E214");
     // The diagnosis, not the sentence: a reader has to learn that the kind is what
     // is missing, because that is the one field the shape they wrote does not have.
     expect(error.details.problem).toContain("kind");
@@ -305,7 +316,8 @@ describe("@aponiajs/core provider shapes", () => {
     );
 
     expect(error.code).toBe("INVALID_PROVIDER");
-    expect(error.details).toEqual({ kind: "clazz" });
+    expect(error.details).toEqual(expect.objectContaining({ kind: "clazz" }));
+    expect((error.details.diagnostic as { code: string }).code).toBe("APO-E214");
   });
 });
 
@@ -357,15 +369,18 @@ describe("@aponiajs/core graph route authorization", () => {
     const error = captureAponiaError(() => compileModuleGraph(root));
 
     expect(error.code).toBe("UNGUARDED_AUTHORIZATION");
-    expect(error.details).toEqual({
-      module: "users",
-      controller: "UsersController",
-      method: "GET",
-      path: "/users",
-      roles: ["admin"],
-      permissions: [],
-      missingGuards: ["RolesGuard"],
-    });
+    expect(error.details).toEqual(
+      expect.objectContaining({
+        module: "users",
+        controller: "UsersController",
+        method: "GET",
+        path: "/users",
+        roles: ["admin"],
+        permissions: [],
+        missingGuards: ["RolesGuard"],
+      }),
+    );
+    expect((error.details.diagnostic as { code: string }).code).toBe("APO-E203");
   });
 
   test("passes a compiled route whose own enhancers carry RolesGuard", () => {

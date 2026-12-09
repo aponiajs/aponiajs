@@ -109,11 +109,11 @@ test("reports every import exporting the located token as an ambiguous lookup", 
   expect(() => graph.locate(root, value)).toThrow(
     expect.objectContaining({
       code: "AMBIGUOUS_PROVIDER",
-      details: {
+      details: expect.objectContaining({
         module: "ambiguous-lookup-root",
         token: "ambiguous-lookup-value",
         candidates: ["ambiguous-lookup-left", "ambiguous-lookup-right"],
-      },
+      }),
     }),
   );
 });

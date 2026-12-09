@@ -131,7 +131,7 @@ describe("@aponiajs/core module graph lookup", () => {
       expect(error.details.hints[0]).toContain(
         'Token "unexported-token" is declared in imported module "helper-module", but "helper-module" does not export it. Add "unexported-token" to "helper-module.exports".',
       );
-      expect(error.message).toContain("Hints:");
+      expect(error.message).toContain("= help:");
     }
 
     // Scenario 2: Token exported by an unimported module

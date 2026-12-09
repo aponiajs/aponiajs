@@ -936,6 +936,10 @@
           "kind": "type"
         },
         {
+          "name": "containsRenderedDiagnostic",
+          "kind": "value"
+        },
+        {
           "name": "contentDisposition",
           "kind": "value"
         },
@@ -1052,6 +1056,26 @@
           "kind": "type"
         },
         {
+          "name": "DiagnosticCode",
+          "kind": "type"
+        },
+        {
+          "name": "diagnosticError",
+          "kind": "value"
+        },
+        {
+          "name": "DiagnosticLocation",
+          "kind": "type"
+        },
+        {
+          "name": "DiagnosticRenderOptions",
+          "kind": "type"
+        },
+        {
+          "name": "DiagnosticSeverity",
+          "kind": "type"
+        },
+        {
           "name": "DiscoveredProvider",
           "kind": "type"
         },
@@ -1109,6 +1133,18 @@
         },
         {
           "name": "forFeature",
+          "kind": "value"
+        },
+        {
+          "name": "formatAponiaError",
+          "kind": "value"
+        },
+        {
+          "name": "formatDiagnostic",
+          "kind": "value"
+        },
+        {
+          "name": "formatErrorForLog",
           "kind": "value"
         },
         {
@@ -2412,6 +2448,10 @@
           "kind": "value"
         },
         {
+          "name": "RustDiagnostic",
+          "kind": "type"
+        },
+        {
           "name": "Scope",
           "kind": "value"
         },
@@ -2445,6 +2485,10 @@
         },
         {
           "name": "SetMetadata",
+          "kind": "value"
+        },
+        {
+          "name": "shouldColorDiagnostics",
           "kind": "value"
         },
         {
@@ -2505,6 +2549,14 @@
         },
         {
           "name": "SubscribeMessage",
+          "kind": "value"
+        },
+        {
+          "name": "toDiagnostic",
+          "kind": "value"
+        },
+        {
+          "name": "toDiagnosticCode",
           "kind": "value"
         },
         {
@@ -3213,6 +3265,10 @@
         },
         {
           "name": "matchesMiddlewareTarget",
+          "kind": "value"
+        },
+        {
+          "name": "missingProviderDiagnostic",
           "kind": "value"
         },
         {

@@ -1,5 +1,6 @@
 import { existsSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import { formatDiagnostic, type DiagnosticRenderOptions } from "@aponiajs/common";
 import { Project } from "ts-morph";
 import { scanSourceFiles } from "../generation/file-scanner.ts";
 import {
@@ -96,27 +97,34 @@ export async function compileProject(options: CompilerOptions = {}): Promise<Com
  * title, the `file:line:col` location, the source line with an underline, and
  * the `help:` line naming the fix.
  *
- * Mirrors `formatSafetyDiagnostic` in `@aponiajs/core`
- * (`packages/core/src/scanner/diagnostic-formatter.ts`); keep the two in step
- * by hand, because the CLI cannot depend on the runtime packages.
+ * This is the shared formatter in `@aponiajs/common` now: the same layout
+ * `formatSafetyDiagnostic` in `@aponiajs/core` renders, from the one module.
  *
  * @param issue - The finding to render.
+ * @param options - Whether to colorize the output; stderr when the finding
+ *   is printed to stderr.
  * @returns The formatted diagnostic string.
  */
-export function formatCompilerIssue(issue: SafetyIssue): string {
-  const lineLabel = String(issue.line);
-  const gutter = " ".repeat(lineLabel.length + 1);
-  const span = issue.length ?? Math.max(1, issue.snippet.length - (issue.column - 1));
-  const underline = `${" ".repeat(issue.column - 1)}${"^".repeat(Math.max(1, span))}`;
-  return [
-    `error[${issue.code}]: ${issue.title}`,
-    `  --> ${issue.file}:${issue.line}:${issue.column}`,
-    `${gutter}|`,
-    `${lineLabel} | ${issue.snippet}`,
-    `${gutter}| ${underline}`,
-    `${gutter}|`,
-    `${gutter}= help: ${issue.help}`,
-  ].join("\n");
+export function formatCompilerIssue(
+  issue: SafetyIssue,
+  options: DiagnosticRenderOptions = {},
+): string {
+  return formatDiagnostic(
+    {
+      severity: "error",
+      code: issue.code,
+      title: issue.title,
+      location: {
+        file: issue.file,
+        line: issue.line,
+        column: issue.column,
+        ...(issue.length === undefined ? {} : { length: issue.length }),
+      },
+      snippet: issue.snippet,
+      help: issue.help,
+    },
+    options,
+  );
 }
 
 /** One file the incremental engine tracks: its text, its models, its findings. */
