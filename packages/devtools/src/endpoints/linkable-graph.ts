@@ -29,6 +29,12 @@ export function buildLinkableGraph(inspection: DevtoolsInspection): LinkableGrap
         metadata: {
           isRoot,
           instanceId: mod.instanceId,
+          // A plugin module is labeled as one, so a visual graph can tell an
+          // inert factory-plugin module — or any module carrying plugin
+          // metadata — from an ordinary module.
+          ...(mod.pluginMetadata === undefined
+            ? {}
+            : { isPlugin: true, pluginName: mod.pluginMetadata.name }),
         },
       }),
     );

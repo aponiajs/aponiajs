@@ -1,4 +1,4 @@
-import type { Provider, RequestMethod, RouteParameterKind } from "@aponiajs/common";
+import type { PluginMetadata, Provider, RequestMethod, RouteParameterKind } from "@aponiajs/common";
 
 /** The declared kind of a provider in a compiled module graph. */
 export type DevtoolsProviderKind = Provider["kind"];
@@ -19,6 +19,13 @@ export interface DevtoolsModuleInspection {
   readonly controllers: readonly string[];
   readonly providers: readonly DevtoolsProviderInspection[];
   readonly exports: readonly string[];
+  /**
+   * The plugin metadata the module carries, when it is a plugin: a module
+   * registration stamped by `definePluginModule`, or an inert module the
+   * factory registered for a plugin the `plugins` option mounted. Absent for
+   * an ordinary module.
+   */
+  readonly pluginMetadata?: PluginMetadata;
 }
 
 /** One request parameter a route handler binds. */

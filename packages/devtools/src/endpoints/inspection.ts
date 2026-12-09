@@ -78,6 +78,7 @@ function inspectModule(
   return Object.freeze({
     id: module.id,
     instanceId: module.instanceId === undefined ? undefined : String(module.instanceId),
+    ...(module.pluginMetadata === undefined ? {} : { pluginMetadata: module.pluginMetadata }),
     imports: Object.freeze(
       module.imports.map((imported) =>
         isForwardRef(imported) ? resolveForwardRef(imported).id : imported.id,

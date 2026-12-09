@@ -113,6 +113,7 @@ import {
   type LifecycleCall,
 } from "@aponiajs/core";
 import { LazyModuleLoader } from "./lazy-module-loader.ts";
+import { withInertFactoryPluginModules } from "./factory-plugins.ts";
 import { installVersionRouting } from "./versioning.ts";
 import { mountStaticAssets } from "../routing/static-assets.ts";
 import { installHttpPolicies } from "../routing/http.policy.ts";
@@ -244,9 +245,17 @@ export async function bootstrapAponiaApplication(
     aponiaVersion,
     logger,
   );
-  const compiledRootModule =
+  const loweredRootModule =
     mount?.prepared.container.graph.root ??
     (await compileModuleInMemoryAsync(rootSelection.rootModule));
+  // The factory's own plugins join the graph as inert modules, so inspection
+  // and Devtools name what the option mounted without mounting any plugin a
+  // second time. A prepared application already compiled its container before
+  // the option was known, so its graph keeps the root it was prepared with.
+  const compiledRootModule =
+    mount?.prepared === undefined
+      ? withInertFactoryPluginModules(loweredRootModule, options.plugins)
+      : loweredRootModule;
   // Which graph served the application is decided by the shape of the root the
   // selector resolved, never by re-reading the artifact: a descriptor is data
   // the container compiles as it stands, while a class and a dynamic module both

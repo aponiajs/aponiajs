@@ -57,6 +57,13 @@ collections for omitted options and preserves each declared collection as an
 exact tuple. Multiple native plugins and controller descriptors therefore keep
 their individual route contracts without requiring `as const`.
 
+A plugin declares the peers it needs in `PluginMetadata.peerDependencies`, and
+the boot refuses a plugin the running framework cannot satisfy with
+`INVALID_CONFIGURATION`, naming the plugin, the peer, the required range, and
+the actual version. Ranges follow the `semver` package's grammar (`^`, `~`,
+`>=`, exact, `*`), and only `@aponiajs/*` peers resolve at boot, to the running
+framework version. See the [native plugins guide](../../docs/platforms/native-plugins.md#plugin-manifests).
+
 Constructor dependencies follow the constructor that actually runs. A subclass
 that declares no constructor of its own resolves the parent's reflected
 parameter types and `@Inject()` tokens; one that declares its own constructor

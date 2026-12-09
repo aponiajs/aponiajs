@@ -14,6 +14,7 @@ import {
   State,
   Validation,
   defineModule,
+  isModuleDefinition,
   type ClassToken,
   type ControllerDefinition,
   type LoggerService,
@@ -29,6 +30,7 @@ import {
   compileRootModule,
   definePlugin,
   controller,
+  getApplicationDiagnostics,
   httpErrors,
   type AponiaApplicationOptions,
   type ConfiguredAponiaApplicationOptions,
@@ -873,3 +875,25 @@ for (const conformanceCase of platformConformanceCases) {
     await conformanceCase.run(sharedContractCreate);
   });
 }
+
+@Module({})
+class FactoryPluginConformanceModule {}
+
+test("the Vite+ lane registers a factory plugin as an inert module in the graph", async () => {
+  const application = await AponiaFactory.create(FactoryPluginConformanceModule, {
+    logger: false,
+    plugins: [new Elysia({ name: "conformance-clock" }).get("/conformance-clock", () => "tick")],
+  });
+
+  const diagnostics = getApplicationDiagnostics(application.getNativeApplication());
+  const inert = diagnostics?.rootModule.imports.filter(isModuleDefinition);
+  expect(inert?.map((module) => module.id)).toContain("plugin:conformance-clock");
+  const [module] = inert?.filter((entry) => entry.id === "plugin:conformance-clock") ?? [];
+  expect(module?.pluginMetadata?.name).toBe("conformance-clock");
+  expect(module?.providers).toEqual([]);
+  expect(module?.controllers).toEqual([]);
+
+  const answered = await application.handle(new Request("http://localhost/conformance-clock"));
+  expect(await answered.text()).toBe("tick");
+  await application.close();
+});

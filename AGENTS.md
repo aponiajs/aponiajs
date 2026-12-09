@@ -24,7 +24,7 @@ Bun workspace. Framework packages live in `packages/`:
 
 | Package                     | Owns                                                               | Runtime dependencies                                                                             |
 | --------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `@aponiajs/common`          | Decorators, contracts, tokens, providers, errors, WebSockets       | `reflect-metadata`, `@standard-schema/spec`; `typebox` type-only                                 |
+| `@aponiajs/common`          | Decorators, contracts, tokens, providers, errors, WebSockets       | `reflect-metadata`, `@standard-schema/spec`, `semver`; `typebox` type-only                       |
 | `@aponiajs/compiler`        | Scoped lifetimes, borrow views, typestate, linear consumption      | `common`                                                                                         |
 | `@aponiajs/core`            | Module graph, visibility rules, dependency injection               | `@aponiajs/common`                                                                               |
 | `@aponiajs/cache`           | Bounded application cache, TTL, pluggable store                    | `common`                                                                                         |

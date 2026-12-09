@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { Injectable, Module } from "@aponiajs/common";
+import { AponiaError, Injectable, Module } from "@aponiajs/common";
 import { Elysia } from "elysia";
 import { AponiaFactory } from "../application/aponia.factory.ts";
 import { inspectAponiaApplication } from "../inspection/application-inspection.ts";
@@ -154,5 +154,51 @@ describe("PluginModule.register aliases", () => {
       status: 200,
       body: "pong",
     });
+  });
+});
+
+describe("plugin manifest validation at boot", () => {
+  test("refuses a boot whose plugin manifest requires a newer framework", async () => {
+    @Module({
+      pluginMetadata: {
+        name: "future",
+        version: "1.0.0",
+        peerDependencies: { "@aponiajs/core": "^2.0.0" },
+      },
+    })
+    class FuturePluginModule {}
+
+    @Module({ imports: [FuturePluginModule] })
+    class AppModule {}
+
+    let caught: unknown;
+    try {
+      await AponiaFactory.create(AppModule, { logger: false });
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(AponiaError);
+    expect((caught as AponiaError).code).toBe("INVALID_CONFIGURATION");
+    expect((caught as AponiaError).message).toContain('"future"');
+    expect((caught as AponiaError).message).toContain('"@aponiajs/core"');
+    expect((caught as AponiaError).message).toContain("^2.0.0");
+  });
+
+  test("boots a plugin whose manifest the framework version satisfies", async () => {
+    @Module({
+      pluginMetadata: {
+        name: "current",
+        version: "1.0.0",
+        peerDependencies: { "@aponiajs/core": "^1.0.0" },
+      },
+    })
+    class CurrentPluginModule {}
+
+    @Module({ imports: [CurrentPluginModule] })
+    class AppModule {}
+
+    const application = await AponiaFactory.create(AppModule, { logger: false });
+    await application.close();
   });
 });

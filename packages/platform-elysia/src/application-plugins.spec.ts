@@ -1,12 +1,14 @@
 import { expect, test } from "bun:test";
-import { Controller, Get, Module } from "@aponiajs/common";
+import { Controller, Get, Module, isModuleDefinition } from "@aponiajs/common";
 import { Elysia, type AnyElysia } from "elysia";
 import {
   AponiaFactory,
   PluginModule,
+  getApplicationDiagnostics,
   type AponiaApplicationOptions,
   type ElysiaPlugin,
 } from "./index.ts";
+import { aponiaVersion } from "./version.ts";
 
 @Controller("app-plugins-health")
 class HealthController {
@@ -163,5 +165,74 @@ test("a plugin mounted by the option reaches the native application unchanged", 
   // the application rather than a claim: this is the instance the option named,
   // composed into the root the boot returns.
   expect(nativeApplication.routes.map((route) => route.path)).toContain("/native-identity");
+  await application.close();
+});
+
+test("a plugin supplied by the option appears in the compiled graph as an inert module", async () => {
+  const application = await AponiaFactory.create(PluginOptionsModule, {
+    logger: false,
+    plugins: [answeringPlugin("from-option", "option")],
+  });
+
+  const diagnostics = getApplicationDiagnostics(application.getNativeApplication());
+  expect(diagnostics).toBeDefined();
+  const inert = diagnostics?.rootModule.imports.filter(isModuleDefinition);
+  expect(inert?.map((module) => module.id)).toContain("plugin:from-option");
+  const [module] = inert?.filter((entry) => entry.id === "plugin:from-option") ?? [];
+  // The inert module carries only the plugin's name and the framework version
+  // that mounted it: no providers, controllers, or imports, so it never mounts
+  // the plugin a second time and never runs a lifecycle hook.
+  expect(module?.pluginMetadata).toEqual({ name: "from-option", version: aponiaVersion });
+  expect(module?.providers).toEqual([]);
+  expect(module?.controllers).toEqual([]);
+  expect(module?.imports).toEqual([]);
+  expect(module?.exports).toEqual([]);
+  // The plugin still mounts and the controllers still mount: the inert module
+  // names the mount rather than replacing it.
+  const answered = await application.handle(new Request("http://localhost/from-option"));
+  expect(await answered.text()).toBe("option");
+  await application.close();
+});
+
+test("an undefined entry registers no inert module", async () => {
+  const application = await AponiaFactory.create(PluginOptionsModule, {
+    logger: false,
+    plugins: [answeringPlugin("present", "present"), undefined],
+  });
+
+  const diagnostics = getApplicationDiagnostics(application.getNativeApplication());
+  const inert = diagnostics?.rootModule.imports
+    .filter(isModuleDefinition)
+    .filter((module) => module.id.startsWith("plugin:"));
+  expect(inert?.map((module) => module.id)).toEqual(["plugin:present"]);
+  await application.close();
+});
+
+test("two plugins with the same name register distinct inert modules", async () => {
+  const application = await AponiaFactory.create(PluginOptionsModule, {
+    logger: false,
+    plugins: [answeringPlugin("dup", "one"), answeringPlugin("dup", "two")],
+  });
+
+  const diagnostics = getApplicationDiagnostics(application.getNativeApplication());
+  const inert = diagnostics?.rootModule.imports
+    .filter(isModuleDefinition)
+    .filter((module) => module.id.startsWith("plugin:"));
+  expect(inert?.map((module) => module.id)).toEqual(["plugin:dup", "plugin:dup#2"]);
+  await application.close();
+});
+
+test("a plugin's routes mount before the controller routes", async () => {
+  const application = await AponiaFactory.create(PluginOptionsModule, {
+    logger: false,
+    plugins: [answeringPlugin("from-option", "option")],
+  });
+  const nativeApplication: AnyElysia = application.getNativeApplication();
+
+  // Route-table order is mount order: the option mounts before the module
+  // pass, so the plugin's route precedes the controller's route, and the
+  // inert registration changed nothing about that order.
+  const paths = nativeApplication.routes.map((route) => route.path);
+  expect(paths.indexOf("/from-option")).toBeLessThan(paths.indexOf("/app-plugins-health/ping"));
   await application.close();
 });

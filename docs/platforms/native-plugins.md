@@ -90,8 +90,15 @@ and after-response hooks both run in mount order. An `undefined` entry skips
 the mount. Supply the plugin value itself because the factory performs no
 container lookup for entries.
 
-These plugins mount outside the module graph and its inspection and build
-artifacts. Keep named module plugins in `imports`. The `plugins` option is also
+These plugins mount outside the module graph's declarations and the build
+artifacts. Each defined entry is also registered in the compiled graph as an
+inert module — carrying only the plugin's name and the framework version, with
+no providers, controllers, or imports — so `ModuleGraph.inspect()` and Devtools
+`/graph` name what the option mounted. The inert module never mounts the plugin
+itself and runs no lifecycle hook. A plugin mounted through a prepared
+application (`AponiaFactory.prepareApplication`) does not appear in its graph,
+because that seam compiles the container before the option is known. Keep named
+module plugins in `imports`. The `plugins` option is also
 useful when a plugin is created by a registration call and you want to keep the
 root eligible for ahead-of-time descriptor generation. `aponia build` can
 lower an `imports` entry when it is a single identifier that names a supported
@@ -103,6 +110,46 @@ and mounts its registration. See [Build-time generated module descriptors](../..
 
 Decorated handlers can use the same context annotation whether a plugin comes
 from `imports` or the `plugins` option. See [Typing what a plugin adds](#typing-what-a-plugin-adds).
+
+## Plugin manifests
+
+A plugin declares the peers it needs in its `PluginMetadata.peerDependencies`,
+so a boot refuses a plugin the running framework cannot satisfy instead of
+mounting it and failing at the first request that touches it.
+
+```ts
+import { Module } from "@aponiajs/common";
+
+@Module({
+  pluginMetadata: {
+    name: "cache",
+    version: "1.0.0",
+    peerDependencies: { "@aponiajs/core": "^1.0.0" },
+  },
+})
+class CachePluginModule {}
+```
+
+A range follows the `semver` package's grammar: `^`, `~`, `>=`, `>`, `<=`, `<`,
+`=`, an exact version, `*`, and combinations such as `>=1.0.0 <2.0.0`. Partial
+versions are allowed (`^1`, `~1.2`), and prerelease precedence follows SemVer:
+a prerelease version satisfies only a range that names a prerelease on the
+same version.
+
+Every declared peer is a hard requirement. A boot fails with
+`INVALID_CONFIGURATION` when a peer cannot be resolved, when the installed
+version does not satisfy the range, when the range is malformed, or when the
+installed version is not valid SemVer. The failure names the plugin, the peer,
+the required range, and the actual version. The check runs in
+`createContainer`, before any instance exists, so every boot path — Elysia,
+Hono, H3, application contexts, and lazy modules — enforces it.
+
+Only `@aponiajs/*` peers resolve at boot, to the running framework version,
+because every publishable package shares one synchronized version. Any other
+peer name is unresolvable at boot and fails as missing, so a plugin that needs
+a non-framework peer checks it in its own `forRoot` validation instead of
+declaring it here. Declare only peers the plugin needs: a declared peer is a
+promise the plugin must keep.
 
 ## The no-annotation path
 

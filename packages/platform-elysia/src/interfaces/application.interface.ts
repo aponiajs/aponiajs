@@ -148,12 +148,24 @@ export interface AponiaApplicationOptions {
    * after-response phase run in mount order, so a hook declared here runs
    * before one a module's plugin declares.
    *
-   * What it is not is part of the module graph: no module declares it, so
-   * nothing about it reaches `compileRootModule`, `inspectAponiaApplication`,
-   * or the artifacts `aponia build` writes. That is the trade, and it is why a
-   * plugin whose source a module can name belongs in that module's `imports`
-   * (`PluginModule.register`, `definePlugin`) instead: an import is
-   * what keeps a plugin in the declared graph.
+   * What it is not is a module registration: no module declares it, so
+   * nothing about it reaches `compileRootModule` or the artifacts
+   * `aponia build` writes, and no provider, controller, or lifecycle hook
+   * runs for it. The boot registers one inert module per defined entry in
+   * the graph it compiles — carrying only the plugin's name and the
+   * framework version, with no providers, controllers, or imports — so
+   * `ModuleGraph.inspect()` and Devtools `/graph` name what the option
+   * mounted, and the boot-time manifest check reads it. The inert module
+   * never mounts the plugin itself: the mount above is the only one. That
+   * is the trade, and it is why a plugin whose source a module can name
+   * belongs in that module's `imports` (`PluginModule.register`,
+   * `definePlugin`) instead: an import is what keeps a plugin in the
+   * declared graph, with lifecycle and injection.
+   *
+   * The inert registration happens on the direct `create`/`createNative`
+   * path. A prepared application (`AponiaFactory.prepareApplication`)
+   * compiles its container before the option is known, so a plugin mounted
+   * through a prepared application does not appear in its graph.
    *
    * This option is for the plugins a module cannot declare. `aponia build`
    * lowers an `imports` entry only when it is a single identifier naming a
