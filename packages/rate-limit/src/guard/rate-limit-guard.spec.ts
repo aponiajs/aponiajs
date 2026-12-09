@@ -362,6 +362,147 @@ describe("RateLimitGuard", () => {
     expect((await request("first")).status).toBe(429);
     expect((await request("second")).status).toBe(200);
   });
+
+  test("keys by the user id when no JWT subject is present, and by a numeric id", async () => {
+    @Controller("subjects")
+    @UseGuards(RateLimitGuard)
+    class SubjectsController {
+      @Get()
+      @RateLimit({ limit: 1, windowMs: 60_000 })
+      read(): string {
+        return "ok";
+      }
+    }
+
+    @Module({
+      imports: [RateLimitModule.register()],
+      controllers: [SubjectsController],
+    })
+    class AppModule {}
+
+    application = await AponiaFactory.create(AppModule, { logger: false });
+    const guard = application.get(RateLimitGuard);
+    const instance = new SubjectsController();
+    const contextFor = (user: unknown): ExecutionContext => {
+      const request = {
+        request: new Request("http://localhost/subjects"),
+        path: "/subjects",
+        set: { headers: {}, status: 200 },
+        body: undefined,
+        query: {},
+        params: {},
+        headers: {},
+        cookie: {},
+        user,
+        ip: "10.0.0.1",
+      } as unknown as RouteContext;
+      return {
+        getClass: () => SubjectsController,
+        getHandler: () => instance.read,
+        getRoute: () => ({ method: "GET", path: "/subjects" }),
+        getType: () => "http",
+        getContext: () => request,
+        switchToHttp: () => ({ getRequest: () => request }),
+        switchToRpc: () => {
+          throw new Error("unused");
+        },
+        switchToWs: () => {
+          throw new Error("unused");
+        },
+      } as unknown as ExecutionContext;
+    };
+    const statusOf = async (user: unknown): Promise<number> => {
+      try {
+        await guard.canActivate(contextFor(user));
+        return 200;
+      } catch (error) {
+        return error instanceof HttpError ? error.status : 500;
+      }
+    };
+
+    // A user with only an id is keyed by that id.
+    expect(await statusOf({ id: "u1" })).toBe(200);
+    expect(await statusOf({ id: "u1" })).toBe(429);
+    expect(await statusOf({ id: "u2" })).toBe(200);
+    // A numeric id is keyed by its decimal form.
+    expect(await statusOf({ id: 42 })).toBe(200);
+    expect(await statusOf({ id: 42 })).toBe(429);
+    expect(await statusOf({ id: 7 })).toBe(200);
+    // A user with no usable subject falls back to the peer address.
+    expect(await statusOf({ id: {} })).toBe(200);
+    expect(await statusOf({ id: {} })).toBe(429);
+  });
+
+  test("keys by the address server.requestIP reports, and falls back when it throws", async () => {
+    @Controller("server-peers")
+    @UseGuards(RateLimitGuard)
+    class ServerPeersController {
+      @Get()
+      @RateLimit({ limit: 1, windowMs: 60_000 })
+      read(): string {
+        return "ok";
+      }
+    }
+
+    @Module({
+      imports: [RateLimitModule.register()],
+      controllers: [ServerPeersController],
+    })
+    class AppModule {}
+
+    application = await AponiaFactory.create(AppModule, { logger: false });
+    const guard = application.get(RateLimitGuard);
+    const instance = new ServerPeersController();
+    const contextFor = (server: unknown): ExecutionContext => {
+      const request = {
+        request: new Request("http://localhost/server-peers"),
+        path: "/server-peers",
+        set: { headers: {}, status: 200 },
+        body: undefined,
+        query: {},
+        params: {},
+        headers: {},
+        cookie: {},
+        server,
+      } as unknown as RouteContext;
+      return {
+        getClass: () => ServerPeersController,
+        getHandler: () => instance.read,
+        getRoute: () => ({ method: "GET", path: "/server-peers" }),
+        getType: () => "http",
+        getContext: () => request,
+        switchToHttp: () => ({ getRequest: () => request }),
+        switchToRpc: () => {
+          throw new Error("unused");
+        },
+        switchToWs: () => {
+          throw new Error("unused");
+        },
+      } as unknown as ExecutionContext;
+    };
+    const statusOf = async (server: unknown): Promise<number> => {
+      try {
+        await guard.canActivate(contextFor(server));
+        return 200;
+      } catch (error) {
+        return error instanceof HttpError ? error.status : 500;
+      }
+    };
+
+    // Two requests from one server-observed peer share a bucket.
+    const peer = (address: string): unknown => ({ requestIP: () => ({ address }) });
+    expect(await statusOf(peer("203.0.113.9"))).toBe(200);
+    expect(await statusOf(peer("203.0.113.9"))).toBe(429);
+    expect(await statusOf(peer("203.0.113.10"))).toBe(200);
+    // A server that throws answers from the route bucket instead of failing the guard.
+    const throwing = {
+      requestIP: () => {
+        throw new Error("no server");
+      },
+    };
+    expect(await statusOf(throwing)).toBe(200);
+    expect(await statusOf(throwing)).toBe(429);
+  });
 });
 
 function captureAponiaError(run: () => unknown): AponiaError {

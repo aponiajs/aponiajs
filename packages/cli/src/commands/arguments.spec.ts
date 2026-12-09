@@ -58,6 +58,7 @@ test("refuses each command shape the parser cannot accept", () => {
     [["build", "--all", "app"], 'Option "--all" cannot be combined with a project name.'],
     [["add"], "A package name is required."],
     [["add", "left-pad", "extra"], 'Unexpected argument "extra".'],
+    [["check", "src", "extra"], 'Unexpected argument "extra".'],
     [["start", "one", "two"], 'Unexpected argument "two".'],
     [["info", "extra"], 'Unexpected argument "extra".'],
     [

@@ -4,9 +4,12 @@ import {
   APP_INTERCEPTOR,
   APP_PIPE,
   Catch,
+  Scope,
   defineModule,
   provideClass,
+  provideFactory,
   provideValue,
+  type CanActivate,
   type ExceptionFilter,
   type Interceptor,
   type PipeTransform,
@@ -14,6 +17,7 @@ import {
 } from "@aponiajs/common";
 import { createContainer } from "../injector/container.ts";
 import {
+  httpEnhancerResolver,
   resolveApplicationFilters,
   resolveApplicationInterceptors,
   resolveApplicationPipeOccurrences,
@@ -99,4 +103,32 @@ test("collects pipes in declaration order without resolving them", () => {
 
   expect(pipes).toHaveLength(1);
   expect(pipes[0]?.entry).toBeInstanceOf(PassThroughPipe);
+});
+
+test("forwards a request-scoped guard a factory provides, with no class to read authorization metadata from", () => {
+  class RequestProbe {}
+
+  class FactoryGuard implements CanActivate {
+    canActivate(): boolean {
+      return true;
+    }
+  }
+
+  const root = defineModule({
+    id: "ApplicationEnhancersSpecFactoryGuard",
+    providers: [
+      provideClass(RequestProbe, [], { scope: Scope.REQUEST }),
+      provideFactory(FactoryGuard, [RequestProbe], () => new FactoryGuard(), {
+        scope: Scope.REQUEST,
+      }),
+    ],
+  });
+  const container = createContainer(root);
+  const forwarded = httpEnhancerResolver.guard(container, root, FactoryGuard);
+
+  // A factory provides no class, so the forwarder carries an empty
+  // authorization marker rather than reading one off a class.
+  const marker = (forwarded as { readonly authorizationMetadata?: readonly unknown[] })
+    .authorizationMetadata;
+  expect(marker).toEqual([]);
 });

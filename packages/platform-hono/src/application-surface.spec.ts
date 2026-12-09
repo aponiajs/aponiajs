@@ -210,3 +210,18 @@ test("enableShutdownHooks installs one set of stop-signal listeners at listen", 
     restoreProcessListeners(captured);
   }
 });
+
+test("enableShutdownHooks installs the stop-signal listeners when called after listen", async () => {
+  const captured = captureProcessListeners();
+  const application = await boot();
+  try {
+    await application.listen(0);
+    application.enableShutdownHooks();
+
+    expect(process.listeners("SIGTERM")).toHaveLength(captured.SIGTERM.length + 1);
+    expect(process.listeners("SIGINT")).toHaveLength(captured.SIGINT.length + 1);
+  } finally {
+    await application.close();
+    restoreProcessListeners(captured);
+  }
+});
