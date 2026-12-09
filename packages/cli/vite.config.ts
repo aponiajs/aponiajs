@@ -7,7 +7,11 @@ export default defineConfig({
     // other packages' sources and writes a `.d.ts` beside every file it finds.
     tsconfig: "tsconfig.build.json",
     dts: true,
-    exports: true,
+    exports: {
+      customExports: {
+        ".": { types: "./dist/index.d.mts", default: "./dist/index.mjs" },
+      },
+    },
   },
   lint: {
     options: {

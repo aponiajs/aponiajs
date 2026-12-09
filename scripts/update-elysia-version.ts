@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { listWorkspacePackages } from "./packages.ts";
 
 /**
  * Known files that reference the pinned Elysia version across manifests,
@@ -164,10 +165,19 @@ export async function fetchLatestNpmDistTag(
 }
 
 /**
- * Collects target files including any dynamic example package manifests.
+ * Collects target files: the known list below, every workspace package
+ * manifest (derived from the package manifests through
+ * `scripts/packages.ts`, so a package that pins Elysia is never missed
+ * because the list was not updated), and any dynamic example package
+ * manifests.
  */
 export async function collectTargetFiles(workspaceRoot: string): Promise<readonly string[]> {
   const files = new Set<string>(elysiaTargetFiles);
+
+  for (const workspacePackage of await listWorkspacePackages(workspaceRoot)) {
+    files.add(workspacePackage.manifestPath);
+  }
+
   const glob = new Bun.Glob("examples/*/package.json");
 
   for await (const match of glob.scan({ cwd: workspaceRoot, onlyFiles: true })) {

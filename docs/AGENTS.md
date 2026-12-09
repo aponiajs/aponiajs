@@ -108,7 +108,7 @@ Tooling, Operations, Reference, Agent. A page only appears in the site if it
 exists in `docs/`; the redirect map is the one exception, and it is written
 outside navigation and search.
 
-`.github/workflows/docs.yml` builds the same site on every push to `main` and
+`.github/workflows/docs.yml` builds the same site on every push to `tanya` or `main` and
 publishes it to GitHub Pages. It runs the command the workstation runs; do not
 give the workflow its own generator or its own copy of the Markdown.
 

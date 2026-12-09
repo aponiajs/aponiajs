@@ -20,12 +20,12 @@ An npm distribution tag selects the version a consumer installs. The version det
 
 | Tag      | Version shape                | Persistent branch | When to use it                                                  | Install                           |
 | -------- | ---------------------------- | ----------------- | --------------------------------------------------------------- | --------------------------------- |
-| `latest` | `X.Y.Z`                      | `main`            | Stable release.                                                 | `bun add @aponiajs/common`        |
+| `latest` | `X.Y.Z`                      | `tanya`           | Stable release.                                                 | `bun add @aponiajs/common`        |
 | `rc`     | `X.Y.Z-rc.N`                 | `release/rc`      | Feature freeze with release-blocking fixes only.                | `bun add @aponiajs/common@rc`     |
 | `beta`   | `X.Y.Z-beta.N`               | `release/beta`    | Feature-complete preview for field feedback.                    | `bun add @aponiajs/common@beta`   |
 | `alpha`  | `X.Y.Z-alpha.N`              | `release/alpha`   | Early preview whose public API may change without a major bump. | `bun add @aponiajs/common@alpha`  |
 | `next`   | Alias                        | None              | Most recently published alpha, beta, or release candidate.      | `bun add @aponiajs/common@next`   |
-| `canary` | `X.Y.Z-canary.<stamp>.<sha>` | None              | Disposable automated build of `main`.                           | `bun add @aponiajs/common@canary` |
+| `canary` | `X.Y.Z-canary.<stamp>.<sha>` | None              | Disposable automated build of `tanya`.                          | `bun add @aponiajs/common@canary` |
 
 - Stable versions publish only to `latest`. Prereleases use the primary tag for their version. The release gate accepts only `alpha`, `beta`, `rc`, and `canary` as prerelease identifiers.
 - After every package publishes successfully on `alpha`, `beta`, or `rc`, the workflow moves `next` to that version. Artifacts always publish under the primary tag first. Canary builds stay on `canary` and never enter the promotion sequence.
@@ -39,10 +39,10 @@ Choose the release branch before starting a change. `bun run release:branch` che
 1. Start a `feature/<short-kebab-description>` or `fix/<short-kebab-description>` branch from the release branch the change targets. Use `release/beta` for routine contributions, as specified by the repository guide. [Repository guide](../../AGENTS.md)
 2. Use a Conventional Commit and bump the version before pushing. After a push, open or confirm an open pull request that targets the same release branch. Use a Conventional Commit title and include the intent, affected packages, and verification results.
 3. Apply a fix on the earliest affected channel. Forward-port it through each later channel that needs the fix.
-4. For a promotion, create a dedicated branch from the source channel. Run the command for the next channel and open the pull request into that channel. For example, start from `release/alpha`, run `bun run version:beta`, and target `release/beta`. Get explicit sign-off before opening the stable release to `main`.
+4. For a promotion, create a dedicated branch from the source channel. Run the command for the next channel and open the pull request into that channel. For example, start from `release/alpha`, run `bun run version:beta`, and target `release/beta`. Get explicit sign-off before opening the stable release to `tanya`.
 
 ```text
-release/alpha -> release/beta -> release/rc -> main
+release/alpha -> release/beta -> release/rc -> tanya
 ```
 
 ## Required Version Bump
@@ -87,7 +87,7 @@ CI compares the workspace with the previous push or the pull request base. The c
 7. The npm workflow requires its CodeQL analysis job before publication. It verifies the workspace, builds and packs the packages, and publishes the archives under the primary tag. It then moves `next` for alpha, beta, or release candidate builds. Resolve any open CodeQL alerts before publishing.
 8. Verify that the release has its CycloneDX software bill of materials (SBOM). Check how the release was triggered to determine whether you need to attach it separately. [Software bill of materials](#software-bill-of-materials)
 
-Use the version scripts and the workflows for package versions, Git tags, and npm tags. The automatic release workflow runs only on `release/alpha`, `release/beta`, `release/rc`, and `main`. It rejects a branch whose expected tag differs from the version's primary tag. [Release workflow](../../.github/workflows/release.yml) · [Publish workflow](../../.github/workflows/publish.yml)
+Use the version scripts and the workflows for package versions, Git tags, and npm tags. The automatic release workflow runs only on `release/alpha`, `release/beta`, `release/rc`, `tanya`, and `main`. It rejects a branch whose expected tag differs from the version's primary tag. [Release workflow](../../.github/workflows/release.yml) · [Publish workflow](../../.github/workflows/publish.yml)
 
 ### Publishable packages
 
@@ -133,11 +133,11 @@ Use this list to check that all 39 publishable packages reached npm. The `aponia
 38. `@aponiajs/idempotency`
 39. `@aponiajs/redis`
 
-The workflow publishes in archive path order. It currently publishes `@aponiajs/core` before `@aponiajs/compiler`, a core dependency. Use the workflow logs for the actual order and the results of each publish. [Publish workflow](../../.github/workflows/publish.yml)
+The workflow publishes in archive path order. The artifact directories encode the dependency order, so `@aponiajs/compiler` publishes before `@aponiajs/core`, which depends on it. Use the workflow logs for the actual order and the results of each publish. [Publish workflow](../../.github/workflows/publish.yml)
 
 ## Canary Flow
 
-Use **Publish canary build** for an automated preview of `main`. It runs on a weekday schedule or manual dispatch from `main`. The workflow derives `X.Y.Z-canary.<stamp>.<sha>` from the committed version and commit, stamps the manifests inside CI, and runs the workspace quality and audit commands before publishing under `canary`.
+Use **Publish canary build** for an automated preview of `tanya`. It runs on a weekday schedule or manual dispatch from `tanya`. The workflow derives `X.Y.Z-canary.<stamp>.<sha>` from the committed version and commit, stamps the manifests inside CI, and runs the workspace quality and audit commands before publishing under `canary`.
 
 The stamped version stays inside the build. Canary builds create no Git commit or tag and receive no `next` alias. Cut a regular prerelease for a version that needs promotion. The publish policy for open CodeQL alerts also applies to canary builds. Check it before manual dispatch because the canary workflow does not declare the release workflow's CodeQL job dependency. [Canary workflow](../../.github/workflows/canary.yml)
 

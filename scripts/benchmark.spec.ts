@@ -1,11 +1,17 @@
 import { describe, expect, test } from "bun:test";
-import { formatBenchmarkResult, runBenchmark, runSoak } from "./benchmark.ts";
+import {
+  createBenchmarkApplication,
+  formatBenchmarkResult,
+  listenBenchmarkCases,
+  runBenchmark,
+  runSoak,
+} from "./benchmark.ts";
 
 describe("benchmark suite", () => {
   test("reports one finite measurement per case", async () => {
     const results = await runBenchmark({ iterations: 3, warmup: 1 });
 
-    expect(results).toHaveLength(4);
+    expect(results).toHaveLength(10);
     expect(new Set(results.map((result) => result.name)).size).toBe(results.length);
     for (const result of results) {
       expect(result.iterations).toBe(3);
@@ -14,6 +20,39 @@ describe("benchmark suite", () => {
       expect(Object.isFrozen(result)).toBe(true);
     }
     expect(Object.isFrozen(results)).toBe(true);
+  });
+
+  test("the failure-path cases answer the statuses they measure", async () => {
+    const app = await createBenchmarkApplication();
+    try {
+      const denied = await app.handle(new Request("http://localhost/bench/denied"));
+      expect(denied.status).toBe(403);
+
+      const boom = await app.handle(new Request("http://localhost/bench/boom"));
+      expect(boom.status).toBe(500);
+
+      const intercepted = await app.handle(new Request("http://localhost/bench/intercepted"));
+      expect(intercepted.status).toBe(200);
+    } finally {
+      await app.close();
+    }
+  });
+
+  test("the listen cases answer over a real socket on every platform", async () => {
+    const listening = await listenBenchmarkCases();
+    try {
+      expect(listening.cases).toHaveLength(3);
+      expect(listening.cases.map((benchmarkCase) => benchmarkCase.name)).toEqual([
+        "GET /bench/plain over HTTP (Elysia)",
+        "GET /bench/plain over HTTP (Hono)",
+        "GET /bench/plain over HTTP (H3)",
+      ]);
+      for (const benchmarkCase of listening.cases) {
+        expect(await benchmarkCase.run()).toBe(200);
+      }
+    } finally {
+      await listening.close();
+    }
   });
 
   test("formats one result as a single aligned line", () => {

@@ -63,6 +63,11 @@ test("every publish path runs the complete validation matrix", async () => {
   }
 });
 
+test("the CI packaging job verifies published metadata with publint and attw", async () => {
+  const workflow = await Bun.file(".github/workflows/ci.yml").text();
+  expect(workflow).toContain("bun run verify:packaging");
+});
+
 test("every publishable workspace is covered by release, canary, version, and docs", async () => {
   const packages = await listPublishablePackages();
   const directories = packages.map((workspacePackage) => workspacePackage.directory);
@@ -177,5 +182,7 @@ test("the documentation site is built and published from the same sources", asyn
   expect(workflow).toContain("path: docs-site");
   expect(workflow).toMatch(/actions\/deploy-pages@[0-9a-f]{40}/);
   expect(workflow).toContain("pages: write");
-  expect(workflow).toContain("branches: [main]");
+  // The default branch is tanya; main stays listed because the branch
+  // still exists on the remote.
+  expect(workflow).toContain("branches: [tanya, main]");
 });

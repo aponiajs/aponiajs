@@ -4,6 +4,7 @@ import { assertReleaseBranch, releaseBranchTags } from "./release-branch.ts";
 describe("release branches", () => {
   test("maps every persistent release branch to one primary distribution tag", () => {
     expect(releaseBranchTags).toEqual({
+      tanya: "latest",
       main: "latest",
       "release/alpha": "alpha",
       "release/beta": "beta",
@@ -12,6 +13,7 @@ describe("release branches", () => {
   });
 
   test("accepts a version only on its matching release branch", () => {
+    expect(assertReleaseBranch("tanya", "1.2.3")).toBe("latest");
     expect(assertReleaseBranch("main", "1.2.3")).toBe("latest");
     expect(assertReleaseBranch("release/alpha", "1.2.3-alpha.4")).toBe("alpha");
     expect(assertReleaseBranch("release/beta", "1.2.3-beta.2")).toBe("beta");

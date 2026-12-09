@@ -625,8 +625,9 @@ New framework behavior normally needs a case in both.
 `packages/cli/test/generated-application.e2e-spec.ts` packs the CLI and boots the
 generated application, so it is slow and excluded from the default lanes.
 
-Every package `tsconfig.json` declares `experimentalDecorators` and
-`emitDecoratorMetadata`, and `scripts/toolchain-config.spec.ts` holds that. Bun
+Every package `tsconfig.json` extends the shared `tsconfig.base.json`, which
+declares `experimentalDecorators` and `emitDecoratorMetadata`, and
+`scripts/toolchain-config.spec.ts` holds the effective values. Bun
 selects its transpiler configuration from the **process working directory**, so a
 package that omits them does not fail loudly when a command runs from its own
 directory: decorators transpile with stage-3 semantics, `design:paramtypes` is
@@ -635,7 +636,9 @@ application answers `404` without throwing. That is why `bun run --filter
 @aponiajs/cli test` once failed while the same tests passed from the repository
 root, and it is a live hazard for an application started from a directory whose
 own `tsconfig.json` lacks the options — check the consumer's configuration before
-suspecting the framework.
+suspecting the framework. A package build config (`tsconfig.build.json`) also
+extends the base but clears `paths`, so the declaration emitter does not follow
+workspace mappings into other packages' sources.
 
 Prefer exercising public entrypoints: build an application with
 `AponiaFactory.create` and assert through `application.handle(new Request(...))`,
@@ -649,10 +652,14 @@ Persistent release branches follow npm's primary distribution channels:
 
 | Branch          | Required version | Primary dist-tag |
 | --------------- | ---------------- | ---------------- |
+| `tanya`         | stable `X.Y.Z`   | `latest`         |
 | `release/alpha` | `X.Y.Z-alpha.N`  | `alpha`          |
 | `release/beta`  | `X.Y.Z-beta.N`   | `beta`           |
 | `release/rc`    | `X.Y.Z-rc.N`     | `rc`             |
 | `main`          | stable `X.Y.Z`   | `latest`         |
+
+`tanya` is the default branch and the stable release line; `main` remains a
+stable release branch because it still exists on the remote.
 
 `next` is an npm alias over the newest alpha, beta, or rc and never owns a
 branch. Canary versions are stamped and published by CI without being committed,

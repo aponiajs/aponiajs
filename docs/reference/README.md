@@ -12,6 +12,7 @@ Use this section when you need to choose an AponiaJS package, check an export, o
 | [Stability and the public API](./stability.md) | Decide whether a contract is public and what version and evidence a change requires.                            |
 | [Support and release lifetime](./support.md)   | Check which release receives a fix, where to file a report, and when to expect a response.                      |
 | [Threat model](./threat-model.md)              | Find the control for a trust boundary and check what your deployment still needs to enforce.                    |
+| [Benchmarks](./benchmarks.md)                  | Read what the request-path benchmark measures and what the last recorded run showed.                            |
 
 ## Start here
 

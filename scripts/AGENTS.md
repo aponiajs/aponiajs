@@ -8,6 +8,8 @@ and documentation guards that CI enforces.
 | `distribution-tag.ts`            | The single mapping from a version to its npm channel, plus canary stamps    |
 | `update-elysia-version.ts`       | Synchronize the pinned Elysia version across manifests, templates, and docs |
 | `release-branch.ts`              | The enforced mapping from persistent release branches to primary tags       |
+| `packages.ts`                    | The single source of truth for the workspace package list and publish order |
+| `verify-packaging.ts`            | publint and attw over every publishable package's packed tarball            |
 | `verify-release.ts`              | The release gate: synchronized version, valid SemVer, allowed tag           |
 | `sync-version-references.ts`     | Version references in the Bun lockfile                                      |
 | `workspace-versions.ts`          | The list of manifests that must share one version                           |
@@ -47,10 +49,10 @@ and documentation guards that CI enforces.
   `alpha`, `beta`, or `rc`. Any other prerelease identifier fails the gate.
 - A prerelease can never take `latest`, and a stable version can never take a
   prerelease tag. Both directions are tested.
-- Persistent release branches map one-to-one to primary tags: `main` →
-  `latest`, `release/alpha` → `alpha`, `release/beta` → `beta`, and
-  `release/rc` → `rc`. `next` is an alias and canary versions are ephemeral, so
-  neither gets a branch.
+- Persistent release branches map one-to-one to primary tags: `tanya` →
+  `latest` (the default branch), `main` → `latest`, `release/alpha` → `alpha`,
+  `release/beta` → `beta`, and `release/rc` → `rc`. `next` is an alias and
+  canary versions are ephemeral, so neither gets a branch.
 - `verify-release.ts` prints `Verified synchronized release version X.`
   verbatim; `verify-release.spec.ts` asserts that line. Add new output on new
   lines instead of rewording it.
@@ -105,11 +107,13 @@ and documentation guards that CI enforces.
   `packages/aponiajs` is the pinned private exception.
 - Every push must raise the synchronized workspace version. Run the smallest
   valid `bun run version:*` and commit its output.
-- `toolchain-config.spec.ts` holds two configuration invariants. Every package
-  `tsconfig.json` declares `experimentalDecorators` and `emitDecoratorMetadata`,
-  because Bun reads the transpiler configuration from the process working
-  directory and a package without them silently serves `404` from its own
-  directory. And the Bun version is identical in `package.json`
+- `toolchain-config.spec.ts` holds two configuration invariants. The shared
+  `tsconfig.base.json` declares `experimentalDecorators` and
+  `emitDecoratorMetadata`, every package `tsconfig.json` extends it, and the
+  spec resolves the `extends` chain to hold the effective values, because Bun
+  reads the transpiler configuration from the process working directory and a
+  package without them silently serves `404` from its own directory. And the
+  Bun version is identical in `package.json`
   (`packageManager` and `devEngines`), `mise.toml`, every workflow's
   `bun-version`, the starter manifest, and the README badge — `packageManager` is
   the source of truth and the rest are asserted against it. Move all of them in

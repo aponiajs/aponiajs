@@ -1,21 +1,7 @@
 {
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "experimentalDecorators": true,
-    "emitDecoratorMetadata": true,
-    "target": "ESNext",
-    "lib": ["ESNext"],
-    "moduleDetection": "force",
-    "module": "Preserve",
-    "moduleResolution": "Bundler",
-    "types": ["bun"],
-    "strict": true,
-    "noUnusedLocals": true,
-    "declaration": true,
-    "noEmit": true,
-    "allowImportingTsExtensions": true,
-    "isolatedModules": true,
-    "verbatimModuleSyntax": true,
-    "skipLibCheck": true
+    "paths": {}
   },
   "include": ["src"],
   "exclude": ["src/**/*.spec.ts", "test", "dist"]

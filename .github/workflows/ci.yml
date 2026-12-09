@@ -188,6 +188,9 @@ jobs:
       - name: Verify publishable package contents
         run: bun run release:dry-run
 
+      - name: Verify published package metadata with publint and attw
+        run: bun run verify:packaging
+
   security:
     name: Dependency security
     runs-on: ubuntu-latest
