@@ -16,6 +16,7 @@ import {
 import { AponiaFactory, defineControllerRoutes } from "./index.ts";
 import { matchedRouteOf, provideRequestLifecycleHook } from "@aponiajs/common";
 import { compileElysiaRoutes } from "./routing/route-compiler.ts";
+import { AponiaError, RolesGuard, SetMetadata } from "@aponiajs/common";
 
 const gatewayGuardCalls: string[] = [];
 
@@ -363,6 +364,65 @@ describe("enhancer declarations on a gateway", () => {
     // not a route, so the guard is never consulted for message dispatch.
     expect(sent).toEqual([{ event: "echo", data: "hello" }]);
     expect(gatewayGuardCalls).toEqual([]);
+    await application.close();
+  });
+});
+
+describe("compiled route authorization", () => {
+  @Controller("admin")
+  class AdminController {
+    @Get()
+    @SetMetadata("roles", ["admin"])
+    list(): string {
+      return "users";
+    }
+  }
+
+  @UseGuards(RolesGuard)
+  @Controller("guarded-admin")
+  class GuardedAdminController {
+    @Get()
+    @SetMetadata("roles", ["admin"])
+    list(): string {
+      return "users";
+    }
+  }
+
+  @Module({ controllers: [AdminController] })
+  class UnguardedModule {}
+
+  @Module({ controllers: [GuardedAdminController], providers: [RolesGuard] })
+  class GuardedModule {}
+
+  test("carries the roles a route declares on its compiled plan", () => {
+    const [route] = compileElysiaRoutes(AdminController, "admin");
+
+    expect(route?.authorization).toEqual({ roles: ["admin"] });
+  });
+
+  test("refuses to boot a controller that declares roles with no authorization guard", async () => {
+    let caught: unknown;
+    try {
+      await AponiaFactory.create(UnguardedModule, { logger: false });
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(AponiaError);
+    expect((caught as AponiaError).code).toBe("UNGUARDED_AUTHORIZATION");
+    expect((caught as AponiaError).details).toEqual(
+      expect.objectContaining({ controller: "AdminController", path: "/admin" }),
+    );
+  });
+
+  test("boots a controller that declares roles when RolesGuard runs for it", async () => {
+    const application = await AponiaFactory.create(GuardedModule, { logger: false });
+
+    // The boot succeeds — the graph check passed — and the guard enforces the
+    // declaration: an unauthenticated request is refused 403 rather than
+    // reaching the handler, which is what proves the guard runs for the route.
+    const response = await application.handle(new Request("http://localhost/guarded-admin"));
+    expect(response.status).toBe(403);
     await application.close();
   });
 });

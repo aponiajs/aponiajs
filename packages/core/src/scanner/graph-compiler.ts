@@ -12,6 +12,7 @@ import {
 } from "@aponiajs/common";
 import { getProviderDependencies, providerShapeProblem } from "./dependencies.ts";
 import { ModuleGraph } from "./module-graph.ts";
+import { validateRouteAuthorization } from "./route-authorization.ts";
 
 /**
  * Compiles the module graph from a root definition, validating eagerly before
@@ -24,7 +25,7 @@ import { ModuleGraph } from "./module-graph.ts";
  * @returns The compiled graph in post-order.
  * @throws An `AponiaError` with `DUPLICATE_MODULE`, `MODULE_CYCLE`,
  * `INVALID_PROVIDER`, `DUPLICATE_PROVIDER`, `INVALID_EXPORT`,
- * `MISSING_PROVIDER`, or `AMBIGUOUS_PROVIDER`.
+ * `MISSING_PROVIDER`, `AMBIGUOUS_PROVIDER`, or `UNGUARDED_AUTHORIZATION`.
  *
  * @example
  * ```ts
@@ -87,6 +88,7 @@ export function compileModuleGraph(
   validateExports(graph);
   validateDependencies(graph);
   validateControllers(graph);
+  validateRouteAuthorization(graph);
   return graph;
 }
 

@@ -7,7 +7,7 @@ import {
   provideFactory,
 } from "@aponiajs/common";
 import { compileModuleGraph } from "../index.ts";
-import { formatMissingProviderDiagnostic } from "./diagnostic-formatter.ts";
+import { formatMissingProviderDiagnostic, formatSafetyDiagnostic } from "./diagnostic-formatter.ts";
 
 describe("DI Diagnostic Formatter", () => {
   it("renders codeframe, diagnosis, and copy-paste quick fix when provider is declared but not exported", () => {
@@ -150,5 +150,65 @@ describe("DI Diagnostic Formatter", () => {
       expect(aponiaError.code).toBe("MISSING_PROVIDER");
       expect(aponiaError.message).toContain("+    providers: [OrphanToken]");
     }
+  });
+});
+
+describe("Safety Diagnostic Formatter", () => {
+  it("renders a rustc-style diagnostic with code, location, snippet, underline, and help", () => {
+    const formatted = formatSafetyDiagnostic({
+      code: "APO-E101",
+      title: 'request-scoped value stored in long-lived field "lastUser" of "UsersService"',
+      file: "src/users/users.service.ts",
+      line: 42,
+      column: 5,
+      length: 12,
+      snippet: "    this.lastUser = user;",
+      help: 'read the value through RequestContextService.scoped() on every use instead of storing it in "lastUser".',
+    });
+
+    expect(formatted).toBe(
+      [
+        'error[APO-E101]: request-scoped value stored in long-lived field "lastUser" of "UsersService"',
+        "  --> src/users/users.service.ts:42:5",
+        "   |",
+        "42 |     this.lastUser = user;",
+        "   |     ^^^^^^^^^^^^",
+        "   |",
+        '   = help: read the value through RequestContextService.scoped() on every use instead of storing it in "lastUser".',
+      ].join("\n"),
+    );
+  });
+
+  it("underlines to the end of the line when no length is given", () => {
+    const formatted = formatSafetyDiagnostic({
+      code: "APO-E104",
+      title: 'route "POST /users" reads @Body() without validation',
+      file: "src/users/users.controller.ts",
+      line: 9,
+      column: 3,
+      snippet: "  create(@Body() body: CreateUser) {",
+      help: "declare the body schema on the route (@Post({ body: <Model> })) or type the parameter with a @Validation() model class.",
+    });
+
+    expect(formatted).toContain("9 |   create(@Body() body: CreateUser) {");
+    expect(formatted).toContain("  |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^");
+    expect(formatted).toContain("= help: declare the body schema on the route");
+  });
+
+  it("aligns the gutter for a single-digit line number", () => {
+    const formatted = formatSafetyDiagnostic({
+      code: "APO-E105",
+      title: 'owned value "lease" is never consumed or closed',
+      file: "src/leases/leases.service.ts",
+      line: 7,
+      column: 9,
+      length: 5,
+      snippet: "  const lease = new Owned(value);",
+      help: "declare it with using (using lease = new Owned(...)) or call lease.consume() / lease.dispose() before it goes out of scope.",
+    });
+
+    expect(formatted).toContain("  --> src/leases/leases.service.ts:7:9");
+    expect(formatted).toContain("7 |   const lease = new Owned(value);");
+    expect(formatted).toContain("  |         ^^^^^");
   });
 });

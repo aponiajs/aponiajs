@@ -1,9 +1,11 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { generateInvokers, generateProject } from "./index.ts";
 import { aponiaVersion } from "./version.ts";
+
+setDefaultTimeout(30_000);
 
 const temporaryDirectories: string[] = [];
 

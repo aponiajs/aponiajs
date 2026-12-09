@@ -31,6 +31,7 @@ For Nest conventions, see the [CLI overview](https://docs.nestjs.com/cli/overvie
 | `aponia generate <schematic> <name> [options]` or `aponia g` | Add a declaration or project. See [Generate](#generate).                        |
 | `aponia update [options]`                                    | Align the project's Aponia dependencies with the installed CLI release.         |
 | `aponia build [project] [options]`                           | Build the default or named project. See [Build](#build).                        |
+| `aponia check [path] [options]`                              | Audit source for safety findings. See [Check](#check).                          |
 | `aponia start [app\|entry] [options]`                        | Run a configured application or an entry file.                                  |
 | `aponia dev [entry] [options]`                               | Watch an entry file with Bun.                                                   |
 | `aponia info [options]`                                      | Inspect the project and local toolchain.                                        |
@@ -39,7 +40,7 @@ For Nest conventions, see the [CLI overview](https://docs.nestjs.com/cli/overvie
 | `aponia manifest` or `aponia agent init [options]`           | Read the [manifest](#manifest) or install [agent guidance](#agent).             |
 | `aponia help` or `aponia version`                            | Print usage or the CLI release.                                                 |
 
-Use `aponia dev` when you want Bun to restart a source file on edits. It defaults to `src/main.ts`, runs `bun --watch <entry>`, inherits the terminal, and returns Bun's exit code. This command runs the entrypoint directly, so use `aponia start` for project selection through `aponia-cli.json`. Pass `--no-update-check` to skip the background update and advisory checks.
+Use `aponia dev` when you want Bun to restart a source file on edits. It defaults to `src/main.ts`, runs `bun --watch <entry>`, inherits the terminal, and returns Bun's exit code. This command runs the entrypoint directly, so use `aponia start` for project selection through `aponia-cli.json`. Pass `--no-update-check` to skip the background update and advisory checks. While the server runs, `aponia dev` also watches sources with the compiler engine and reports safety findings as files change; it never stops the server for a finding. Pass `--no-check` to run without the watch. See [Check](#check).
 
 `aponia start` runs the configured project's entrypoint once by default. A positional argument that matches a project name selects that project. Other positional arguments name an entry file. Use `--project <name>` to select a project explicitly, `--path` to name an explicit file, and `--config` to select a configuration file. The executable defaults to the configured `exec` or `bun`. Override it with `--exec`. With Bun, `--watch` restarts on edits and `--debug` enables the inspector. `--prod` resolves an extensionless entry name to `dist/<entry>.js`.
 
@@ -374,7 +375,10 @@ aponia build --dry-run       # preview what the CLI will run or generate
 aponia build --watch         # pass --watch to the build script
 aponia build --type-check    # pass --type-check to the build script
 aponia build --builder swc   # select tsc or swc through the project's build
+aponia build --no-strict-safety  # build without the safety gate
 ```
+
+Strict safety is the default gate for `aponia build`: before any artifact is written, the compiler engine analyses the project and refuses the build on any APO-E101–APO-E105 finding. A refused build writes nothing. Pass `--no-strict-safety` to build without the gate. When the build runs through the Bun plugin instead of the command, the opt-out is `buildPlugin({ strictSafety: false })` in the project's `scripts/build.ts`. See [Check](#check).
 
 When the selected directory has a `build` script, the CLI runs `bun run build` there and forwards `--watch`, `--type-check` or `--no-type-check`, `--emit-declarations`, and `--builder`. `--tsc` and `--swc` are short forms for `--builder`. The Bun starter's `scripts/build.ts` runs `Bun.build` with `buildPlugin()` and refreshes both artifacts. The ESM and CommonJS starters run `tsc`. If the project has no build script, the CLI runs the artifact generator directly. The generator reads source without booting the application, connecting to services, or running provider factories. The CLI rejects `--webpack` and `--rspack` by name.
 
@@ -461,11 +465,36 @@ The plugin prints `CREATE`, `UPDATE`, and `DECLINED` lines. The Bun starter alre
 
 Generated modules are TypeScript source that the project's checks read. The CLI formats them with the project's installed Vite+ formatter when available, then tries its own pinned `oxfmt`. If neither loads, it writes the emitter's TypeScript output. Keep the files in version control when your project uses them and regenerate after changes to routes or the module graph.
 
+## Check
+
+`aponia check` runs the compiler engine over a project's sources and reports safety findings. It shares the engine with the `aponia build` gate and the `aponia dev` watch, so the same rule reports the same diagnostic in all three places. Run it from the project root, or pass a path; it checks `<path>/src` when that directory exists, otherwise `<path>` itself.
+
+```bash
+aponia check                        # advisory: report findings, exit 0
+aponia check --strict-safety        # fail the check on any finding, exit 1
+aponia check examples/basic         # check one project
+aponia check --path examples/basic  # the same, with the --path spelling
+```
+
+Each finding is a rustc-style diagnostic with an `APO-E###` code, a `file:line:col` location, a source snippet, and a `help:` suggestion:
+
+```text
+error[APO-E102]: mutable shared state in long-lived class "CounterService": field "count" is written outside the constructor
+  --> src/counter.service.ts:8:5
+  |
+8 |     this.count += 1;
+  |     ^^^^^^^^^^^^^^^^
+  |
+  = help: guard "count" with RwCell or SharedStateService from @aponiajs/compiler, or move the state into a request-scoped provider.
+```
+
+The rules are APO-E101 (request-scoped value stored in a singleton field), APO-E102 (mutable shared singleton state), APO-E103 (transaction handle escaping its callback), APO-E104 (route body without validation), and APO-E105 (owned value never consumed or closed). See [Safety invariants](../build/invariants.md#static-safety-analysis-aponia-check) for the full table and the deliberate limits: these rules are heuristics over source, not a proof that a program is safe.
+
 ## Safety behavior
 
 - `--dry-run` checks names and discovers templates before printing the plan. It leaves files and dependencies untouched.
 - The application generator refuses to merge into or overwrite an existing destination. It produces deterministic, sorted output.
-- Value-free flags reject attached values. For example, `--dry-run=true` exits nonzero before writing. This applies to `--dry-run`, `--skip-install`, `--flat`, `--spec`, `--skip-import`, `--crud`, `--publish`, `--interactive`, `--type-check`, `--emit-declarations`, `-d`, and `-s`. Use supported `--no-*` forms to negate options. A bare flag leaves the next positional available, so `aponia new --dry-run my-api` reads `my-api` as the name.
+- Value-free flags reject attached values. For example, `--dry-run=true` exits nonzero before writing. This applies to `--dry-run`, `--skip-install`, `--flat`, `--spec`, `--skip-import`, `--crud`, `--publish`, `--interactive`, `--type-check`, `--emit-declarations`, `--strict-safety`, `--check`, `-d`, and `-s`. Use supported `--no-*` forms to negate options. A bare flag leaves the next positional available, so `aponia new --dry-run my-api` reads `my-api` as the name.
 - The CLI spawns processes with an argument array. `aponia new` inherits the terminal during install and uses Bun by default. If the install fails, it removes the incomplete generated application and exits with a failure.
 
 Run `aponia help` to check the options in your installed release. See the [CLI package](../../packages/cli/README.md) and the [published package catalog](../reference/packages.md).

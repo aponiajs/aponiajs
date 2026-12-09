@@ -4,6 +4,7 @@ import type { PipeType } from "./pipe.interface.ts";
 import type { RequestMethod } from "./decorators.interface.ts";
 import type { ResponseHeaderValue } from "./response-metadata.interface.ts";
 import type { ResponseSerializer } from "../routing/response-serializer.ts";
+import type { RouteAuthorization } from "./route-authorization.interface.ts";
 import type { RouteParameterMetadata } from "./route-parameters.interface.ts";
 import type { RouteSchema } from "./route-schema.interface.ts";
 import type { ViewRenderOptions } from "../routing/view.ts";
@@ -32,6 +33,13 @@ export interface CompiledRoute {
   readonly pipes: readonly PipeType[];
   /** Guards and interceptors outward-in, filters most-specific-first. */
   readonly enhancers: EnhancerMetadata;
+  /**
+   * The roles/permissions the route declares with `@Roles()` / `@Permissions()`,
+   * from the handler first and its controller second, when it declares any.
+   * The declaration is enforced only by a guard in the route's enhancer chain
+   * that reads it; see `RouteAuthorization`.
+   */
+  readonly authorization?: RouteAuthorization;
   /** The serializer the handler or its controller declared. */
   readonly serializer: ResponseSerializer | undefined;
   /** The URI version the route mounts under, when it declares one. */

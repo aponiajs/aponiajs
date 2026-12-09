@@ -335,6 +335,10 @@
           "kind": "value"
         },
         {
+          "name": "analyzeSafetySources",
+          "kind": "value"
+        },
+        {
           "name": "buildPlugin",
           "kind": "value"
         },
@@ -361,6 +365,30 @@
         {
           "name": "collectSourceImports",
           "kind": "value"
+        },
+        {
+          "name": "compileProject",
+          "kind": "value"
+        },
+        {
+          "name": "CompilerEngine",
+          "kind": "value"
+        },
+        {
+          "name": "compilerIgnore",
+          "kind": "value"
+        },
+        {
+          "name": "CompilerOptions",
+          "kind": "type"
+        },
+        {
+          "name": "CompilerResult",
+          "kind": "type"
+        },
+        {
+          "name": "CompilerWatchOptions",
+          "kind": "type"
         },
         {
           "name": "ControllerImportSpecifiers",
@@ -421,6 +449,14 @@
         {
           "name": "EmittedModuleDescriptors",
           "kind": "type"
+        },
+        {
+          "name": "formatCompilerIssue",
+          "kind": "value"
+        },
+        {
+          "name": "formatSafetyIssue",
+          "kind": "value"
         },
         {
           "name": "GenerateCommandOptions",
@@ -499,6 +535,30 @@
           "kind": "value"
         },
         {
+          "name": "runSafetyCheck",
+          "kind": "value"
+        },
+        {
+          "name": "SafetyCheckOptions",
+          "kind": "type"
+        },
+        {
+          "name": "SafetyCheckResult",
+          "kind": "type"
+        },
+        {
+          "name": "SafetyIssue",
+          "kind": "type"
+        },
+        {
+          "name": "SafetyRuleCode",
+          "kind": "type"
+        },
+        {
+          "name": "SafetySource",
+          "kind": "type"
+        },
+        {
           "name": "SchematicChange",
           "kind": "type"
         },
@@ -525,6 +585,10 @@
         {
           "name": "SourceImportsReading",
           "kind": "type"
+        },
+        {
+          "name": "watchCompiler",
+          "kind": "value"
         }
       ]
     },
@@ -1161,6 +1225,10 @@
         },
         {
           "name": "getResponseSerializer",
+          "kind": "value"
+        },
+        {
+          "name": "getRouteAuthorization",
           "kind": "value"
         },
         {
@@ -2220,6 +2288,10 @@
           "kind": "type"
         },
         {
+          "name": "RouteAuthorization",
+          "kind": "type"
+        },
+        {
           "name": "RouteContext",
           "kind": "type"
         },
@@ -2892,6 +2964,10 @@
           "kind": "type"
         },
         {
+          "name": "assertRouteAuthorization",
+          "kind": "value"
+        },
+        {
           "name": "attachApplicationContainer",
           "kind": "value"
         },
@@ -2917,6 +2993,10 @@
         },
         {
           "name": "collectApplicationEnhancerEntries",
+          "kind": "value"
+        },
+        {
+          "name": "collectGlobalAuthorizationGuards",
           "kind": "value"
         },
         {
@@ -3032,6 +3112,10 @@
           "kind": "value"
         },
         {
+          "name": "formatSafetyDiagnostic",
+          "kind": "value"
+        },
+        {
           "name": "getApplicationContainer",
           "kind": "value"
         },
@@ -3056,7 +3140,19 @@
           "kind": "value"
         },
         {
+          "name": "isAuthorizationGuard",
+          "kind": "value"
+        },
+        {
           "name": "isMiddlewareRouteExcluded",
+          "kind": "value"
+        },
+        {
+          "name": "isPermissionsGuard",
+          "kind": "value"
+        },
+        {
+          "name": "isRolesGuard",
           "kind": "value"
         },
         {
@@ -3233,6 +3329,22 @@
         },
         {
           "name": "type RequestContextGuard",
+          "kind": "value"
+        },
+        {
+          "name": "type RouteAuthorizationInput",
+          "kind": "value"
+        },
+        {
+          "name": "type SafetyDiagnostic",
+          "kind": "value"
+        },
+        {
+          "name": "type SafetyRuleCode",
+          "kind": "value"
+        },
+        {
+          "name": "validateRouteAuthorization",
           "kind": "value"
         }
       ]

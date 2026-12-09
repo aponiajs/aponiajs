@@ -6,6 +6,7 @@ import {
   getHttpCode,
   getPipesMetadata,
   getResponseHeaders,
+  getRouteAuthorization,
   getRouteMetadata,
   getRouteParameterMetadata,
   getResponseSerializer,
@@ -102,6 +103,7 @@ export function compileElysiaRoutes(
       getVersionMetadata(controller.prototype, route.propertyKey) ?? getVersionMetadata(controller);
     const responseHeaders = getResponseHeaders(controller, route.propertyKey);
     const httpCode = getHttpCode(controller, route.propertyKey);
+    const authorization = getRouteAuthorization(controller, route.propertyKey);
     const path =
       typeof version === "string"
         ? joinPaths(versionPathSegment(version), joinPaths(controllerPath, route.path))
@@ -132,6 +134,7 @@ export function compileElysiaRoutes(
       ...viewMetadata(controller, route.propertyKey),
       ...(responseHeaders === undefined ? {} : { responseHeaders }),
       ...(httpCode === undefined ? {} : { httpCode }),
+      ...(authorization === undefined ? {} : { authorization }),
     });
   });
 

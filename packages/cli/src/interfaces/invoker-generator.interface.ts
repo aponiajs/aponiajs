@@ -9,6 +9,12 @@ export interface GenerateInvokersOptions {
   readonly dryRun: boolean;
   /** Select a configured project from `aponia-cli.json`. */
   readonly project?: string;
+  /**
+   * Whether safety findings fail the build. Defaults to `true`: the build is
+   * the strict gate, so `APO-E101`–`APO-E105` refuse it. Pass `false` (the
+   * `--no-strict-safety` flag) to build without the gate.
+   */
+  readonly strictSafety?: boolean;
 }
 
 /** What a build reports: its change lines, dry-run state, and declines. */

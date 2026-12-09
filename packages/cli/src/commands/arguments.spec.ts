@@ -102,3 +102,43 @@ test("accepts the language and builder spellings it normalizes", () => {
   expect(parseArguments(["build", "--tsc"])).toMatchObject({ builder: "tsc" });
   expect(parseArguments(["build", "--builder", "swc"])).toMatchObject({ builder: "swc" });
 });
+
+test("parses the check command with strict safety off by default", () => {
+  expect(parseArguments(["check"])).toMatchObject({
+    command: "check",
+    path: undefined,
+    strictSafety: false,
+  });
+  expect(parseArguments(["check", "--strict-safety"])).toMatchObject({
+    command: "check",
+    strictSafety: true,
+  });
+  expect(parseArguments(["check", "examples/basic"])).toMatchObject({
+    command: "check",
+    path: "examples/basic",
+    strictSafety: false,
+  });
+  expect(parseArguments(["check", "--path", "examples/basic"])).toMatchObject({
+    command: "check",
+    path: "examples/basic",
+  });
+  expect(() => parseArguments(["check", "--unknown"])).toThrow('Unknown option "--unknown".');
+});
+
+test("parses the build safety gate as on by default and opt-out only", () => {
+  expect(parseArguments(["build"])).toMatchObject({ command: "build", strictSafety: true });
+  expect(parseArguments(["build", "--no-strict-safety"])).toMatchObject({
+    command: "build",
+    strictSafety: false,
+  });
+});
+
+test("parses the dev safety watch as on by default and opt-out only", () => {
+  const defaults = parseArguments(["dev"]);
+  expect(defaults).toMatchObject({ command: "dev" });
+  expect("check" in defaults).toBe(false);
+  expect(parseArguments(["dev", "--no-check"])).toMatchObject({
+    command: "dev",
+    check: false,
+  });
+});

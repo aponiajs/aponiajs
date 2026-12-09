@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { AponiaFactory } from "@aponiajs/platform-elysia";
@@ -53,6 +53,11 @@ const frameworkVersion = (
 const provenance = Object.freeze({ framework: frameworkVersion, elysia: "2.0.0-rc.4" });
 
 const temporaryDirectories: string[] = [];
+
+// Generation parses every source with ts-morph and the strict-safety gate
+// runs the compiler engine over the same sources, so a build takes several
+// seconds even on a small fixture.
+setDefaultTimeout(30_000);
 
 afterEach(async () => {
   await Promise.all(

@@ -1,5 +1,9 @@
 import { AponiaError, defineModule, provideClass } from "@aponiajs/common";
-import { compileModuleGraph, formatMissingProviderDiagnostic } from "../src/index.ts";
+import {
+  compileModuleGraph,
+  formatMissingProviderDiagnostic,
+  formatSafetyDiagnostic,
+} from "../src/index.ts";
 
 type VitePlusTest = typeof import("vite-plus/test");
 
@@ -56,4 +60,23 @@ test("the Vite+ lane attaches quick fix diagnostic to MISSING_PROVIDER error in 
     expect(aponiaError.code).toBe("MISSING_PROVIDER");
     expect(aponiaError.message).toContain("+    exports: [VpService]");
   }
+});
+
+test("the Vite+ lane formats a safety diagnostic with code, location, and help", () => {
+  const formatted = formatSafetyDiagnostic({
+    code: "APO-E101",
+    title: 'request-scoped value stored in long-lived field "lastUser" of "UsersService"',
+    file: "src/users/users.service.ts",
+    line: 42,
+    column: 5,
+    length: 12,
+    snippet: "    this.lastUser = user;",
+    help: 'read the value through RequestContextService.scoped() on every use instead of storing it in "lastUser".',
+  });
+
+  expect(formatted).toContain("error[APO-E101]:");
+  expect(formatted).toContain("--> src/users/users.service.ts:42:5");
+  expect(formatted).toContain("42 |     this.lastUser = user;");
+  expect(formatted).toContain("^^^^^^^^^^^^");
+  expect(formatted).toContain("= help: read the value through RequestContextService.scoped()");
 });

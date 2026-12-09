@@ -12,6 +12,9 @@ Usage:
   aponia add <package> [options]
   aponia dev [entry] [options]
       --no-update-check          Skip update and security advisory checks
+      --check / --no-check       Watch sources and report safety findings (default on)
+  aponia check [path] [options]
+      --strict-safety            Fail the check when any finding is reported
   aponia library check [path] [options]
   aponia library new <name> [options]
   aponia library publish [path] [options]
@@ -64,6 +67,8 @@ build options:
       --webpack / --rspack       Refused by name
       --type-check / --no-type-check
       --emit-declarations
+      --strict-safety / --no-strict-safety
+                                 Refuse the build on safety findings (default on)
       --all                      Build every configured project
       --project, -p <name>       Select a configured project
       --config <file>            Configuration file to read

@@ -3,6 +3,7 @@ import { formatBuildReport } from "../generation/build-report.ts";
 import { generateInvokers } from "../generation/invoker-generator.ts";
 import { generateProject } from "../generation/project-generator.ts";
 import { checkLibrary } from "../library/check-library.ts";
+import { formatSafetyIssue, runSafetyCheck } from "../check/safety-check.ts";
 import { searchLibraries, searchRemoteLibraries } from "../library/catalog.ts";
 import { generateSchematic } from "../generation/schematic-generator.ts";
 import { frameworkContract } from "../contracts/framework-contract.ts";
@@ -74,8 +75,30 @@ export async function runCli(arguments_: readonly string[]): Promise<number> {
       return await runAddCommand(command);
     }
 
+    if (command.command === "check") {
+      const checked = await runSafetyCheck({
+        path: command.path,
+        strictSafety: command.strictSafety,
+      });
+      for (const issue of checked.issues) {
+        console.error(formatSafetyIssue(issue));
+        console.error("");
+      }
+      if (checked.issues.length === 0) {
+        console.log(`aponia check: ${checked.filesChecked} files, no safety issues.`);
+      } else {
+        console.error(
+          `aponia check: ${checked.issues.length} safety issue${checked.issues.length === 1 ? "" : "s"} in ${checked.filesChecked} files.`,
+        );
+      }
+      return checked.ok ? 0 : 1;
+    }
+
     if (command.command === "dev") {
-      return await runDevServer(command.entry, { updateCheck: command.updateCheck });
+      return await runDevServer(command.entry, {
+        updateCheck: command.updateCheck,
+        check: command.check,
+      });
     }
 
     if (command.command === "start") {
@@ -278,6 +301,7 @@ async function runBuildCommand(command: BuildCommandOptions): Promise<number> {
         cwd: directory,
         dryRun: command.dryRun,
         project: name === "" ? undefined : name,
+        strictSafety: command.strictSafety,
       });
       for (const line of formatBuildReport(result)) {
         console.log(line);

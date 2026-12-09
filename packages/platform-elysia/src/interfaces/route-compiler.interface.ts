@@ -2,6 +2,7 @@ import type {
   EnhancerMetadata,
   PipeType,
   RequestMethod,
+  RouteAuthorization,
   RouteContext,
   RouteParameterKind,
   RouteParameterMetadata,
@@ -128,6 +129,8 @@ export interface CompiledElysiaRoute {
   readonly pipes?: readonly PipeType[];
   /** The enhancers this route declares, before any global ones are merged. */
   readonly enhancers: EnhancerMetadata;
+  /** The roles/permissions the route declares with `@Roles()` / `@Permissions()`, when it declares any. */
+  readonly authorization?: RouteAuthorization;
   /** A serializer for this route's result, when one is declared. */
   readonly serializer?: ResponseSerializer;
   /** The URI version this route mounts under, when one is declared. */

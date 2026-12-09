@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Controller, Get, Injectable } from "../decorators/decorators.ts";
+import { SetMetadata } from "../enhancers/metadata.ts";
 import { Header, HttpCode } from "./response-metadata.ts";
 import { Serialize } from "./response-serializer.ts";
 import { Sse } from "./sse.ts";
@@ -100,5 +101,61 @@ describe("compileRoutes", () => {
     class HealthController {}
 
     expect(compileRoutes(HealthController, "/health")).toEqual([]);
+  });
+
+  test("carries no authorization when no roles or permissions are declared", () => {
+    expect(routes[0]?.authorization).toBeUndefined();
+    expect(routes[1]?.authorization).toBeUndefined();
+  });
+
+  test("reads roles from the handler and permissions from the controller", () => {
+    @Controller("admin")
+    @SetMetadata("permissions", ["users:read"])
+    class AdminController {
+      @Get()
+      @SetMetadata("roles", ["admin"])
+      list(): string {
+        return "users";
+      }
+    }
+
+    const [adminRoute] = compileRoutes(AdminController, "/admin");
+
+    expect(adminRoute?.authorization).toEqual({
+      roles: ["admin"],
+      permissions: ["users:read"],
+    });
+  });
+
+  test("prefers the handler declaration over the controller declaration", () => {
+    @Controller("reports")
+    @SetMetadata("roles", ["viewer"])
+    class ReportsController {
+      @Get()
+      @SetMetadata("roles", ["admin"])
+      list(): string {
+        return "reports";
+      }
+    }
+
+    const [reportRoute] = compileRoutes(ReportsController, "/reports");
+
+    expect(reportRoute?.authorization).toEqual({ roles: ["admin"] });
+  });
+
+  test("freezes the authorization arrays so no later mutation changes the plan", () => {
+    const roles = ["admin"];
+    @Controller("frozen")
+    class FrozenController {
+      @Get()
+      @SetMetadata("roles", roles)
+      list(): string {
+        return "frozen";
+      }
+    }
+
+    const [frozenRoute] = compileRoutes(FrozenController, "/frozen");
+
+    expect(Object.isFrozen(frozenRoute?.authorization?.roles)).toBe(true);
   });
 });

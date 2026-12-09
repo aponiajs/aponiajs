@@ -60,6 +60,15 @@ export interface AponiaHttpApplicationOptions {
   readonly securityHeaders?: SecurityHeadersOptions | boolean;
   /** Enables O(1) static fast-dispatch when no plugins, middleware, or policies interfere (`true` by default when eligible). */
   readonly fastDispatch?: boolean;
+  /**
+   * Fails the boot instead of falling back to the interpreted route path.
+   *
+   * Hono and H3 compile no route invoker ahead of time, so `true` refuses
+   * every route and every request-scoped controller there: it is a guard that
+   * the application carries no route that would silently lose the
+   * ahead-of-time path on Elysia, not a mode the application can serve under.
+   */
+  readonly strictCodegen?: boolean;
   /** Entity tags and `304` answers; `true` emits a weak tag. */
   readonly etag?: EtagOptions | boolean;
   /** Response compression; `true` selects the defaults. */

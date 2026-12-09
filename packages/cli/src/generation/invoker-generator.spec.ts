@@ -1,4 +1,4 @@
-import { afterEach, expect, spyOn, test } from "bun:test";
+import { afterEach, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +9,12 @@ import {
   parseArguments,
   runCli,
 } from "../index.ts";
+
+// Build analysis parses every source with ts-morph and the strict-safety
+// gate runs the compiler engine over the same sources, so a build takes
+// several seconds even on a three-file fixture. The integration specs use
+// the same 30 s default.
+setDefaultTimeout(30_000);
 
 const temporaryDirectories: string[] = [];
 const initialWorkingDirectory = process.cwd();
@@ -417,4 +423,59 @@ export class WholeController {
 
   expect((error as Error).message).toContain("WholeController.read");
   expect(await Bun.file(join(projectRoot, "src", invokerModuleFileName)).exists()).toBe(false);
+});
+
+test("refuses the build when a safety finding is reported, and writes nothing", async () => {
+  const projectRoot = await createProject({
+    module: moduleSource,
+    service: `import { Injectable } from "@aponiajs/common";
+
+@Injectable()
+export class UsersService {
+  count = 0;
+
+  increment(): void {
+    this.count += 1;
+  }
+}
+`,
+  });
+
+  const error = await generateInvokers({ cwd: projectRoot, dryRun: false }).then(
+    () => undefined,
+    (reason: unknown) => reason,
+  );
+
+  expect((error as Error).message).toContain("The build is refused");
+  expect((error as Error).message).toContain("APO-E102");
+  expect((error as Error).message).toContain("Pass --no-strict-safety");
+  expect(await Bun.file(join(projectRoot, "src", invokerModuleFileName)).exists()).toBe(false);
+});
+
+test("builds without the gate when strict safety is opted out", async () => {
+  const projectRoot = await createProject({
+    module: moduleSource,
+    service: `import { Injectable } from "@aponiajs/common";
+
+@Injectable()
+export class UsersService {
+  count = 0;
+
+  increment(): void {
+    this.count += 1;
+  }
+}
+`,
+  });
+
+  const result = await generateInvokers({
+    cwd: projectRoot,
+    dryRun: false,
+    strictSafety: false,
+  });
+
+  expect(result.changes).toEqual([
+    { kind: "CREATE", path: join("src", invokerModuleFileName) },
+    { kind: "CREATE", path: join("src", descriptorModuleFileName) },
+  ]);
 });
