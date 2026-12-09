@@ -11,6 +11,7 @@ import {
   type OnApplicationShutdown,
   type OnModuleDestroy,
   type OnModuleInit,
+  type OnPluginInit,
 } from "@aponiajs/common";
 import { AponiaFactory } from "../index.ts";
 
@@ -61,6 +62,33 @@ describe("AponiaFactory.createApplicationContext", () => {
 
     await context.close();
     expect(calls).toEqual(["init", "bootstrap", "before", "destroy", "shutdown"]);
+  });
+
+  test("runs a provider's onPluginInit between init and bootstrap", async () => {
+    const calls: string[] = [];
+
+    @Injectable()
+    class PluginService implements OnModuleInit, OnPluginInit, OnApplicationBootstrap {
+      onModuleInit(): void {
+        calls.push("init");
+      }
+
+      onPluginInit(): void {
+        calls.push("plugin-init");
+      }
+
+      onApplicationBootstrap(): void {
+        calls.push("bootstrap");
+      }
+    }
+
+    @Module({ providers: [PluginService] })
+    class AppModule {}
+
+    const context = await AponiaFactory.createApplicationContext(AppModule, { logger: false });
+
+    expect(calls).toEqual(["init", "plugin-init", "bootstrap"]);
+    await context.close();
   });
 
   test("does not instantiate controllers for a worker context", async () => {

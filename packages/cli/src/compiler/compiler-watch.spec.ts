@@ -242,6 +242,34 @@ test("aborts while a change is still debouncing", async () => {
   expect(results).toHaveLength(1);
 }, 30000);
 
+test("clears the pending debounce when abort arrives after the change was observed", async () => {
+  const root = await createTemporaryDirectory("aponia-watch-");
+  await mkdir(join(root, "src"), { recursive: true });
+  await Bun.write(join(root, "src", "counter.service.ts"), cleanService);
+
+  const results: CompilerResult[] = [];
+  const controller = new AbortController();
+  const watching = watchCompiler({
+    root,
+    debounceMs: 5000,
+    onResult: (result) => {
+      results.push(result);
+    },
+    signal: controller.signal,
+  });
+
+  expect(await waitFor(() => results.length >= 1)).toBe(true);
+
+  await Bun.write(join(root, "src", "counter.service.ts"), violatingService);
+  // The watcher observes the change and a debounce timer starts; aborting
+  // now must clear that timer rather than letting the flush report after
+  // the stop.
+  await Bun.sleep(1000);
+  controller.abort();
+  await watching;
+  expect(results).toHaveLength(1);
+}, 30000);
+
 test("resolves immediately when the signal is already aborted", async () => {
   const root = await createTemporaryDirectory("aponia-watch-");
   await mkdir(join(root, "src"), { recursive: true });

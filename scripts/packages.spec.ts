@@ -1,5 +1,6 @@
-import { describe, expect, test } from "bun:test";
-import { readdir } from "node:fs/promises";
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   listPublishablePackages,
@@ -153,6 +154,71 @@ describe("workspace package list", () => {
         expect(paths, workspacePackage.name).toContain(workspacePackage.name);
       }
     }
+  });
+});
+
+describe("listWorkspacePackages edge cases", () => {
+  const temporaryDirectories: string[] = [];
+
+  afterEach(async () => {
+    await Promise.all(
+      temporaryDirectories
+        .splice(0)
+        .map((directory) => rm(directory, { recursive: true, force: true })),
+    );
+  });
+
+  async function createTemporaryWorkspace(): Promise<string> {
+    const directory = await mkdtemp(join(tmpdir(), "aponia-packages-"));
+    temporaryDirectories.push(directory);
+    return directory;
+  }
+
+  test("returns an empty list for a workspace with no packages directory", async () => {
+    const workspace = await createTemporaryWorkspace();
+
+    expect(await listWorkspacePackages(workspace)).toEqual([]);
+  });
+
+  test("rethrows a failure that is not a missing packages directory", async () => {
+    const workspace = await createTemporaryWorkspace();
+    await writeFile(join(workspace, "packages"), "not a directory\n");
+
+    expect(listWorkspacePackages(workspace)).rejects.toThrow(
+      expect.objectContaining({ code: "ENOTDIR" }),
+    );
+  });
+
+  test("skips entries that are not directories", async () => {
+    const workspace = await createTemporaryWorkspace();
+    await mkdir(join(workspace, "packages", "sample"), { recursive: true });
+    await writeFile(
+      join(workspace, "packages", "sample", "package.json"),
+      JSON.stringify({ name: "@aponiajs/sample" }),
+    );
+    await writeFile(join(workspace, "packages", "notes.md"), "# not a package\n");
+
+    expect(await listWorkspacePackages(workspace)).toEqual([
+      {
+        directory: "sample",
+        name: "@aponiajs/sample",
+        manifestPath: "packages/sample/package.json",
+        isPrivate: false,
+      },
+    ]);
+  });
+
+  test("refuses a manifest that declares no name", async () => {
+    const workspace = await createTemporaryWorkspace();
+    await mkdir(join(workspace, "packages", "nameless"), { recursive: true });
+    await writeFile(
+      join(workspace, "packages", "nameless", "package.json"),
+      JSON.stringify({ private: true }),
+    );
+
+    expect(listWorkspacePackages(workspace)).rejects.toThrow(
+      "packages/nameless/package.json must declare a package name.",
+    );
   });
 });
 

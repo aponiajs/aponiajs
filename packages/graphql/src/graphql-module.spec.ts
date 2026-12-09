@@ -25,6 +25,7 @@ import { GraphQLObjectType, GraphQLSchema, GraphQLString } from "graphql";
 import { z } from "zod";
 import { GraphQLModule } from "./index.ts";
 import type { GraphQLConfiguration } from "./index.ts";
+import { buildGraphQLPolicy } from "./endpoint/graphql-endpoint.ts";
 
 function codeOf(error: unknown): AponiaErrorCode | undefined {
   return error instanceof AponiaError ? error.code : undefined;
@@ -1753,4 +1754,118 @@ test("exports only the module from its barrel", async (): Promise<void> => {
   const barrel = (await import("./index.ts")) as Record<string, unknown>;
 
   expect(Object.keys(barrel).toSorted()).toEqual(["GraphQLModule"]);
+});
+
+test("merges a context function with the user a declared guard wrote", async (): Promise<void> => {
+  @Injectable()
+  class UserGuard implements CanActivate {
+    canActivate(context: ExecutionContext): boolean {
+      (context.switchToHttp().getRequest() as { user?: unknown }).user = { id: "u1" };
+      return true;
+    }
+  }
+
+  @Module({ providers: [UserGuard], exports: [UserGuard] })
+  class GuardModule {}
+
+  const GraphQLConfig = pathOf("guarded-context-function");
+  const whoTypeDefs = `type Query { hello: String, who: String, tenant: String }`;
+
+  @Module({
+    imports: [
+      GuardModule,
+      GraphQLModule.register({
+        configuration: GraphQLConfig,
+        source: {},
+        imports: [GuardModule],
+        guards: [UserGuard],
+        useFactory: () => ({
+          typeDefs: whoTypeDefs,
+          context: () => ({ tenant: "acme" }),
+          resolvers: {
+            Query: {
+              hello: (): string => "world",
+              who: (
+                _parent: unknown,
+                _args: unknown,
+                context: { readonly user?: { readonly id?: string } },
+              ): string => context.user?.id ?? "anonymous",
+              tenant: (
+                _parent: unknown,
+                _args: unknown,
+                context: { readonly tenant?: string },
+              ): string => context.tenant ?? "none",
+            },
+          },
+        }),
+      }),
+    ],
+  })
+  class AppModule {}
+
+  const application = await AponiaFactory.create(AppModule, { logger: false });
+
+  try {
+    const response = await application.handle(
+      new Request("http://localhost/graphql", queryBody("{hello who tenant}")),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      data: { hello: "world", who: "u1", tenant: "acme" },
+    });
+  } finally {
+    await application.close();
+  }
+});
+
+test("answers 500 without the thrown message when a declared guard throws a plain error", async (): Promise<void> => {
+  @Injectable()
+  class FailingGuard implements CanActivate {
+    canActivate(): boolean {
+      throw new Error("database connection string");
+    }
+  }
+
+  @Module({ providers: [FailingGuard], exports: [FailingGuard] })
+  class GuardModule {}
+
+  const GraphQLConfig = pathOf("guarded-plain-error");
+
+  @Module({
+    imports: [
+      GuardModule,
+      GraphQLModule.register({
+        configuration: GraphQLConfig,
+        source: {},
+        imports: [GuardModule],
+        guards: [FailingGuard],
+        useFactory: () => ({ typeDefs, resolvers }),
+      }),
+    ],
+  })
+  class AppModule {}
+
+  const application = await AponiaFactory.create(AppModule, { logger: false });
+
+  try {
+    const refused = await application.handle(
+      new Request("http://localhost/graphql", queryBody("{hello}")),
+    );
+
+    expect(refused.status).toBe(500);
+    expect(refused.headers.get("content-type")).toContain("application/problem+json");
+    expect(await refused.text()).not.toContain("database connection string");
+  } finally {
+    await application.close();
+  }
+});
+
+test("declines a request whose URL cannot be parsed, without answering", async () => {
+  // A real Request cannot carry an unparseable URL — its constructor rejects
+  // one — so the policy's invalid-URL decline is reached directly rather
+  // than through a booted application.
+  const policy = buildGraphQLPolicy("/graphql", { typeDefs, resolvers });
+
+  expect(await policy.onRequest?.({ url: "::bad::" } as unknown as Request)).toBeUndefined();
 });

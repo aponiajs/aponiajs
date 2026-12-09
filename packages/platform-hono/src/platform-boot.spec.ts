@@ -19,10 +19,14 @@ import {
   type ExceptionFilter,
   type BeforeApplicationShutdown,
   type Interceptor,
+  type OnApplicationBootstrap,
   type OnApplicationShutdown,
   type OnModuleDestroy,
+  type OnModuleInit,
   type OnPluginDestroy,
+  type OnPluginInit,
 } from "@aponiajs/common";
+import { RequestContextModule } from "@aponiajs/core";
 import { createBootstrapFactory } from "./application/bootstrap.ts";
 import { fakeHost } from "../test/fixtures/fake-host.ts";
 
@@ -212,6 +216,49 @@ describe("the platform boot", () => {
 
     expect(first.status).toBe(200);
     expect(second.status).toBe(200);
+    await application.close();
+  });
+
+  test("runs onPluginInit after onModuleInit and before onApplicationBootstrap", async () => {
+    const calls: string[] = [];
+
+    @Injectable()
+    class PluginService implements OnModuleInit, OnPluginInit, OnApplicationBootstrap {
+      onModuleInit(): void {
+        calls.push("init");
+      }
+
+      onPluginInit(): void {
+        calls.push("plugin-init");
+      }
+
+      onApplicationBootstrap(): void {
+        calls.push("bootstrap");
+      }
+    }
+
+    @Module({ providers: [PluginService] })
+    class PluginModule {}
+
+    const factory = createBootstrapFactory(fakeHost());
+    const application = await factory.create(PluginModule);
+
+    expect(calls).toEqual(["init", "plugin-init", "bootstrap"]);
+    await application.close();
+  });
+
+  test("checks the request context is still open when resolving a request-scoped controller", async () => {
+    @Module({
+      imports: [RequestContextModule.forRoot({ header: "x-boot-id" })],
+      controllers: [ScopedController],
+    })
+    class RequestContextScopedModule {}
+
+    const factory = createBootstrapFactory(fakeHost());
+    const application = await factory.create(RequestContextScopedModule);
+    const response = await application.handle(new Request("http://localhost/scoped"));
+
+    expect(response.status).toBe(200);
     await application.close();
   });
 

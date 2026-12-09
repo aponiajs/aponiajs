@@ -141,6 +141,30 @@ class UsersService {
     expect(issues.filter((issue) => issue.code === "APO-E101")).toHaveLength(1);
   });
 
+  test("ignores a request-scoped value stored through an element access", () => {
+    const issues = analyzeAll([
+      {
+        file: "src/users/users.service.ts",
+        source: `import { Injectable } from "@aponiajs/common";
+
+@Injectable()
+class UsersService {
+  lastUser: unknown;
+
+  remember(): void {
+    const user = this.context.current();
+    this["lastUser"] = user;
+  }
+}
+`,
+      },
+    ]);
+
+    // An element access is not a field write the rule names, so it is not
+    // reported as a stored request-scoped value.
+    expect(issues.filter((issue) => issue.code === "APO-E101")).toEqual([]);
+  });
+
   test("skips a method that declares no body", () => {
     const issues = analyzeAll([
       {
@@ -636,6 +660,28 @@ class UsersController {
     expect(issues[0]?.title).toContain('route "POST /"');
   });
 
+  test("flags a route with both a controller path and a route path, joining them", () => {
+    const issues = analyzeAll([
+      {
+        file: "src/users/users.controller.ts",
+        source: `import { Body, Controller, Post } from "@aponiajs/common";
+
+@Controller("users")
+class UsersController {
+  @Post("create")
+  create(@Body() body: CreateUser): string {
+    return "created";
+  }
+}
+`,
+      },
+    ]);
+
+    expect(issues).toHaveLength(1);
+    expect(issues[0]?.code).toBe("APO-E104");
+    expect(issues[0]?.title).toContain('route "POST /users/create"');
+  });
+
   test("flags a body whose type is a qualified name", () => {
     expect(
       analyze(`import { Body, Controller, Post } from "@aponiajs/common";
@@ -863,6 +909,27 @@ function open(): void {
 describe("aponia check analysis", () => {
   test("returns no issues for an empty project", () => {
     expect(analyzeSafetySources([])).toEqual([]);
+  });
+
+  test("reads past a decorator from another package's namespace", () => {
+    // A decorator call on a namespace the file did not import from
+    // `@aponiajs/common` is not an Aponia decorator, so the analysis reads
+    // past it and still checks the class its own decorator marks.
+    expect(
+      analyze(`import { Injectable } from "@aponiajs/common";
+import * as other from "./other";
+
+@other.Thing()
+@Injectable()
+class UsersService {
+  lastUser: unknown;
+
+  remember(): void {
+    this.lastUser = this.context.current();
+  }
+}
+`),
+    ).toEqual(["APO-E101", "APO-E102"]);
   });
 
   test("reports findings from every file in one pass", () => {
