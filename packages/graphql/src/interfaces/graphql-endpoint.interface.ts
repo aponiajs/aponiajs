@@ -1,5 +1,6 @@
 import type { createYoga } from "graphql-yoga";
 import type { GraphQLSchema } from "graphql";
+import type { CanActivate, ExceptionFilter, Interceptor } from "@aponiajs/common";
 
 /**
  * The endpoint an application mounts GraphQL on, as the data a configuration
@@ -39,3 +40,36 @@ export type GraphQLSchemaOptions =
       readonly typeDefs: string | readonly unknown[];
       readonly resolvers?: Readonly<Record<string, unknown>>;
     });
+
+/**
+ * The enhancers and production flags a `buildGraphQLPolicy` call runs with.
+ *
+ * These are the runtime instances the module resolves from the tokens a
+ * registration declares, plus the flags the omitted `introspection` and
+ * `graphiql` defaults read. Guards run before Yoga, interceptors run around
+ * it, and filters answer a failure of the execution itself.
+ */
+export interface GraphQLPolicyEnhancers {
+  /** The guards the endpoint runs before Yoga, in declaration order. */
+  readonly guards?: readonly CanActivate[];
+  /** The interceptors the endpoint runs around Yoga, in declaration order. */
+  readonly interceptors?: readonly Interceptor[];
+  /** The exception filters the endpoint runs for a failure, in declaration order. */
+  readonly filters?: readonly ExceptionFilter[];
+  /**
+   * Whether the application is running in production. Omitted means
+   * `process.env.NODE_ENV === "production"`; the omitted `introspection` and
+   * `graphiql` defaults read this flag.
+   */
+  readonly production?: boolean;
+  /**
+   * Whether the endpoint answers introspection queries (`__schema` and
+   * `__type`). Omitted means enabled unless production.
+   */
+  readonly introspection?: boolean;
+  /**
+   * Whether the endpoint serves the GraphiQL browser explorer. Omitted
+   * means served unless production.
+   */
+  readonly graphiql?: boolean;
+}

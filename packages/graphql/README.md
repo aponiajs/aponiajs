@@ -227,28 +227,99 @@ returning `"world"` for `hello`:
 A resolver failure is therefore a GraphQL error, not an HTTP one: the status
 stays `200` and the partial data stays in the body.
 
-## What never reaches the endpoint
+## What reaches the endpoint
 
-The endpoint is a request policy, not a mounted route. Two consequences, both
-measured:
+The endpoint is a request policy, not a mounted route. Enhancers reach it
+only when the registration declares them, and a global `APP_GUARD`,
+`APP_INTERCEPTOR`, or `APP_FILTER` does not reach it — only what the
+registration lists in `guards`, `interceptors`, or `filters` does. All three
+are measured:
 
-- **No interceptor or exception filter reaches it.** A guard that refuses
-  its own controller with `403` Problem Details still answers, while the
-  query beside it answers `200` — unless the registration declares that
-  guard in `guards`, in which case the guard runs on the endpoint before
-  Yoga. A guard listed in `guards` runs in declaration order on the same
-  `ExecutionContext` shape a route's guards receive: any falsy answer
-  refuses with `403` Problem Details, a thrown `HttpError` answers with its
-  own response (notably `401`), and a guard that writes `user` onto the
-  request context has that user merged into the context Yoga hands the
+- **A guard listed in `guards` runs before Yoga**, in declaration order, on
+  the same `ExecutionContext` shape a route's guards receive: any falsy
+  answer refuses with `403` Problem Details, a thrown `HttpError` answers
+  with its own response (notably `401`), and a guard that writes `user` onto
+  the request context has that user merged into the context Yoga hands the
   resolvers. A guard token is resolved against the module that declares the
   plugin, so it has to be exported by a module listed in `imports`; a token
   no module provides fails the boot with `MISSING_PROVIDER` rather than
-  leaving the endpoint unguarded. Global `APP_GUARD` registrations do not
-  reach the endpoint — only guards listed in `guards` do — so an application
-  that wants its global guard on GraphQL lists it there. An endpoint with no
-  `guards` answers unguarded, and an application that needs authorization
-  beyond a guard enforces it inside its resolvers.
+  leaving the endpoint unguarded. An endpoint with no `guards` answers
+  unguarded, and an application that needs authorization beyond a guard
+  enforces it inside its resolvers.
+- **An interceptor listed in `interceptors` runs around Yoga**, on the same
+  `ExecutionContext`: `interceptBefore` in declaration order before Yoga,
+  `interceptAfter` in reverse declaration order on the parsed JSON result of
+  the GraphQL execution — the value the handler returned, exactly as a
+  route's `interceptAfter` receives it. A returned value replaces the result;
+  `undefined` keeps it; a `Response` is answered as-is. A response that is
+  not JSON — the GraphiQL page, a Server-Sent Events stream — passes through
+  untouched, because there is no handler result to transform. An interceptor
+  token is resolved against the module that declares the plugin, so it has to
+  be exported by a module listed in `imports`; a token no module provides
+  fails the boot with `MISSING_PROVIDER`.
+- **A filter listed in `filters` answers a failure of the execution
+  itself** — an interceptor that throws, or Yoga failing to run at all — in
+  declaration order, on the same `ArgumentsHost` shape a route's filters
+  receive, and only when the thrown value matches the types its `@Catch()`
+  declares (a filter with no `@Catch()` arguments answers anything). The
+  first filter that answers wins: a `Response` is answered as-is, any other
+  value is answered as a JSON body with status `200`, and `undefined` or
+  `null` declines, leaving the decision to the next filter. A filter that
+  throws declines as well. What no filter answers falls through to the
+  default mapping: an `HttpError` or `HttpException` answers with its own
+  response, and anything else answers `500` Problem Details without leaking
+  its message. A resolver that throws does not reach these filters: Yoga
+  catches a resolver failure and answers it as a GraphQL `errors` entry with
+  status `200`, so there is no thrown value for a filter to answer. Guard
+  failures keep their own handling above and do not reach the filters. A
+  filter token is resolved against the module that declares the plugin, so it
+  has to be exported by a module listed in `imports`; a token no module
+  provides fails the boot with `MISSING_PROVIDER`.
+
+```ts
+import {
+  Catch,
+  HttpError,
+  Injectable,
+  Module,
+  type ArgumentsHost,
+  type ExceptionFilter,
+  type ExecutionContext,
+  type Interceptor,
+} from "@aponiajs/common";
+
+@Injectable()
+class TimingInterceptor implements Interceptor {
+  interceptAfter(_context: ExecutionContext, response: unknown): unknown {
+    const body = response as { readonly data?: Record<string, unknown> };
+    return { data: { ...body.data, timed: true } };
+  }
+}
+
+@Catch(HttpError)
+@Injectable()
+class UnauthorizedFilter implements ExceptionFilter {
+  catch(error: unknown, _host: ArgumentsHost): Response {
+    return (error as HttpError).toResponse();
+  }
+}
+
+@Module({
+  providers: [TimingInterceptor, UnauthorizedFilter],
+  exports: [TimingInterceptor, UnauthorizedFilter],
+})
+class EnhancerModule {}
+
+GraphQLModule.register({
+  configuration: GraphQLConfig,
+  source: {},
+  imports: [EnhancerModule],
+  interceptors: [TimingInterceptor],
+  filters: [UnauthorizedFilter],
+  useFactory: () => ({ typeDefs, resolvers }),
+});
+```
+
 - **A controller at the same method and path is reached only for paths the
   policy declines.** The policy answers the declared path before routing, so a
   controller at that path is shadowed without a `DUPLICATE_ROUTE`; the boot
@@ -266,6 +337,31 @@ export class GraphQLStatusController {
   }
 }
 ```
+
+## Introspection and GraphiQL in production
+
+Introspection and GraphiQL are enabled unless the application is running in
+production, where both are disabled: introspection hands any caller the full
+shape of the API, and GraphiQL is a developer tool that also runs
+introspection queries against the live schema. All three measured through
+`application.handle`:
+
+| Registration                            | Introspection query                                                                | `GET` with `Accept: text/html` |
+| --------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------ |
+| `production: true`                      | `200`, a GraphQL validation error (`GRAPHQL_VALIDATION_FAILED`) and no schema data | `406`, no explorer             |
+| `production: false`                     | `200`, the schema's types, including `Query`                                       | `200`, the GraphiQL page       |
+| `production: true, introspection: true` | `200`, the schema's types                                                          | `406`, no explorer             |
+| `production: true, graphiql: true`      | `200`, a validation error and no schema data                                       | `200`, the GraphiQL page       |
+| `introspection: false, graphiql: false` | `200`, a validation error and no schema data                                       | `406`, no explorer             |
+
+`production` defaults to `process.env.NODE_ENV === "production"`, so an
+application deployed with that variable set gets the production defaults
+without stating them. Set it explicitly when the environment variable does not
+state the deployment — for example in a test that boots the production shape
+without mutating the process environment. `__typename` is not introspection
+and keeps working in production. The module's resolved values are
+authoritative: a `graphiql` value passed through the schema options is
+overridden by them.
 
 ## One registration per application
 

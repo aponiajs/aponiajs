@@ -195,7 +195,7 @@ Register a cross-origin policy when the application must respond to browser pref
 
 ### `@aponiajs/graphql`
 
-Mount GraphQL Yoga at a validated path through a platform-neutral `HttpPolicy`. Supply `typeDefs` and `resolvers` or a prebuilt `GraphQLSchema`. An injected schema factory gives resolvers access to providers. Set the path once and the module applies it to both the Aponia policy and Yoga's `graphqlEndpoint`. A request to the old default path will receive `404` if no route remains there. [Package README](../../packages/graphql/README.md) · [Authoring a plugin package](../tooling/plugin-packages.md)
+Mount GraphQL Yoga at a validated path through a platform-neutral `HttpPolicy`. Supply `typeDefs` and `resolvers` or a prebuilt `GraphQLSchema`. An injected schema factory gives resolvers access to providers. Set the path once and the module applies it to both the Aponia policy and Yoga's `graphqlEndpoint`. A request to the old default path will receive `404` if no route remains there. Guards, interceptors, and exception filters declared in the registration run on the endpoint; global `APP_*` registrations do not. Introspection and GraphiQL are enabled unless the application is running in production, where both are disabled. [Package README](../../packages/graphql/README.md) · [Authoring a plugin package](../tooling/plugin-packages.md)
 
 ### `@aponiajs/testing`
 

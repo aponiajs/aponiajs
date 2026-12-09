@@ -108,7 +108,10 @@ The Bun lane owns:
 3. a prebuilt `GraphQLSchema` served unchanged;
 4. the enhancer exclusion: a refusing guard answers `403` Problem Details on
    its own controller while the query beside it answers `200` — with no
-   `guards` declared, so the endpoint answers unguarded;
+   `guards` declared, so the endpoint answers unguarded; a global
+   `APP_GUARD`, `APP_INTERCEPTOR`, and `APP_FILTER` likewise do not reach
+   the endpoint, while the same globals still run on a controller route
+   beside it;
 5. a resolver failure probed, not guessed: `200`, partial `data`, one entry in
    `errors` with `path: ["hello"]`, and neither the thrown message nor a stack
    in the body;
@@ -129,14 +132,41 @@ The Bun lane owns:
 11. the declared guards: a guard listed in `guards` refuses the endpoint with
     `403` Problem Details (including a guard that returns `undefined`), an
     allowing guard's user reaches the resolver context, a thrown `HttpError`
-    answers with its own response, and a guard token no module provides fails
-    the boot with `MISSING_PROVIDER`. Global `APP_GUARD` registrations do not
-    reach the endpoint.
-
-The Vite+ lane mirrors the contract and the observable answers. It must not call
-`listen()`: the lane runs on Node, where Elysia 2 has no adapter and a listen
-throws. It must not assert on a GraphQL response body either: under Node, yoga
-streams its answer where the Bun `Response` body helpers report
-`"[object Response]"` instead of the payload, so that lane pins the status and
-leaves the payload to the Bun lane. Cases that need a body belong in the Bun
-lane.
+    answers with its own response, a guard that throws anything else answers
+    `500` Problem Details without leaking its message, and a guard token no
+    module provides fails the boot with `MISSING_PROVIDER`. Global `APP_GUARD`
+    registrations do not reach the endpoint. A declared `context` function in
+    the schema options hands its result to the resolvers beside the guard
+    merge.
+12. the declared interceptors and filters: an interceptor listed in
+    `interceptors` runs around a resolver — `interceptBefore` in declaration
+    order, `interceptAfter` in reverse order — and can transform the result,
+    return a `Response` as-is, or throw; a non-JSON response (the GraphiQL
+    page) passes through untouched. A filter listed in `filters` converts a
+    thrown `HttpError` to its proper response, converts a non-Http error to a
+    JSON body, and declines — by not matching, by returning `undefined`, or
+    by throwing — to the default mapping, which answers an `HttpError` or
+    `HttpException` with its own response and anything else with `500`
+    Problem Details without leaking the thrown message. A filter reads the
+    endpoint's full host surface — the class, handler, route, type, context,
+    and the RPC and WebSocket views — from the same execution context the
+    guards and interceptors run with. An interceptor or filter token no module
+    provides fails the boot with `MISSING_PROVIDER`.
+13. the production defaults: with `production: true` an introspection query
+    is answered with a validation error (`GRAPHQL_VALIDATION_FAILED`) and no
+    schema data, `__typename` still answers, and GraphiQL is declined with
+    `406`; with `production: false` introspection answers and GraphiQL is
+    served; an explicit `introspection: true` or `graphiql: true` overrides
+    the production default, and an explicit `false` disables the feature
+    outside production. The cases state `production` explicitly rather than
+    mutating the process environment.
+14. the Vite+ lane mirrors the contract and the observable answers. It must not call
+    `listen()`: the lane runs on Node, where Elysia 2 has no adapter and a listen
+    throws. It must not assert on a GraphQL response body either: under Node, yoga
+    streams its answer where the Bun `Response` body helpers report
+    `"[object Response]"` instead of the payload, so that lane pins the status and
+    leaves the payload to the Bun lane. Cases that need a body belong in the Bun
+    lane. The lane pins the GraphiQL production split by status (`406` in
+    production, `200` outside it), an interceptor's thrown `HttpError` by its
+    status, a non-Http failure by `500`, and a filter's conversion by the
+    converted status.
