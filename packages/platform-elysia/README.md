@@ -850,12 +850,16 @@ declares runs before one a module's plugin declares. An entry may be
 `undefined`, which mounts nothing: that is how a factory states a decision the
 application made, and it is not the same as an inert plugin.
 
-Nothing about a plugin mounted this way reaches the module graph — not
-`compileRootModule`, not `inspectAponiaApplication`, not the artifacts
-`aponia build` writes. `imports` is the place for a plugin a module can name,
-and this option is for the ones it cannot: a plugin a call builds, which the
-descriptor emitter declines as an `imports` entry, and a plugin chosen at boot
-from configuration the module does not hold. It never resolves from the
+A plugin mounted this way is registered in the compiled graph as an inert
+module — carrying only the plugin's name and the framework version, with no
+providers, controllers, or imports — so inspection and Devtools `/graph` name
+it. The inert module never mounts the plugin itself and runs no lifecycle
+hook. Nothing about the entry reaches `compileRootModule` or the artifacts
+`aponia build` writes, and a plugin mounted through a prepared application
+does not appear in its graph. `imports` is the place for a plugin a module can
+name, and this option is for the ones it cannot: a plugin a call builds, which
+the descriptor emitter declines as an `imports` entry, and a plugin chosen at
+boot from configuration the module does not hold. It never resolves from the
 container, so no entry can fail a boot.
 
 ### Typing what a plugin adds

@@ -1,5 +1,6 @@
 import {
   AponiaError,
+  assertPluginManifests,
   getTokenName,
   isApplicationEnhancerToken,
   isForwardRef,
@@ -807,7 +808,8 @@ export class AponiaContainer {
  * Compiles the module graph from a root definition and returns its container.
  *
  * Graph validation runs eagerly, before any instance exists: duplicate module
- * identity, import cycles, duplicate tokens, unresolvable dependencies.
+ * identity, import cycles, duplicate tokens, unresolvable dependencies, and
+ * unsatisfied plugin manifests.
  *
  * @param root - The root module definition the graph walks from.
  * @returns A container over the compiled graph.
@@ -823,15 +825,18 @@ export function createContainer(
   root: ModuleDefinition,
   predefined?: readonly Provider[],
 ): AponiaContainer {
-  return new AponiaContainer(
-    compileModuleGraph(root, [
-      provideValue(ModuleRef, undefined as unknown as ModuleRef),
-      provideValue(REQUEST, undefined),
-      provideValue(CONTEXT, undefined),
-      provideValue(INQUIRER, undefined),
-      ...(predefined ?? []),
-    ]),
-  );
+  const graph = compileModuleGraph(root, [
+    provideValue(ModuleRef, undefined as unknown as ModuleRef),
+    provideValue(REQUEST, undefined),
+    provideValue(CONTEXT, undefined),
+    provideValue(INQUIRER, undefined),
+    ...(predefined ?? []),
+  ]);
+  // A plugin manifest is a boot-time contract, so it is checked here, with the
+  // graph, before any instance exists: every boot path — Elysia, Hono, H3,
+  // application contexts, and lazy modules — reaches this one constructor.
+  assertPluginManifests(graph.modules);
+  return new AponiaContainer(graph);
 }
 
 /** A `ModuleRef` bound to the module whose provider received it. */

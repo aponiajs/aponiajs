@@ -158,3 +158,44 @@ describe("linkable-graph", () => {
     expect(graph.diagnostics.circularDependencies).toEqual(["module:A -> module:B -> module:A"]);
   });
 });
+
+test("labels a module carrying plugin metadata as a plugin node", () => {
+  const inspection: AponiaApplicationInspection = {
+    rootModule: "AppModule",
+    modules: [
+      {
+        id: "plugin:clock",
+        instanceId: undefined,
+        pluginMetadata: { name: "clock", version: "1.0.3" },
+        imports: [],
+        controllers: [],
+        providers: [],
+        exports: [],
+      },
+      {
+        id: "AppModule",
+        instanceId: undefined,
+        imports: ["plugin:clock"],
+        controllers: [],
+        providers: [],
+        exports: [],
+      },
+    ],
+    routes: [],
+    gateways: [],
+    invokers: { accepted: false, reason: undefined },
+    artifacts: { invokers: null, descriptors: null },
+  };
+
+  const graph = buildLinkableGraph(inspection);
+
+  const pluginNode = graph.nodes.find((node) => node.id === "module:plugin:clock");
+  expect(pluginNode?.metadata).toEqual({
+    isRoot: false,
+    instanceId: undefined,
+    isPlugin: true,
+    pluginName: "clock",
+  });
+  const ordinaryNode = graph.nodes.find((node) => node.id === "module:AppModule");
+  expect(ordinaryNode?.metadata).toEqual({ isRoot: true, instanceId: undefined });
+});

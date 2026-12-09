@@ -497,6 +497,13 @@ export type {
 export type { AsyncPluginOptions } from "./platform/plugin-builder.types.ts";
 export { definePluginModule, getModulePluginMetadata } from "./platform/plugin.ts";
 export type { AponiaPlugin, PluginMetadata } from "./platform/plugin.interface.ts";
+export {
+  assertPluginManifests,
+  resolveFrameworkPeerVersion,
+  validatePluginManifest,
+} from "./platform/plugin-manifest.ts";
+export type { PluginManifestIssue, PluginManifestIssueReason } from "./platform/plugin-manifest.ts";
+export { frameworkVersion } from "./version.ts";
 export { DiscoveryService } from "./discovery/discovery.service.ts";
 export type { DiscoveredProvider } from "./discovery/discovery.service.ts";
 export { provideConfiguration, provideConfigurationAsync } from "./configuration/provider.ts";

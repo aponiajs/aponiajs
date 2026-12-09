@@ -50,9 +50,11 @@
   "dependencies": {
     "@standard-schema/spec": "^1.1.0",
     "reflect-metadata": "^0.2.2",
+    "semver": "^7.8.6",
     "typebox": "^1.4.6"
   },
   "devDependencies": {
+    "@types/semver": "^7.8.0",
     "zod": "^4.6.6"
   },
   "engines": {

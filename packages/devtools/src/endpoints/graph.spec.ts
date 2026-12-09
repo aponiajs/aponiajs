@@ -262,3 +262,57 @@ test("graph returns linkable nodes, edges, and diagnostics when view=graph is re
     ),
   ).toBe(true);
 });
+
+test("graph names a factory plugin as an inert module carrying its plugin metadata", async () => {
+  const application = await AponiaFactory.createNative(AppModule, {
+    logger: false,
+    plugins: [new Elysia({ name: "clock" }).get("/clock", () => "tick")],
+  });
+  const payload = await readGraph(application);
+
+  // The inert module is a module of the graph: the root imports it, and the
+  // payload carries its plugin metadata, so a consumer can tell it from an
+  // ordinary module without reading the boot.
+  const root = payload.modules.find((module) => module.id === "AppModule");
+  expect(root?.imports).toContain("plugin:clock");
+  const inert = payload.modules.find((module) => module.id === "plugin:clock");
+  expect(inert).toEqual({
+    id: "plugin:clock",
+    instanceId: undefined,
+    pluginMetadata: { name: "clock", version: aponiaVersion },
+    imports: [],
+    controllers: [],
+    providers: [],
+    exports: [],
+  });
+});
+
+test("graph labels a plugin module node in the linkable view", async () => {
+  const application = await AponiaFactory.createNative(AppModule, {
+    logger: false,
+    plugins: [new Elysia({ name: "clock" }).get("/clock", () => "tick")],
+  });
+  const response = await ask(application, "/graph?view=graph");
+  expect(response.status).toBe(200);
+
+  const payload = (await response.json()) as {
+    nodes: readonly {
+      readonly id: string;
+      readonly metadata?: {
+        readonly isRoot?: boolean;
+        readonly instanceId?: string;
+        readonly isPlugin?: boolean;
+        readonly pluginName?: string;
+      };
+    }[];
+  };
+  const pluginNode = payload.nodes.find((node) => node.id === "module:plugin:clock");
+  expect(pluginNode?.metadata).toEqual({
+    isRoot: false,
+    instanceId: undefined,
+    isPlugin: true,
+    pluginName: "clock",
+  });
+  const ordinaryNode = payload.nodes.find((node) => node.id === "module:AppModule");
+  expect(ordinaryNode?.metadata?.isPlugin).toBeUndefined();
+});

@@ -98,8 +98,15 @@ owns it.
   It is deliberately not an `imports` option on the
   factory, because an option is not in the descriptor and the declared graph
   would miss it for the same reason. Nothing about an entry reaches
-  `compileRootModule`, inspection, or a generated artifact, so it is never a
-  substitute for a module registration a module could have made.
+  `compileRootModule` or a generated artifact. The boot registers one inert
+  module per defined entry in the graph it compiles — `application/factory-plugins.ts`
+  owns that shape, carrying only the plugin's name and the framework version, with
+  no providers, controllers, or imports — so inspection and Devtools `/graph` name
+  what the option mounted, and the boot-time manifest check reads it, but the
+  inert module mounts nothing itself and runs no lifecycle hook, so the option is
+  never a substitute for a module registration a module could have made. A
+  prepared application compiles its container before the option is known, so its
+  graph carries no inert module.
 - **No second route table, container, or guard pipeline** — except `fastDispatch`
   (`default: true`): eligible static routes dispatch through `@aponiajs/core`'s
   `compileStaticDispatchTable` in `AponiaApplication.handle` when no native plugins,

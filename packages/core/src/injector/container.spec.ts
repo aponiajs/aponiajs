@@ -500,3 +500,58 @@ describe("@aponiajs/core container edges", () => {
     expect(createContainer(root).resolveModuleProvider(feature, observed)).toBe("resolved-value");
   });
 });
+
+describe("createContainer plugin manifest check", () => {
+  test("refuses a graph whose plugin manifest requires a newer framework", () => {
+    const plugin = defineModule({
+      id: "future-plugin",
+      pluginMetadata: {
+        name: "future",
+        version: "1.0.0",
+        peerDependencies: { "@aponiajs/core": "^2.0.0" },
+      },
+    });
+    const root = defineModule({ id: "manifest-root", imports: [plugin] });
+
+    const error = captureAponiaError(() => createContainer(root));
+
+    expect(error.code).toBe("INVALID_CONFIGURATION");
+    expect(error.message).toContain('"future"');
+    expect(error.message).toContain('"@aponiajs/core"');
+    expect(error.message).toContain("^2.0.0");
+  });
+
+  test("refuses a graph whose plugin declares a peer outside the framework", () => {
+    const plugin = defineModule({
+      id: "outside-plugin",
+      pluginMetadata: {
+        name: "outside",
+        version: "1.0.0",
+        peerDependencies: { elysia: "^2.0.0" },
+      },
+    });
+    const root = defineModule({ id: "outside-root", imports: [plugin] });
+
+    const error = captureAponiaError(() => createContainer(root));
+
+    expect(error.code).toBe("INVALID_CONFIGURATION");
+    const issues = error.details.issues as readonly { readonly reason: string }[];
+    expect(issues.map((issue) => issue.reason)).toEqual(["missing-peer"]);
+  });
+
+  test("creates a container when every plugin manifest is satisfied", () => {
+    const plugin = defineModule({
+      id: "satisfied-plugin",
+      pluginMetadata: {
+        name: "satisfied",
+        version: "1.0.0",
+        peerDependencies: { "@aponiajs/core": "^1.0.0" },
+      },
+    });
+    const root = defineModule({ id: "satisfied-root", imports: [plugin] });
+
+    const container = createContainer(root);
+
+    expect(container.graph.modules.map((module) => module.id)).toContain("satisfied-plugin");
+  });
+});

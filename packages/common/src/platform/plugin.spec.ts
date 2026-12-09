@@ -123,14 +123,22 @@ describe("definePluginModule", () => {
 
 describe("freezePluginMetadata", () => {
   test("freezes the metadata and copies its lists", () => {
+    const peerDependencies = { "@aponiajs/core": "^1.0.0" };
     const frozen = freezePluginMetadata({
       name: "cache",
       version: "1.0.0",
+      peerDependencies,
       requires: ["events"],
     });
     expect(Object.isFrozen(frozen)).toBe(true);
     expect(Object.isFrozen(frozen.requires)).toBe(true);
     expect(frozen.requires).toEqual(["events"]);
+    // The manifest is copied and frozen, so a caller cannot rewrite what a
+    // boot already checked by holding the record it passed in.
+    expect(Object.isFrozen(frozen.peerDependencies)).toBe(true);
+    expect(frozen.peerDependencies).toEqual({ "@aponiajs/core": "^1.0.0" });
+    peerDependencies["@aponiajs/core"] = "^2.0.0";
+    expect(frozen.peerDependencies).toEqual({ "@aponiajs/core": "^1.0.0" });
   });
 });
 

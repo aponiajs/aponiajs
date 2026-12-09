@@ -1,4 +1,5 @@
 import {
+  AponiaError,
   ModuleRef,
   createToken,
   defineModule,
@@ -348,4 +349,26 @@ test("the Vite+ lane lists a module's plugin metadata in the graph inspection", 
     version: "1.0.0",
   });
   expect(inspection.modules[1]?.pluginMetadata).toBeUndefined();
+});
+
+test("the Vite+ lane refuses a container whose plugin manifest is unsatisfied", () => {
+  const plugin = defineModule({
+    id: "core-conformance-future-plugin",
+    pluginMetadata: {
+      name: "future",
+      version: "1.0.0",
+      peerDependencies: { "@aponiajs/core": "^2.0.0" },
+    },
+  });
+  const root = defineModule({ id: "core-conformance-manifest-root", imports: [plugin] });
+
+  let caught: unknown;
+  try {
+    createContainer(root);
+  } catch (error) {
+    caught = error;
+  }
+
+  expect(caught).toBeInstanceOf(AponiaError);
+  expect((caught as AponiaError).code).toBe("INVALID_CONFIGURATION");
 });

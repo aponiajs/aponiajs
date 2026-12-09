@@ -73,7 +73,7 @@ const packageLayouts: readonly PackageLayout[] = [
   },
   {
     sourceRoot: "packages/common/src",
-    files: ["index.ts"],
+    files: ["index.ts", "version.ts"],
     directories: [
       "application",
       "artifacts",

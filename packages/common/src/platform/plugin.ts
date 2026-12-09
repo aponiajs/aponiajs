@@ -20,6 +20,9 @@ const wrappedRegistrationKey = Symbol.for("aponia.plugin.wrapped-registration");
 export function freezePluginMetadata(metadata: PluginMetadata): PluginMetadata {
   return Object.freeze({
     ...metadata,
+    ...(metadata.peerDependencies === undefined
+      ? {}
+      : { peerDependencies: Object.freeze({ ...metadata.peerDependencies }) }),
     ...(metadata.requires === undefined ? {} : { requires: Object.freeze([...metadata.requires]) }),
     ...(metadata.capabilities === undefined
       ? {}

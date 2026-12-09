@@ -776,6 +776,10 @@
           "kind": "value"
         },
         {
+          "name": "assertPluginManifests",
+          "kind": "value"
+        },
+        {
           "name": "AsyncConfigurationOptions",
           "kind": "type"
         },
@@ -1122,6 +1126,10 @@
         {
           "name": "ForwardReference",
           "kind": "type"
+        },
+        {
+          "name": "frameworkVersion",
+          "kind": "value"
         },
         {
           "name": "GatewayHandlerPlan",
@@ -1996,6 +2004,14 @@
           "kind": "type"
         },
         {
+          "name": "PluginManifestIssue",
+          "kind": "type"
+        },
+        {
+          "name": "PluginManifestIssueReason",
+          "kind": "type"
+        },
+        {
           "name": "PluginMetadata",
           "kind": "type"
         },
@@ -2225,6 +2241,10 @@
         },
         {
           "name": "resolveForwardRef",
+          "kind": "value"
+        },
+        {
+          "name": "resolveFrameworkPeerVersion",
           "kind": "value"
         },
         {
@@ -2593,6 +2613,10 @@
         },
         {
           "name": "UsePipes",
+          "kind": "value"
+        },
+        {
+          "name": "validatePluginManifest",
           "kind": "value"
         },
         {

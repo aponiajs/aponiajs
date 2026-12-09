@@ -12,6 +12,9 @@ export default defineConfig({
         ".": { types: "./dist/index.d.mts", default: "./dist/index.mjs" },
       },
     },
+    deps: {
+      neverBundle: ["semver"],
+    },
   },
   lint: {
     options: {

@@ -20,6 +20,10 @@ export interface DevtoolsGraphNode {
     readonly isExported?: boolean;
     readonly routeMethod?: string;
     readonly routePath?: string;
+    /** True when the module node is a plugin rather than an ordinary module. */
+    readonly isPlugin?: boolean;
+    /** The plugin name, when `isPlugin` is true. */
+    readonly pluginName?: string;
   };
   readonly source?: {
     readonly filePath: string;
