@@ -178,11 +178,14 @@ describe("AuthModule", () => {
     }
 
     expect(failure).toBeInstanceOf(AponiaError);
-    expect((failure as AponiaError).code).toBe("INVALID_CONFIGURATION");
+    // The graph check refuses the route before mounting, with the specific
+    // code: the route-handler coverage check never runs for a route the
+    // graph check can already see.
+    expect((failure as AponiaError).code).toBe("UNGUARDED_AUTHORIZATION");
     expect((failure as AponiaError).details).toMatchObject({
       controller: "UnguardedController",
-      handler: "admin",
-      metadata: "roles",
+      method: "GET",
+      path: "/unguarded/admin",
     });
   });
 

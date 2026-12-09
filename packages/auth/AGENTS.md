@@ -72,7 +72,7 @@ It is a leaf: nothing in the framework depends on it.
   framework-issued token is revocable; a foreign token without a `jti` is
   accepted but not revocation-checked.
 - **Authorization metadata needs a guard that reads it.** A route declaring
-  `@Roles()` or `@Permissions()` fails the boot with `INVALID_CONFIGURATION`
+  `@Roles()` or `@Permissions()` fails the boot with `UNGUARDED_AUTHORIZATION`
   when no guard reads that key. `PermissionsGuard` states
   `authorizationMetadata: ["permissions"]`; a custom guard that reads either
   key states the same static array. A `@Public()` route is exempt.
