@@ -1,4 +1,5 @@
 import { getDeprecationMetadata } from "./deprecation.ts";
+import { getCustomMetadata } from "../enhancers/metadata.ts";
 import { getEnhancerMetadata } from "../enhancers/enhancer.decorator.ts";
 import { getHttpCode, getResponseHeaders } from "./response-metadata.ts";
 import { getPipesMetadata } from "../pipes/pipe.decorator.ts";
@@ -11,6 +12,7 @@ import { isSseRoute } from "./sse.ts";
 import { type ClassToken } from "../interfaces/token.interface.ts";
 import { type EnhancerMetadata } from "../interfaces/enhancer-decorators.interface.ts";
 import type { CompiledRoute } from "../interfaces/compiled-route.interface.ts";
+import type { RouteAuthorization } from "../interfaces/route-authorization.interface.ts";
 import { joinPaths } from "./route-path.ts";
 
 /**
@@ -55,6 +57,7 @@ export function compileRoutes(
     const deprecation =
       getDeprecationMetadata(controller.prototype, route.propertyKey) ??
       getDeprecationMetadata(controller);
+    const authorization = getRouteAuthorization(controller, route.propertyKey);
 
     return Object.freeze({
       method: route.method,
@@ -86,10 +89,35 @@ export function compileRoutes(
       ...(responseHeaders === undefined ? {} : { responseHeaders }),
       ...(httpCode === undefined ? {} : { httpCode }),
       ...(deprecation === undefined ? {} : { deprecation }),
+      ...(authorization === undefined ? {} : { authorization }),
     });
   });
 
   return Object.freeze(routes);
+}
+
+/**
+ * Reads the `@Roles()` / `@Permissions()` declaration for one handler, the
+ * handler's own declaration winning over its controller's, the same order the
+ * authorization guards read it at runtime.
+ */
+export function getRouteAuthorization(
+  controller: ClassToken<unknown>,
+  propertyKey: string | symbol,
+): RouteAuthorization | undefined {
+  const roles =
+    getCustomMetadata<readonly string[]>("roles", controller.prototype, propertyKey) ??
+    getCustomMetadata<readonly string[]>("roles", controller);
+  const permissions =
+    getCustomMetadata<readonly string[]>("permissions", controller.prototype, propertyKey) ??
+    getCustomMetadata<readonly string[]>("permissions", controller);
+  if (roles === undefined && permissions === undefined) {
+    return undefined;
+  }
+  return Object.freeze({
+    ...(roles === undefined ? {} : { roles: Object.freeze([...roles]) }),
+    ...(permissions === undefined ? {} : { permissions: Object.freeze([...permissions]) }),
+  });
 }
 
 function mergeEnhancerMetadata(

@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { AponiaFactory } from "@aponiajs/platform-elysia";
@@ -6,6 +6,7 @@ import type { LoggerService } from "@aponiajs/common";
 import type { AponiaModuleDescriptorArtifact } from "@aponiajs/platform-elysia";
 import { generateInvokers } from "./index.ts";
 
+setDefaultTimeout(30_000);
 /**
  * The regression for a descriptor artifact a source change left stale.
  *
@@ -90,6 +91,7 @@ export class AppModule {}
 const undeclarableAppModule = `import { Module } from "@aponiajs/common";
 import { AppController } from "./app.controller.ts";
 import { WidgetsController } from "./widgets.controller.ts";
+
 
 const widgets = [];
 

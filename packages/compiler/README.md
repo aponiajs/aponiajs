@@ -1,6 +1,14 @@
 # @aponiajs/compiler
 
-> Compiler-grade invariants for an Aponia application: scoped lifetimes, exclusive mutation, typestate, and linear consumption.
+> A safety runtime for an Aponia application: scoped lifetimes, exclusive mutation, typestate, and linear consumption.
+
+This package is a runtime invariants library, not a compiler: it enforces
+safety rules while the application runs, by revoking handles and failing fast
+on conflicting or repeated use. It does not parse or transform source. The
+compile-time half of the same safety story is `aponia check`, which runs the
+static rules APO-E101–APO-E105 over source before the application boots; see
+[Safety invariants](../../docs/build/invariants.md) and the
+[CLI check command](../../docs/tooling/cli.md#check).
 
 AponiaJS encodes what the type system can prove and revokes what it cannot at
 runtime. This package is runtime-neutral apart from `node:async_hooks`, used only
@@ -102,6 +110,6 @@ forms.
 
 ## Documentation
 
-- [Invariants guide](../../docs/build/invariants.md)
+- [Safety invariants guide](../../docs/build/invariants.md)
 - [Request context](../../docs/build/request-context.md)
 - [Package README](./README.md)

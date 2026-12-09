@@ -56,6 +56,7 @@ export function buildPlugin(options: BuildPluginOptions = {}): Bun.BunPlugin {
           cwd: options.cwd,
           dryRun: false,
           project: options.project,
+          strictSafety: options.strictSafety,
         });
         for (const line of formatBuildReport(result)) {
           console.log(line);

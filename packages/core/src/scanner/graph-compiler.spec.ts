@@ -1,12 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import {
+  APP_GUARD,
   AponiaError,
+  RolesGuard,
   createToken,
   defineModule,
   provideAlias,
   provideClass,
   provideFactory,
   provideValue,
+  type ControllerDefinition,
   type ModuleDefinition,
   type Provider,
 } from "@aponiajs/common";
@@ -303,5 +306,108 @@ describe("@aponiajs/core provider shapes", () => {
 
     expect(error.code).toBe("INVALID_PROVIDER");
     expect(error.details).toEqual({ kind: "clazz" });
+  });
+});
+
+describe("@aponiajs/core graph route authorization", () => {
+  class UsersController {}
+  class AuthGuard {
+    canActivate(): boolean {
+      return true;
+    }
+  }
+
+  function authorizedController(
+    guards: readonly unknown[],
+    authorization:
+      | { readonly roles?: readonly string[]; readonly permissions?: readonly string[] }
+      | undefined,
+  ): ControllerDefinition {
+    return {
+      kind: "aponia.http-controller",
+      token: UsersController,
+      inject: [],
+      useClass: UsersController,
+      compiledRoutes: [
+        {
+          method: "GET",
+          path: "/users",
+          propertyKey: "list",
+          parameters: [],
+          schema: undefined,
+          pipes: [],
+          enhancers: { guards, interceptors: [], filters: [] },
+          serializer: undefined,
+          ...(authorization === undefined ? {} : { authorization }),
+        },
+      ],
+    } as unknown as ControllerDefinition;
+  }
+
+  function authorizedModule(
+    controller: ControllerDefinition,
+    providers: readonly Provider[] = [],
+  ): ModuleDefinition {
+    return defineModule({ id: "users", controllers: [controller], providers: [...providers] });
+  }
+
+  test("refuses a compiled route that declares roles with no authorization guard", () => {
+    const root = authorizedModule(authorizedController([], { roles: ["admin"] }));
+
+    const error = captureAponiaError(() => compileModuleGraph(root));
+
+    expect(error.code).toBe("UNGUARDED_AUTHORIZATION");
+    expect(error.details).toEqual({
+      module: "users",
+      controller: "UsersController",
+      method: "GET",
+      path: "/users",
+      roles: ["admin"],
+      permissions: [],
+      missingGuards: ["RolesGuard"],
+    });
+  });
+
+  test("passes a compiled route whose own enhancers carry RolesGuard", () => {
+    const root = authorizedModule(authorizedController([RolesGuard], { roles: ["admin"] }));
+
+    expect(() => compileModuleGraph(root)).not.toThrow();
+  });
+
+  test("passes a compiled route when the application declares RolesGuard globally", () => {
+    const root = authorizedModule(authorizedController([], { roles: ["admin"] }), [
+      provideValue(APP_GUARD, RolesGuard),
+    ]);
+
+    expect(() => compileModuleGraph(root)).not.toThrow();
+  });
+
+  test("refuses a compiled route when the global guard only authenticates", () => {
+    const root = authorizedModule(authorizedController([], { roles: ["admin"] }), [
+      provideValue(APP_GUARD, AuthGuard),
+    ]);
+
+    const error = captureAponiaError(() => compileModuleGraph(root));
+
+    expect(error.code).toBe("UNGUARDED_AUTHORIZATION");
+    expect(error.details).toEqual(expect.objectContaining({ missingGuards: ["RolesGuard"] }));
+  });
+
+  test("passes a compiled route that declares no authorization", () => {
+    const root = authorizedModule(authorizedController([], undefined));
+
+    expect(() => compileModuleGraph(root)).not.toThrow();
+  });
+
+  test("ignores a controller that carries no compiled routes", () => {
+    const controller: ControllerDefinition = {
+      kind: "aponia.http-controller",
+      token: UsersController,
+      inject: [],
+      useClass: UsersController,
+    };
+    const root = defineModule({ id: "users", controllers: [controller] });
+
+    expect(() => compileModuleGraph(root)).not.toThrow();
   });
 });

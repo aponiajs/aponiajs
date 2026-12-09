@@ -7,6 +7,7 @@ import type {
   AgentCommandOptions,
   ApplicationType,
   BuildCommandOptions,
+  CheckCommandOptions,
   CliCommand,
   DevCommandOptions,
   GenerateCommandOptions,
@@ -133,6 +134,10 @@ export function parseArguments(arguments_: readonly string[]): CliCommand {
 
   if (command === "add") {
     return parseAddCommand(rest);
+  }
+
+  if (command === "check") {
+    return parseCheckCommand(rest);
   }
 
   if (command === "dev") {
@@ -306,6 +311,7 @@ function parseBuildCommand(arguments_: readonly string[]): BuildCommandOptions {
     "path",
     "project",
     "rspack",
+    "strict-safety",
     "swc",
     "tsc",
     "type-check",
@@ -330,6 +336,7 @@ function parseBuildCommand(arguments_: readonly string[]): BuildCommandOptions {
     config: readStringOption(parsed, "config"),
     typeCheck: readOptionalBooleanOption(parsed, "type-check"),
     emitDeclarations: readBooleanOption(parsed, "emit-declarations", false),
+    strictSafety: readBooleanOption(parsed, "strict-safety", true),
   };
 }
 
@@ -351,6 +358,20 @@ function parseAddCommand(arguments_: readonly string[]): AddCommandOptions {
   };
 }
 
+function parseCheckCommand(arguments_: readonly string[]): CheckCommandOptions {
+  const parsed = parseOptions(arguments_);
+  const [path, ...extra] = parsed._;
+  if (extra.length > 0) {
+    throw new Error(`Unexpected argument "${extra[0]}".`);
+  }
+  assertKnownOptions(parsed, ["path", "strict-safety"]);
+  return {
+    command: "check",
+    path: path ?? readStringOption(parsed, "path"),
+    strictSafety: readBooleanOption(parsed, "strict-safety", false),
+  };
+}
+
 function parseDevCommand(arguments_: readonly string[]): DevCommandOptions {
   const parsed = parseOptions(arguments_);
   const [positional, ...extra] = parsed._;
@@ -358,13 +379,14 @@ function parseDevCommand(arguments_: readonly string[]): DevCommandOptions {
     throw new Error(`Unexpected argument "${extra[0]}".`);
   }
 
-  assertKnownOptions(parsed, ["entry", "update-check"]);
+  assertKnownOptions(parsed, ["check", "entry", "update-check"]);
 
   const updateCheck = readBooleanOption(parsed, "update-check", true);
   return {
     command: "dev",
     entry: positional ?? readStringOption(parsed, "entry") ?? "src/main.ts",
     ...(updateCheck ? {} : { updateCheck: false }),
+    ...(readBooleanOption(parsed, "check", true) ? {} : { check: false }),
   };
 }
 
@@ -495,6 +517,7 @@ interface ParsedOptions extends Readonly<Record<string, unknown>> {
 // name: a declared boolean never consumes the token after it.
 const valueLessOptions = [
   "all",
+  "check",
   "crud",
   "debug",
   "dry-run",
@@ -513,6 +536,7 @@ const valueLessOptions = [
   "skip-skills",
   "spec",
   "strict",
+  "strict-safety",
   "swc",
   "tsc",
   "type-check",

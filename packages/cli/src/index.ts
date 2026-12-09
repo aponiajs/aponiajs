@@ -44,6 +44,19 @@ export type {
   LibraryCheckOptions,
   LibraryCheckResult,
 } from "./interfaces/check-library.interface.ts";
+export { formatSafetyIssue, runSafetyCheck } from "./check/safety-check.ts";
+export type { SafetyCheckOptions, SafetyCheckResult } from "./check/safety-check.ts";
+export { analyzeSafetySources } from "./check/safety-rules.ts";
+export type { SafetyIssue, SafetyRuleCode, SafetySource } from "./check/safety-rules.ts";
+export {
+  CompilerEngine,
+  compileProject,
+  formatCompilerIssue,
+  compilerIgnore,
+} from "./compiler/compiler-engine.ts";
+export type { CompilerOptions, CompilerResult } from "./compiler/compiler-engine.ts";
+export { watchCompiler } from "./compiler/compiler-watch.ts";
+export type { CompilerWatchOptions } from "./compiler/compiler-watch.ts";
 export { analyzeBuildProject, invokerModuleFileName } from "./generation/build-project-analysis.ts";
 export type {
   AnalyzeBuildProjectOptions,

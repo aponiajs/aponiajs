@@ -1,10 +1,15 @@
-import { afterEach, expect, spyOn, test } from "bun:test";
+import { afterEach, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runCli } from "../index.ts";
 import { helpText } from "./help-text.ts";
 import { aponiaVersion } from "../version.ts";
+
+// The check and build paths run the compiler engine over the project, which
+// parses every source with ts-morph and takes several seconds even on a
+// one-file fixture.
+setDefaultTimeout(30_000);
 
 const initialWorkingDirectory = process.cwd();
 const temporaryDirectories: string[] = [];
@@ -136,3 +141,133 @@ async function createTemporaryDirectory(prefix: string): Promise<string> {
   temporaryDirectories.push(directory);
   return directory;
 }
+
+test.serial("reports a clean project through aponia check", async () => {
+  const projectRoot = await createTemporaryDirectory("aponia-run-cli-check-clean-");
+  process.chdir(projectRoot);
+  await mkdir(join(projectRoot, "src"), { recursive: true });
+  await Bun.write(
+    join(projectRoot, "src", "counter.service.ts"),
+    `import { Injectable } from "@aponiajs/common";
+
+@Injectable()
+class CounterService {
+  count = 0;
+
+  constructor() {
+    this.count = 42;
+  }
+}
+`,
+  );
+  const output: string[] = [];
+  const log = spyOn(console, "log").mockImplementation((message) => {
+    output.push(String(message));
+  });
+
+  try {
+    expect(await runCli(["check"])).toBe(0);
+    expect(output).toEqual(["aponia check: 1 files, no safety issues."]);
+  } finally {
+    log.mockRestore();
+  }
+});
+
+test.serial("reports findings through aponia check without failing by default", async () => {
+  const projectRoot = await createTemporaryDirectory("aponia-run-cli-check-advisory-");
+  process.chdir(projectRoot);
+  await mkdir(join(projectRoot, "src"), { recursive: true });
+  await Bun.write(join(projectRoot, "src", "counter.service.ts"), violatingService);
+  const errors: string[] = [];
+  const error = spyOn(console, "error").mockImplementation((message) => {
+    errors.push(String(message));
+  });
+
+  try {
+    expect(await runCli(["check"])).toBe(0);
+    expect(errors.join("\n")).toContain("error[APO-E102]");
+    expect(errors.join("\n")).toContain("src/counter.service.ts");
+    expect(errors.at(-1)).toBe("aponia check: 1 safety issue in 1 files.");
+  } finally {
+    error.mockRestore();
+  }
+});
+
+test.serial("fails aponia check --strict-safety on a finding", async () => {
+  const projectRoot = await createTemporaryDirectory("aponia-run-cli-check-strict-");
+  process.chdir(projectRoot);
+  await mkdir(join(projectRoot, "src"), { recursive: true });
+  await Bun.write(join(projectRoot, "src", "counter.service.ts"), violatingService);
+  const errors: string[] = [];
+  const error = spyOn(console, "error").mockImplementation((message) => {
+    errors.push(String(message));
+  });
+
+  try {
+    expect(await runCli(["check", "--strict-safety"])).toBe(1);
+    expect(errors.join("\n")).toContain("error[APO-E102]");
+    expect(errors.join("\n")).toContain("= help:");
+  } finally {
+    error.mockRestore();
+  }
+});
+
+test.serial("refuses aponia build when the safety gate reports a finding", async () => {
+  const projectRoot = await createTemporaryDirectory("aponia-run-cli-build-gate-");
+  process.chdir(projectRoot);
+  await mkdir(join(projectRoot, "src", "users"), { recursive: true });
+  await Bun.write(join(projectRoot, "aponia.json"), `${JSON.stringify({ sourceRoot: "src" })}\n`);
+  await Bun.write(
+    join(projectRoot, "src", "users", "users.controller.ts"),
+    `import { Controller, Get, Param } from "@aponiajs/common";
+
+@Controller("users")
+export class UsersController {
+  @Get(":id")
+  read(@Param("id") id: string): string {
+    return id;
+  }
+}
+`,
+  );
+  await Bun.write(
+    join(projectRoot, "src", "users", "users.module.ts"),
+    `import { Module } from "@aponiajs/common";
+import { UsersController } from "./users.controller.ts";
+import { UsersService } from "./users.service.ts";
+
+@Module({
+  controllers: [UsersController],
+  providers: [UsersService],
+  exports: [UsersService],
+})
+export class UsersModule {}
+`,
+  );
+  await Bun.write(join(projectRoot, "src", "users", "users.service.ts"), violatingService);
+  const errors: string[] = [];
+  const error = spyOn(console, "error").mockImplementation((message) => {
+    errors.push(String(message));
+  });
+
+  try {
+    expect(await runCli(["build"])).toBe(1);
+    expect(errors.join("\n")).toContain("The build is refused");
+    expect(errors.join("\n")).toContain("APO-E102");
+    expect(await Bun.file(join(projectRoot, "src", "invokers.generated.ts")).exists()).toBe(false);
+  } finally {
+    error.mockRestore();
+  }
+});
+
+const violatingService = `import { Injectable } from "@aponiajs/common";
+
+@Injectable()
+class CounterService {
+  count = 0;
+
+  increment(): void {
+    this.count += 1;
+  }
+}
+`;

@@ -12,4 +12,10 @@ export interface BuildPluginOptions {
   readonly cwd?: string;
   /** Select a configured project from `aponia-cli.json`. */
   readonly project?: string;
+  /**
+   * Whether safety findings fail the build. Defaults to `true`: the plugin
+   * runs the same strict gate `aponia build` runs. Pass `false` to bundle
+   * without the gate.
+   */
+  readonly strictSafety?: boolean;
 }

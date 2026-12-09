@@ -452,7 +452,8 @@ in `packages/common/src/exceptions/aponia-error.interface.ts` (`MODULE_CYCLE`, `
 `INVALID_VALIDATION_MODEL`,
 `INVALID_WEBSOCKET_GATEWAY`, `DUPLICATE_WEBSOCKET_GATEWAY`,
 `DUPLICATE_WEBSOCKET_HANDLER`, `INVALID_WEBSOCKET_MESSAGE`,
-`UNKNOWN_WEBSOCKET_EVENT`, `WEBSOCKET_HANDLER_ERROR`) plus frozen structured
+`UNKNOWN_WEBSOCKET_EVENT`, `WEBSOCKET_HANDLER_ERROR`, `UNSAFE_CODE_GENERATION`,
+`UNGUARDED_AUTHORIZATION`) plus frozen structured
 `details`. Tests assert on those codes; extend the union instead of throwing a
 bare `Error`. Argument and generator input mistakes in the CLI use plain
 `Error`/`TypeError`; a decorator factory called with an argument it cannot accept

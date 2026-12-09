@@ -1,6 +1,8 @@
-# Compiler Invariants
+# Safety Invariants
 
 When a callback borrows state or a request owns a resource, application code needs a way to enforce when that access ends. `@aponiajs/compiler` provides scoped lifetimes, exclusive mutation, typestate, and single-use values. The [request context guide](./request-context.md) covers the rest of the HTTP integration.
+
+`@aponiajs/compiler` is a safety runtime, not a compiler: it enforces these invariants while the application runs. It does not parse or transform source. The static half of the same safety story is `aponia check`, which analyses source before the application boots; see [Static safety analysis](#static-safety-analysis-aponia-check) below.
 
 ## Scoped lifetimes
 
@@ -103,14 +105,40 @@ This example consumes the lease and runs the callback once. Database transaction
 - Locks coordinate work within one process. Distributed coordination requires an application-supplied store.
 - Deep borrow views cover plain objects and arrays. `Map`, `Set`, `Date`, and class instances pass through by reference and are readonly only at the type level.
 - `scope.guard` protects the top-level access. Nested values keep their original references.
-- Compile-time checks use TypeScript's existing type system. Lifetime revocation and single-use checks run at runtime.
+- Compile-time checks use TypeScript's existing type system plus the `aponia check` rules below. Lifetime revocation and single-use checks run at runtime.
+
+## Static safety analysis (`aponia check`)
+
+One compiler engine analyses source and reports findings as `error[APO-E###]` diagnostics with a `file:line:col` location, a source snippet, and a `help:` suggestion. The same engine serves three entry points:
+
+| Entry point    | How it runs                                                       | Failure behavior                                                                                                                                                             |
+| -------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `aponia check` | On demand, or in CI with `--strict-safety`                        | Advisory by default; `--strict-safety` exits nonzero on any finding.                                                                                                         |
+| `aponia build` | Strict safety is the default gate, before any artifact is written | Refuses the build on any finding. Pass `--no-strict-safety` to build without the gate, or `buildPlugin({ strictSafety: false })` when the build runs through the Bun plugin. |
+| `aponia dev`   | Watch mode, incremental, while coding                             | Reports findings as files change and never stops the server. Pass `--no-check` to run without the watch.                                                                     |
+
+The rules:
+
+| Code       | Rule                                             | What it catches                                                                                                              |
+| ---------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `APO-E101` | Request-scoped value stored in a singleton field | A `.current()` or `.get()` value kept in a long-lived field past the request.                                                |
+| `APO-E102` | Mutable shared singleton state                   | A write to a `this.<field>` outside the constructor, unless the field is a `RwCell`, `AsyncRwLock`, or `SharedStateService`. |
+| `APO-E103` | Transaction handle escaping its callback         | A transaction handle stored in a field, assigned outside its callback, or returned.                                          |
+| `APO-E104` | Route body without validation                    | A route with a `@Body()` parameter and no route-schema body slot or `@Validation()` model for the body's type.               |
+| `APO-E105` | Owned value never consumed or closed             | A `new Owned(...)` local that is never `.consume()`d, `.dispose()`d, declared with `using`, returned, or passed on.          |
+
+The boot-time graph check is a separate gate with the same diagnostic shape: a route that declares `@Roles()` or `@Permissions()` without the matching guard in its enhancer chain fails boot with `UNGUARDED_AUTHORIZATION`. A route that declares both needs both guards; a global `APP_GUARD` counts for every route. See the [CLI check command](../tooling/cli.md#check).
+
+These rules are heuristics over source, not a proof. APO-E102 does not flag a method call on a field, so `this.items.push(...)` passes; a custom guard must extend `RolesGuard` or `PermissionsGuard` to satisfy the boot-time check; and a same-named class only skips the diagnostic, never grants access. Do not describe `aponia check` as proving a program safe.
 
 ## Verify it
 
-From the repository root, run the compiler specs. The Vite+ lane also checks public behavior through the conformance tests.
+From the repository root, run the compiler specs and the safety audit. The Vite+ lane also checks public behavior through the conformance tests.
 
 ```bash
 bun test packages/compiler/src
+bun packages/cli/bin/aponia.ts check --strict-safety examples/reference
+bun packages/cli/bin/aponia.ts check --strict-safety examples/basic
 bun run test:vite-plus
 ```
 

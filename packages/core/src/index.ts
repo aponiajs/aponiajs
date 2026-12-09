@@ -6,8 +6,20 @@ export {
 } from "./injector/container.ts";
 export {
   formatMissingProviderDiagnostic,
+  formatSafetyDiagnostic,
   type DiagnosticContext,
+  type SafetyDiagnostic,
+  type SafetyRuleCode,
 } from "./scanner/diagnostic-formatter.ts";
+export {
+  assertRouteAuthorization,
+  collectGlobalAuthorizationGuards,
+  isAuthorizationGuard,
+  isPermissionsGuard,
+  isRolesGuard,
+  validateRouteAuthorization,
+  type RouteAuthorizationInput,
+} from "./scanner/route-authorization.ts";
 export { getProviderDependencies } from "./scanner/dependencies.ts";
 export { compileModuleGraph } from "./scanner/graph-compiler.ts";
 export type {

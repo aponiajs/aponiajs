@@ -62,7 +62,9 @@ const packageLayouts: readonly PackageLayout[] = [
     directories: [
       "agent",
       "bundler",
+      "check",
       "commands",
+      "compiler",
       "contracts",
       "generation",
       "interfaces",

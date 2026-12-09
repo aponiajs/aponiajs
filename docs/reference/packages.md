@@ -100,7 +100,7 @@ Use a bounded cache for reusable application data with a time to live (TTL) and 
 
 ### `@aponiajs/compiler`
 
-Use lifetimes and explicit state transitions to constrain runtime use of shared resources. The package provides revocable scopes, deep readonly and exclusive borrow views, a first-in, first-out async reader-writer lock, immutable typestate machines, and linear consumption. `scope.guard` binds methods and getters to their target so that class instances with `#private` fields work during the lifetime. Access after revocation throws `STALE_LIFETIME`. Runtime borrow views cover plain objects and arrays. Readonly protection for `Map`, `Set`, `Date`, and class instances is type-level only. [Package README](../../packages/compiler/README.md) · [Compiler invariants](../build/invariants.md)
+Use lifetimes and explicit state transitions to constrain runtime use of shared resources. The package provides revocable scopes, deep readonly and exclusive borrow views, a first-in, first-out async reader-writer lock, immutable typestate machines, and linear consumption. `scope.guard` binds methods and getters to their target so that class instances with `#private` fields work during the lifetime. Access after revocation throws `STALE_LIFETIME`. Runtime borrow views cover plain objects and arrays. Readonly protection for `Map`, `Set`, `Date`, and class instances is type-level only. [Package README](../../packages/compiler/README.md) · [Safety invariants](../build/invariants.md)
 
 ### `@aponiajs/compression`
 

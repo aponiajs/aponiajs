@@ -250,3 +250,13 @@ test.serial("exits with 1 and reports a rejected flag value through console.erro
     error.mockRestore();
   }
 });
+
+test.each([
+  ["--strict-safety", ["check", "--strict-safety=abc"]],
+  ["--strict-safety", ["build", "--strict-safety=abc"]],
+  ["--check", ["dev", "--check=abc"]],
+] as const)("rejects a value attached to %s and names the flag", (option, arguments_) => {
+  expect(() => parseArguments([...arguments_])).toThrow(
+    `Option "${option}" does not accept a value.`,
+  );
+});

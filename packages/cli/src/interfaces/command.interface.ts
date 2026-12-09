@@ -160,6 +160,11 @@ export interface BuildCommandOptions {
   readonly typeCheck?: boolean;
   /** Emit declarations beside the build. */
   readonly emitDeclarations: boolean;
+  /**
+   * Whether safety findings fail the build; `--no-strict-safety` opts out.
+   * Defaults to `true`: the build is the compiler's strict gate.
+   */
+  readonly strictSafety: boolean;
 }
 
 /** The `aponia add <library>` command. */
@@ -204,6 +209,16 @@ export interface LibraryCommandOptions {
   readonly remote?: boolean;
 }
 
+/** The `aponia check` command: the Rust-style safety check over a project. */
+export interface CheckCommandOptions {
+  /** Always `"check"`. */
+  readonly command: "check";
+  /** The project root; defaults to the working directory. */
+  readonly path?: string;
+  /** Fail the check when any finding is reported; without it findings are reported but the check passes. */
+  readonly strictSafety: boolean;
+}
+
 /** The `aponia dev` command: run one entrypoint under Bun's watcher. */
 export interface DevCommandOptions {
   /** Always `"dev"`. */
@@ -212,6 +227,12 @@ export interface DevCommandOptions {
   readonly entry: string;
   /** Whether to check npm and OSV for updates/advisories; defaults to `true`. */
   readonly updateCheck?: boolean;
+  /**
+   * Whether the compiler watches the project beside the server and reports
+   * safety findings as files change; `--no-check` disables it. Defaults to
+   * `true`.
+   */
+  readonly check?: boolean;
 }
 
 /** The `aponia manifest` command. */
@@ -243,6 +264,7 @@ export type CliCommand =
   | GenerateCommandOptions
   | BuildCommandOptions
   | AddCommandOptions
+  | CheckCommandOptions
   | DevCommandOptions
   | LibraryCommandOptions
   | ManifestCommandOptions

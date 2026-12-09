@@ -71,12 +71,15 @@ import {
 import { installShutdownSignalHandlers } from "@aponiajs/common";
 import { createShutdown } from "@aponiajs/core";
 import {
+  assertRouteAuthorization,
+  collectGlobalAuthorizationGuards,
   httpEnhancerResolver,
   resolveApplicationFilters,
   resolveApplicationGuards,
   resolveApplicationInterceptors,
   resolveGatewayFilters,
   type ResolvedApplicationFilter,
+  type RouteAuthorizationInput,
 } from "@aponiajs/core";
 import { createRequestPipeline } from "@aponiajs/common";
 import { compareRouteSpecificity } from "@aponiajs/common";
@@ -719,6 +722,14 @@ export function createBootstrapFactory<TNative>(host: PlatformHost<TNative, unkn
       ...(options.guards ?? []).map((entry) => httpEnhancerResolver.guard(container, root, entry)),
       ...resolveApplicationGuards(container),
     ]);
+    // The guard classes the authorization check reads, before resolution
+    // wraps them: a resolved guard is a forwarder whose constructor no
+    // longer names the class it guards with. Read from the descriptors, so a
+    // request-scoped provider is never constructed here.
+    const globalAuthorizationGuards = Object.freeze([
+      ...(options.guards ?? []),
+      ...collectGlobalAuthorizationGuards(container.graph),
+    ]);
     const globalInterceptors = Object.freeze([
       ...(options.interceptors ?? []).map((entry) =>
         httpEnhancerResolver.interceptor(container, root, entry),
@@ -739,6 +750,7 @@ export function createBootstrapFactory<TNative>(host: PlatformHost<TNative, unkn
     ]);
 
     const routes: MountedRoute[] = [];
+    const authorizationChecks: RouteAuthorizationInput[] = [];
     const diagnosticRoutes: AponiaRouteDiagnostics[] = [];
     const versionRoutes: VersionNegotiationRoute[] = [];
     for (const module of container.graph.modules) {
@@ -758,11 +770,33 @@ export function createBootstrapFactory<TNative>(host: PlatformHost<TNative, unkn
         const compiled = compileRoutes(token, metadata.path);
         versionRoutes.push(...compiled);
         const requestScoped = container.controllerScope(module, definition) === "request";
+        if (requestScoped && options.strictCodegen === true) {
+          throw new AponiaError(
+            "UNSAFE_CODE_GENERATION",
+            `Request-scoped controller "${token.name}" cannot use a generated invoker and strict code generation is enabled.`,
+            { module: module.id, controller: token.name },
+          );
+        }
         const instance = requestScoped
           ? undefined
           : container.instantiateController(module, definition);
 
         for (const route of compiled) {
+          if (options.strictCodegen === true) {
+            throw new AponiaError(
+              "UNSAFE_CODE_GENERATION",
+              `Route "${route.method} ${route.path}" has no generated invoker on the ${host.name} platform and strict code generation is enabled.`,
+              { module: module.id, controller: token.name, handler: String(route.propertyKey) },
+            );
+          }
+          authorizationChecks.push({
+            method: route.method,
+            path: route.path,
+            controller: token.name,
+            module: module.id,
+            authorization: route.authorization,
+            guards: Object.freeze([...route.enhancers.guards, ...globalAuthorizationGuards]),
+          });
           diagnosticRoutes.push(
             Object.freeze({
               module: module.id,
@@ -813,6 +847,12 @@ export function createBootstrapFactory<TNative>(host: PlatformHost<TNative, unkn
         }
       }
     }
+
+    // A route that declares roles or permissions with no authorization guard
+    // in its enhancer chain is refused before anything mounts: the graph
+    // check cannot see these routes, because they are lowered here, not into
+    // the graph.
+    assertRouteAuthorization(authorizationChecks);
 
     // One store object per application, shared by the middleware context and the
     // route context: a package that parks per-request state there must see the

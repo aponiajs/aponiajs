@@ -1,4 +1,5 @@
 import { relative } from "node:path";
+import { compileProject, formatCompilerIssue } from "../compiler/compiler-engine.ts";
 import { analyzeBuildProject, invokerModuleFileName } from "./build-project-analysis.ts";
 import {
   descriptorModuleFileName,
@@ -21,7 +22,14 @@ export { invokerModuleFileName } from "./build-project-analysis.ts";
  * An existing descriptor is replaced with an empty record when none can be
  * emitted, so a graph the source no longer declares is not left on disk.
  *
- * @param options - Working directory, named project, and dry-run flag.
+ * The build is the compiler's strict gate: it runs the same safety analysis
+ * `aponia check` runs, over the same source root, before writing anything,
+ * and refuses the build when it finds `APO-E101`–`APO-E105`. Strict safety
+ * is the default; `strictSafety: false` (`--no-strict-safety`) is the
+ * explicit opt-out. A refused build writes nothing, so no artifact from
+ * unsafe source reaches a bundle.
+ *
+ * @param options - Working directory, named project, dry-run flag, and strict flag.
  * @returns Written files and descriptor declines.
  * @example
  * ```ts
@@ -41,6 +49,20 @@ export async function generateInvokers(
     invokerPath: outputPath,
     descriptorPath,
   } = analysis;
+  const safety = await compileProject({
+    root: projectRoot,
+    sourceRoot,
+    strictSafety: options.strictSafety ?? true,
+  });
+  if (!safety.ok) {
+    throw new Error(
+      [
+        `The build is refused: ${safety.issues.length} safety issue${safety.issues.length === 1 ? "" : "s"} in ${safety.filesChecked} files.`,
+        ...safety.issues.map((issue) => formatCompilerIssue(issue)),
+        "Pass --no-strict-safety to build without the safety gate.",
+      ].join("\n\n"),
+    );
+  }
   if (analysis.controllers.length === 0) {
     throw new Error(
       `No class decorated with @Controller() was found under "${relative(projectRoot, sourceRoot)}".`,

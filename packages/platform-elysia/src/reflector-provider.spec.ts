@@ -5,6 +5,7 @@ import {
   Injectable,
   Module,
   Reflector,
+  RolesGuard,
   SetMetadata,
   UseGuards,
   type CanActivate,
@@ -14,10 +15,17 @@ import { AponiaFactory } from "./index.ts";
 
 const Roles = (...roles: readonly string[]) => SetMetadata("roles", roles);
 
-/** A guard that reads route metadata through a `Reflector` it never registers. */
+/**
+ * A guard that reads route metadata through a `Reflector` it never registers.
+ * It extends `RolesGuard` so the boot-time authorization check recognizes it
+ * as the guard that enforces the `@Roles()` declarations below; its own
+ * `canActivate` keeps the test's admin/editor/open answers.
+ */
 @Injectable()
-class RoleGuard implements CanActivate {
-  constructor(readonly reflector: Reflector) {}
+class RoleGuard extends RolesGuard implements CanActivate {
+  constructor(readonly reflector: Reflector) {
+    super(reflector);
+  }
 
   canActivate(context: ExecutionContext): boolean {
     const roles = this.reflector.getAllAndOverride<readonly string[]>("roles", [

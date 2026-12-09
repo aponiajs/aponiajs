@@ -12,7 +12,9 @@ packages and driven by libraries rather than hand-rolled parsing.
 | Domain                                     | Owns                                                                        |
 | ------------------------------------------ | --------------------------------------------------------------------------- |
 | `bundler/`                                 | The opt-in Bun plugin that generates before a bundle resolves anything      |
+| `check/`                                   | The `aponia check` command: the APO-E101–E105 safety rules over source      |
 | `commands/`                                | Argument parsing, command contracts, help output, and `runCli`              |
+| `compiler/`                                | The one compiler engine: one-shot and incremental analysis, the dev watch   |
 | `generation/`                              | Naming, project discovery, file planning, renderers, module updates, writes |
 | `generation/controller-routes.ts`          | Build-time route analysis of controller source                              |
 | `generation/controller-invokers.ts`        | Emits route invokers as literal source for the Elysia platform              |

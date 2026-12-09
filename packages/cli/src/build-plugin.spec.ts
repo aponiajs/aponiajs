@@ -1,4 +1,4 @@
-import { afterEach, expect, spyOn, test } from "bun:test";
+import { afterEach, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import type { BunPlugin } from "bun";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -30,6 +30,11 @@ import { aponiaVersion } from "./version.ts";
  * for exactly this; its own source imports nothing from it.
  */
 const temporaryDirectories: string[] = [];
+
+// Generation parses every source with ts-morph and the strict-safety gate
+// runs the compiler engine over the same sources, so a build takes several
+// seconds even on a three-file fixture.
+setDefaultTimeout(30_000);
 
 afterEach(async () => {
   await Promise.all(

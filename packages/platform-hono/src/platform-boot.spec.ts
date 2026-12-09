@@ -3,7 +3,11 @@ import {
   APP_FILTER,
   APP_GUARD,
   APP_INTERCEPTOR,
+  AponiaError,
+  RolesGuard,
+  SetMetadata,
   UseFilters,
+  UseGuards,
   Controller,
   Get,
   Injectable,
@@ -230,6 +234,89 @@ describe("the platform boot", () => {
 
     expect(await application.tryHandle(new Request("http://localhost/none"))).toBeUndefined();
     expect(application.platform).toBe("fake");
+    await application.close();
+  });
+});
+
+describe("strict code generation and route authorization", () => {
+  @Controller("admin")
+  class AdminController {
+    @Get()
+    @SetMetadata("roles", ["admin"])
+    list(): string {
+      return "users";
+    }
+  }
+
+  @UseGuards(RolesGuard)
+  @Controller("guarded-admin")
+  class GuardedAdminController {
+    @Get()
+    @SetMetadata("roles", ["admin"])
+    list(): string {
+      return "users";
+    }
+  }
+
+  @Module({ controllers: [AdminController] })
+  class UnguardedModule {}
+
+  @Module({ controllers: [GuardedAdminController], providers: [RolesGuard] })
+  class GuardedAdminModule {}
+
+  async function captureAponiaError(run: () => Promise<unknown>): Promise<AponiaError> {
+    try {
+      await run();
+    } catch (error) {
+      if (error instanceof AponiaError) {
+        return error;
+      }
+      throw error;
+    }
+    throw new Error("Expected the operation to throw an AponiaError.");
+  }
+
+  test("refuses every route when strict code generation is enabled, because no invoker is compiled ahead of time", async () => {
+    const factory = createBootstrapFactory(fakeHost());
+
+    const error = await captureAponiaError(() =>
+      factory.create(GuardedModule, { strictCodegen: true }),
+    );
+
+    expect(error.code).toBe("UNSAFE_CODE_GENERATION");
+    expect(error.message).toContain("has no generated invoker");
+  });
+
+  test("refuses a request-scoped controller when strict code generation is enabled", async () => {
+    const factory = createBootstrapFactory(fakeHost());
+
+    const error = await captureAponiaError(() =>
+      factory.create(ScopedModule, { strictCodegen: true }),
+    );
+
+    expect(error.code).toBe("UNSAFE_CODE_GENERATION");
+    expect(error.message).toContain("Request-scoped controller");
+  });
+
+  test("refuses to boot a route that declares roles with no authorization guard", async () => {
+    const factory = createBootstrapFactory(fakeHost());
+
+    const error = await captureAponiaError(() => factory.create(UnguardedModule));
+
+    expect(error.code).toBe("UNGUARDED_AUTHORIZATION");
+    expect(error.details).toEqual(
+      expect.objectContaining({ controller: "AdminController", path: "/admin" }),
+    );
+  });
+
+  test("boots a route that declares roles when RolesGuard runs for it", async () => {
+    const factory = createBootstrapFactory(fakeHost());
+    const application = await factory.create(GuardedAdminModule);
+
+    // The guard enforces the declaration: an unauthenticated request is
+    // refused 403 rather than reaching the handler.
+    const response = await application.handle(new Request("http://localhost/guarded-admin"));
+    expect(response.status).toBe(403);
     await application.close();
   });
 });
