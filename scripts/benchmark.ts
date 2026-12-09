@@ -9,13 +9,18 @@ import {
   Module,
   Post,
   UseGuards,
+  UseInterceptors,
   createToken,
   type CanActivate,
+  type ExecutionContext,
+  type Interceptor,
   type PipeTransform,
 } from "@aponiajs/common";
 import { t } from "elysia";
 import { AponiaFactory } from "../packages/platform-elysia/src/index.ts";
 import type { AponiaApplication } from "../packages/platform-elysia/src/index.ts";
+import { AponiaFactory as HonoAponiaFactory } from "../packages/platform-hono/src/index.ts";
+import { AponiaFactory as H3AponiaFactory } from "../packages/platform-h3/src/index.ts";
 
 /** One measured scenario: a name and the work one iteration performs. */
 export interface BenchmarkCase {
@@ -47,6 +52,22 @@ class NoopGuard implements CanActivate {
 }
 
 @Injectable()
+class RejectGuard implements CanActivate {
+  canActivate(): boolean {
+    return false;
+  }
+}
+
+@Injectable()
+class PassthroughInterceptor implements Interceptor {
+  interceptBefore(_context: ExecutionContext): void {}
+
+  interceptAfter(_context: ExecutionContext, response: unknown): unknown {
+    return response;
+  }
+}
+
+@Injectable()
 class UpperPipe implements PipeTransform {
   transform(value: unknown): unknown {
     return typeof value === "string" ? value.toUpperCase() : value;
@@ -70,12 +91,31 @@ class BenchController {
   piped(@Body("name") name: string): string {
     return name;
   }
+
+  @Get("denied")
+  @UseGuards(RejectGuard)
+  denied(): { readonly ok: boolean } {
+    return { ok: true };
+  }
+
+  @Get("boom")
+  boom(): { readonly ok: boolean } {
+    throw new Error("benchmark boom");
+  }
+
+  @Get("intercepted")
+  @UseInterceptors(PassthroughInterceptor)
+  intercepted(): { readonly ok: boolean } {
+    return { ok: true };
+  }
 }
 
 @Module({
   controllers: [BenchController],
   providers: [
     NoopGuard,
+    RejectGuard,
+    PassthroughInterceptor,
     UpperPipe,
     { provide: SINGLETON, useValue: "value" },
     { provide: APP_GUARD, useValue: NoopGuard },
@@ -84,8 +124,94 @@ class BenchController {
 })
 class BenchmarkModule {}
 
-async function application(): Promise<AponiaApplication> {
+export async function createBenchmarkApplication(): Promise<AponiaApplication> {
   return AponiaFactory.create(BenchmarkModule, { logger: false });
+}
+
+/**
+ * The smallest module that boots on every platform: one plain route, no
+ * guards, pipes, or schemas. The listen cases boot it on Elysia, Hono, and
+ * H3 so the three platforms answer the same route over a real socket.
+ */
+@Controller("bench")
+class ListenBenchController {
+  @Get("plain")
+  plain(): { readonly ok: boolean } {
+    return { ok: true };
+  }
+}
+
+@Module({ controllers: [ListenBenchController] })
+class ListenBenchmarkModule {}
+
+/** The surface a listen case needs, shared by all three platforms. */
+export interface ListeningApplication {
+  handle(request: Request): Promise<Response> | Response;
+  listen(port: number): Promise<unknown>;
+  getUrl(): string;
+  close(): Promise<void>;
+}
+
+export interface ListeningBenchmark {
+  readonly cases: readonly BenchmarkCase[];
+  close(): Promise<void>;
+}
+
+/**
+ * Boots the plain module on Elysia, Hono, and H3, binds each to an
+ * ephemeral port, and returns one real-HTTP case per platform. Each case
+ * performs a `fetch` round trip and consumes the body, so the measurement
+ * covers the socket, the platform's request handling, and the client — the
+ * part an in-process `handle` call never touches.
+ *
+ * The caller closes the returned benchmark, which stops all three servers.
+ */
+export async function listenBenchmarkCases(): Promise<ListeningBenchmark> {
+  const platforms: readonly {
+    readonly name: string;
+    readonly create: () => Promise<ListeningApplication>;
+  }[] = [
+    {
+      name: "Elysia",
+      create: () => AponiaFactory.create(ListenBenchmarkModule, { logger: false }),
+    },
+    {
+      name: "Hono",
+      create: () => HonoAponiaFactory.create(ListenBenchmarkModule, { logger: false }),
+    },
+    {
+      name: "H3",
+      create: () => H3AponiaFactory.create(ListenBenchmarkModule, { logger: false }),
+    },
+  ];
+
+  const applications: ListeningApplication[] = [];
+  const cases: BenchmarkCase[] = [];
+  for (const platform of platforms) {
+    const app = await platform.create();
+    applications.push(app);
+    await app.listen(0);
+    const url = `${app.getUrl()}/bench/plain`;
+    cases.push(
+      Object.freeze({
+        name: `GET /bench/plain over HTTP (${platform.name})`,
+        run: async () => {
+          const response = await fetch(url);
+          await response.text();
+          return response.status;
+        },
+      }),
+    );
+  }
+
+  return Object.freeze({
+    cases: Object.freeze(cases),
+    close: async () => {
+      for (const app of applications) {
+        await app.close();
+      }
+    },
+  });
 }
 
 function request(path: string, init?: RequestInit): Request {
@@ -103,8 +229,12 @@ const postJson = {
  *
  * Each case isolates one layer a request crosses: the container's own
  * resolution, routing with and without a guard, and body validation. The
- * comparison is AponiaJS against itself between releases, not against another
- * framework: a number that moves is attributable to this repository.
+ * denial, failure, and interceptor cases measure the paths a happy-path
+ * benchmark never touches: a guard refusing with `403`, a handler throwing
+ * into the default Problem Details mapping, and an interceptor's two halves
+ * running around the handler. The comparison is AponiaJS against itself
+ * between releases, not against another framework: a number that moves is
+ * attributable to this repository.
  */
 export function benchmarkCases(app: AponiaApplication): readonly BenchmarkCase[] {
   return Object.freeze([
@@ -124,6 +254,18 @@ export function benchmarkCases(app: AponiaApplication): readonly BenchmarkCase[]
       name: "POST /bench/piped (application pipe)",
       run: () => app.handle(request("/bench/piped", postJson)),
     }),
+    Object.freeze({
+      name: "GET /bench/denied (guard rejects)",
+      run: () => app.handle(request("/bench/denied")),
+    }),
+    Object.freeze({
+      name: "GET /bench/boom (handler throws)",
+      run: () => app.handle(request("/bench/boom")),
+    }),
+    Object.freeze({
+      name: "GET /bench/intercepted (interceptor)",
+      run: () => app.handle(request("/bench/intercepted")),
+    }),
   ]);
 }
 
@@ -142,11 +284,12 @@ export async function runBenchmark(
 ): Promise<readonly BenchmarkResult[]> {
   const iterations = options.iterations ?? 2_000;
   const warmup = options.warmup ?? 100;
-  const app = await application();
+  const app = await createBenchmarkApplication();
+  const listening = await listenBenchmarkCases();
 
   try {
     const results: BenchmarkResult[] = [];
-    for (const benchmarkCase of benchmarkCases(app)) {
+    for (const benchmarkCase of [...benchmarkCases(app), ...listening.cases]) {
       for (let index = 0; index < warmup; index++) {
         await benchmarkCase.run();
       }
@@ -167,6 +310,7 @@ export async function runBenchmark(
     }
     return Object.freeze(results);
   } finally {
+    await listening.close();
     await app.close();
   }
 }
@@ -208,7 +352,7 @@ export interface SoakOptions {
 export async function runSoak(options: SoakOptions = {}): Promise<SoakResult> {
   const seconds = options.seconds ?? 10;
   const concurrency = options.concurrency ?? 16;
-  const app = await application();
+  const app = await createBenchmarkApplication();
   const deadline = performance.now() + seconds * 1_000;
   const latencies: number[] = [];
   let failures = 0;

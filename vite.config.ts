@@ -52,6 +52,9 @@ export default defineConfig({
         "./packages/platform-elysia/src/index.ts",
         import.meta.url,
       ).pathname,
+      "@aponiajs/cli": new URL("./packages/cli/src/index.ts", import.meta.url).pathname,
+      "@aponiajs/schematics": new URL("./packages/schematics/src/index.ts", import.meta.url)
+        .pathname,
     },
     globals: true,
     include: ["packages/*/test/**/*.conformance.ts"],

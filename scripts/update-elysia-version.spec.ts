@@ -52,7 +52,10 @@ describe("update-elysia-version", () => {
     const dir = await createTempWorkspace();
     const manifestDir = join(dir, "packages/platform-elysia");
     await mkdir(manifestDir, { recursive: true });
-    await Bun.write(join(manifestDir, "package.json"), JSON.stringify({ peerDependencies: {} }));
+    await Bun.write(
+      join(manifestDir, "package.json"),
+      JSON.stringify({ name: "@aponiajs/platform-elysia", peerDependencies: {} }),
+    );
 
     expect(resolveCurrentElysiaVersion(dir)).rejects.toThrow(
       "does not declare a peerDependency for elysia",
@@ -117,6 +120,7 @@ describe("update-elysia-version", () => {
     await Bun.write(
       join(platformDir, "package.json"),
       JSON.stringify({
+        name: "@aponiajs/platform-elysia",
         peerDependencies: { elysia: "2.0.0-beta.20" },
         devDependencies: { "@elysia/eden": "2.0.0-beta.3" },
       }),
@@ -187,6 +191,7 @@ describe("update-elysia-version", () => {
     await Bun.write(
       join(platformDir, "package.json"),
       JSON.stringify({
+        name: "@aponiajs/platform-elysia",
         peerDependencies: { elysia: "2.0.0-beta.20" },
       }),
     );
@@ -209,6 +214,7 @@ describe("update-elysia-version", () => {
     await Bun.write(
       join(platformDir, "package.json"),
       JSON.stringify({
+        name: "@aponiajs/platform-elysia",
         peerDependencies: { elysia: "2.0.0-beta.20" },
       }),
     );
@@ -232,6 +238,7 @@ describe("update-elysia-version", () => {
     await Bun.write(
       join(platformDir, "package.json"),
       JSON.stringify({
+        name: "@aponiajs/platform-elysia",
         peerDependencies: { elysia: "2.0.0-beta.20" },
       }),
     );
@@ -255,6 +262,7 @@ describe("update-elysia-version", () => {
     await Bun.write(
       join(platformDir, "package.json"),
       JSON.stringify({
+        name: "@aponiajs/platform-elysia",
         peerDependencies: { elysia: "2.0.0-beta.20" },
       }),
     );
@@ -290,6 +298,7 @@ describe("update-elysia-version", () => {
     await Bun.write(
       join(platformDir, "package.json"),
       JSON.stringify({
+        name: "@aponiajs/platform-elysia",
         peerDependencies: { elysia: "2.0.0-beta.20" },
         devDependencies: { "@elysia/eden": "2.0.0-beta.3" },
       }),

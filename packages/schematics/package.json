@@ -29,8 +29,12 @@
     "README.md"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
-    ".": "./dist/index.js",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
     "./collection.json": "./collection.json",
     "./package.json": "./package.json"
   },

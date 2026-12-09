@@ -30,8 +30,12 @@
     "aponia.library.json"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
-    ".": "./dist/index.mjs",
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -47,6 +51,7 @@
   },
   "dependencies": {
     "@aponiajs/common": "workspace:*",
+    "@aponiajs/core": "workspace:*",
     "@modelcontextprotocol/server": "^2.4.0"
   },
   "devDependencies": {

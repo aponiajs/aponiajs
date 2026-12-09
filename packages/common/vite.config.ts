@@ -7,7 +7,11 @@ export default defineConfig({
   },
   pack: {
     dts: true,
-    exports: true,
+    exports: {
+      customExports: {
+        ".": { types: "./dist/index.d.mts", default: "./dist/index.mjs" },
+      },
+    },
   },
   lint: {
     options: {

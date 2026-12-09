@@ -17,9 +17,19 @@ export default defineConfig({
     // other packages' sources and writes a `.d.ts` beside every file it finds.
     tsconfig: "tsconfig.build.json",
     dts: true,
-    exports: true,
+    exports: {
+      customExports: {
+        ".": { types: "./dist/index.d.mts", default: "./dist/index.mjs" },
+      },
+    },
     deps: {
-      neverBundle: ["@aponiajs/common", "@aponiajs/platform-elysia", "elysia"],
+      neverBundle: [
+        "@aponiajs/cli",
+        "@aponiajs/common",
+        "@aponiajs/core",
+        "@aponiajs/platform-elysia",
+        "elysia",
+      ],
     },
   },
   lint: {

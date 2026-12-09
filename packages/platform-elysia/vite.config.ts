@@ -16,7 +16,12 @@ export default defineConfig({
     },
     tsconfig: "tsconfig.build.json",
     dts: true,
-    exports: true,
+    exports: {
+      customExports: {
+        ".": { types: "./dist/index.d.mts", default: "./dist/index.mjs" },
+        "./register": { types: "./dist/register.d.mts", default: "./dist/register.mjs" },
+      },
+    },
     deps: {
       neverBundle: ["@aponiajs/common", "@aponiajs/core", "bun", "elysia"],
     },

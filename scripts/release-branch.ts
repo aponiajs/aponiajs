@@ -1,6 +1,7 @@
 import { resolveDistribution, type DistributionTag } from "./distribution-tag.ts";
 
 export const releaseBranchTags = Object.freeze({
+  tanya: "latest",
   main: "latest",
   "release/alpha": "alpha",
   "release/beta": "beta",

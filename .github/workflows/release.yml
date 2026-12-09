@@ -3,6 +3,7 @@ name: Release and publish
 on:
   push:
     branches:
+      - tanya
       - main
       - release/alpha
       - release/beta

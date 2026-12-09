@@ -27,8 +27,12 @@
     "llms.txt"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
-    ".": "./dist/index.mjs",
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -47,6 +51,7 @@
   },
   "devDependencies": {
     "@aponiajs/cli": "workspace:*",
+    "@aponiajs/core": "workspace:*",
     "@aponiajs/platform-elysia": "workspace:*",
     "@aponiajs/platform-h3": "workspace:*",
     "@aponiajs/platform-hono": "workspace:*",
