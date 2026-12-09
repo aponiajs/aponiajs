@@ -1,6 +1,13 @@
-import { Module, defineConfiguration, type ConfigurationToken } from "@aponiajs/common";
-import { AponiaFactory } from "@aponiajs/platform-elysia";
-import type { CanActivate, DynamicModule, Token } from "@aponiajs/common";
+import { Injectable, Module, defineConfiguration, type ConfigurationToken } from "@aponiajs/common";
+import { AponiaFactory, httpErrors } from "@aponiajs/platform-elysia";
+import type {
+  ArgumentsHost,
+  CanActivate,
+  DynamicModule,
+  ExceptionFilter,
+  Interceptor,
+  Token,
+} from "@aponiajs/common";
 import { z } from "zod";
 import { GraphQLModule } from "../src/index.ts";
 import type {
@@ -26,11 +33,14 @@ type Expect<TAssertion extends true> = TAssertion;
  * GraphQLModuleOptions` lists every field a registration accepts — the
  * configuration that carries the path, the `imports` and `inject` the factory
  * resolves, the `useFactory` that builds the schema from them, the `guards`
- * the endpoint runs before Yoga, and the `source` and `key` the other plugin
- * packages carry. `keyof GraphQLConfiguration` is the one field the endpoint
- * is declared from, because the wrapped plugin's own `path` and yoga's
- * `graphqlEndpoint` have no field here: the module sets both from this one
- * value, which is what makes a non-default endpoint answer.
+ * the endpoint runs before Yoga, the `interceptors` it runs around Yoga and
+ * the `filters` that answer a failure of the execution, the `introspection`
+ * and `graphiql` switches with the `production` flag their defaults read, and
+ * the `source` and `key` the other plugin packages carry. `keyof
+ * GraphQLConfiguration` is the one field the endpoint is declared from, because
+ * the wrapped plugin's own `path` and yoga's `graphqlEndpoint` have no field
+ * here: the module sets both from this one value, which is what makes a
+ * non-default endpoint answer.
  *
  * `GraphQLSchemaOptions` is the wrapped plugin's own config with those two
  * fields removed — derived from the dependency rather than restated, so a
@@ -41,13 +51,29 @@ type GraphQLContractAssertions = [
   Expect<
     Equals<
       keyof GraphQLModuleOptions,
-      "configuration" | "imports" | "inject" | "useFactory" | "guards" | "source" | "key"
+      | "configuration"
+      | "imports"
+      | "inject"
+      | "useFactory"
+      | "guards"
+      | "interceptors"
+      | "filters"
+      | "introspection"
+      | "graphiql"
+      | "production"
+      | "source"
+      | "key"
     >
   >,
   Expect<Equals<GraphQLModuleOptions["configuration"], ConfigurationToken<GraphQLConfiguration>>>,
   Expect<Equals<GraphQLModuleOptions["source"], Readonly<Record<string, unknown>> | undefined>>,
   Expect<Equals<GraphQLModuleOptions["key"], string | undefined>>,
   Expect<Equals<GraphQLModuleOptions["guards"], readonly Token<CanActivate>[] | undefined>>,
+  Expect<Equals<GraphQLModuleOptions["interceptors"], readonly Token<Interceptor>[] | undefined>>,
+  Expect<Equals<GraphQLModuleOptions["filters"], readonly Token<ExceptionFilter>[] | undefined>>,
+  Expect<Equals<GraphQLModuleOptions["introspection"], boolean | undefined>>,
+  Expect<Equals<GraphQLModuleOptions["graphiql"], boolean | undefined>>,
+  Expect<Equals<GraphQLModuleOptions["production"], boolean | undefined>>,
   Expect<Equals<keyof GraphQLConfiguration, "path">>,
   Expect<Equals<GraphQLConfiguration["path"], string>>,
   Expect<Equals<Extract<keyof GraphQLSchemaOptions, "path">, never>>,
@@ -73,7 +99,7 @@ type GraphQLBarrelAssertions = [
 ];
 
 const assertion: GraphQLContractAssertions = Array.from(
-  { length: 11 },
+  { length: 16 },
   () => true,
 ) as GraphQLContractAssertions;
 
@@ -91,7 +117,7 @@ const typeDefs = `type Query { hello: String }`;
 const resolvers = { Query: { hello: (): string => "world" } };
 
 test("keeps the contract assertions referenced", () => {
-  expect(assertion).toHaveLength(11);
+  expect(assertion).toHaveLength(16);
 });
 
 test("answers a query at the default path", async () => {
@@ -152,6 +178,210 @@ test("answers a non-default path the configuration declared", async () => {
     expect(
       (await application.handle(new Request("http://localhost/graphql?query={hello}"))).status,
     ).toBe(404);
+  } finally {
+    await application.close();
+  }
+});
+
+test("does not serve GraphiQL in production, and serves it outside production", async () => {
+  const productionConfig = pathOf("conformance.production");
+
+  @Module({
+    imports: [
+      GraphQLModule.register({
+        configuration: productionConfig,
+        source: {},
+        production: true,
+        useFactory: () => ({ typeDefs, resolvers }),
+      }),
+    ],
+  })
+  class ProductionModule {}
+
+  const production = await AponiaFactory.create(ProductionModule, { logger: false });
+
+  try {
+    // The body is left to the Bun lane: under Node yoga streams its answer
+    // where the `Response` body helpers report `"[object Response]"`, so this
+    // lane pins the status — 406 is yoga declining the explorer.
+    expect(
+      (
+        await production.handle(
+          new Request("http://localhost/graphql", { headers: { accept: "text/html" } }),
+        )
+      ).status,
+    ).toBe(406);
+  } finally {
+    await production.close();
+  }
+
+  const developmentConfig = pathOf("conformance.development");
+
+  @Module({
+    imports: [
+      GraphQLModule.register({
+        configuration: developmentConfig,
+        source: {},
+        production: false,
+        useFactory: () => ({ typeDefs, resolvers }),
+      }),
+    ],
+  })
+  class DevelopmentModule {}
+
+  const development = await AponiaFactory.create(DevelopmentModule, { logger: false });
+
+  try {
+    expect(
+      (
+        await development.handle(
+          new Request("http://localhost/graphql", { headers: { accept: "text/html" } }),
+        )
+      ).status,
+    ).toBe(200);
+  } finally {
+    await development.close();
+  }
+});
+
+test("answers a declared interceptor's thrown HttpError with that error's status", async () => {
+  @Injectable()
+  class ThrowingInterceptor implements Interceptor {
+    interceptBefore(): void {
+      throw httpErrors.unauthorized("No token.");
+    }
+  }
+
+  @Module({ providers: [ThrowingInterceptor], exports: [ThrowingInterceptor] })
+  class InterceptorModule {}
+
+  const GraphQLConfig = pathOf("conformance.interceptor-error");
+
+  @Module({
+    imports: [
+      InterceptorModule,
+      GraphQLModule.register({
+        configuration: GraphQLConfig,
+        source: {},
+        imports: [InterceptorModule],
+        interceptors: [ThrowingInterceptor],
+        useFactory: () => ({ typeDefs, resolvers }),
+      }),
+    ],
+  })
+  class ConformanceModule {}
+
+  const application = await AponiaFactory.create(ConformanceModule, { logger: false });
+
+  try {
+    const response = await application.handle(
+      new Request("http://localhost/graphql", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ query: "{ hello }" }),
+      }),
+    );
+
+    expect(response.status).toBe(401);
+  } finally {
+    await application.close();
+  }
+});
+
+test("answers 500 when a declared interceptor throws a non-Http error no filter answers", async () => {
+  @Injectable()
+  class ThrowingInterceptor implements Interceptor {
+    interceptBefore(): void {
+      throw new Error("the execution failed");
+    }
+  }
+
+  @Module({ providers: [ThrowingInterceptor], exports: [ThrowingInterceptor] })
+  class InterceptorModule {}
+
+  const GraphQLConfig = pathOf("conformance.interceptor-failure");
+
+  @Module({
+    imports: [
+      InterceptorModule,
+      GraphQLModule.register({
+        configuration: GraphQLConfig,
+        source: {},
+        imports: [InterceptorModule],
+        interceptors: [ThrowingInterceptor],
+        useFactory: () => ({ typeDefs, resolvers }),
+      }),
+    ],
+  })
+  class ConformanceModule {}
+
+  const application = await AponiaFactory.create(ConformanceModule, { logger: false });
+
+  try {
+    const response = await application.handle(
+      new Request("http://localhost/graphql", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ query: "{ hello }" }),
+      }),
+    );
+
+    expect(response.status).toBe(500);
+  } finally {
+    await application.close();
+  }
+});
+
+test("answers a declared filter's conversion of a thrown HttpError", async () => {
+  @Injectable()
+  class ThrowingInterceptor implements Interceptor {
+    interceptBefore(): void {
+      throw httpErrors.unauthorized("No token.");
+    }
+  }
+
+  @Injectable()
+  class ConvertingFilter implements ExceptionFilter {
+    catch(_exception: unknown, _host: ArgumentsHost): Response {
+      return new Response("filtered", { status: 503 });
+    }
+  }
+
+  @Module({
+    providers: [ThrowingInterceptor, ConvertingFilter],
+    exports: [ThrowingInterceptor, ConvertingFilter],
+  })
+  class EnhancerModule {}
+
+  const GraphQLConfig = pathOf("conformance.filter");
+
+  @Module({
+    imports: [
+      EnhancerModule,
+      GraphQLModule.register({
+        configuration: GraphQLConfig,
+        source: {},
+        imports: [EnhancerModule],
+        interceptors: [ThrowingInterceptor],
+        filters: [ConvertingFilter],
+        useFactory: () => ({ typeDefs, resolvers }),
+      }),
+    ],
+  })
+  class ConformanceModule {}
+
+  const application = await AponiaFactory.create(ConformanceModule, { logger: false });
+
+  try {
+    const response = await application.handle(
+      new Request("http://localhost/graphql", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ query: "{ hello }" }),
+      }),
+    );
+
+    expect(response.status).toBe(503);
   } finally {
     await application.close();
   }

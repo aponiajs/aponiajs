@@ -3,6 +3,8 @@ import {
   dynamicModule,
   type CanActivate,
   type DynamicModule,
+  type ExceptionFilter,
+  type Interceptor,
   type ModuleImport,
   type Token,
   type TokenMap,
@@ -41,11 +43,17 @@ const GRAPHQL_POLICY = createToken<HttpPolicy>("aponia.graphql.policy");
  * ```
  *
  * The endpoint is a neutral `HttpPolicy`: it answers the declared path before
- * routing on every platform, so **no interceptor or exception filter reaches
- * it**, and a controller that declares the same `(method, path)` silently
- * shadows it without raising `DUPLICATE_ROUTE`. Guards reach it only when the
- * registration declares them in `guards`: a declared guard runs before Yoga,
- * and an endpoint with no `guards` answers unguarded. The README states both.
+ * routing on every platform, so a controller that declares the same
+ * `(method, path)` silently shadows it without raising `DUPLICATE_ROUTE`.
+ * Enhancers reach it only when the registration declares them: a guard listed
+ * in `guards` runs before Yoga, an interceptor listed in `interceptors` runs
+ * around it, and a filter listed in `filters` answers a failure of the
+ * execution itself. An endpoint with none declared answers unguarded and
+ * unfiltered. The README states the whole contract.
+ *
+ * Introspection and GraphiQL are enabled unless the application is running in
+ * production, where both are disabled; an explicit `introspection` or
+ * `graphiql` option overrides the production default either way.
  *
  * `aponia build` cannot read a registration: it lowers a module only when every
  * `imports` entry names an entry that resolves to a `@Module()` class in the
@@ -86,7 +94,20 @@ export class GraphQLModule {
   static forRoot<const TDependencies extends readonly Token<unknown>[] = readonly []>(
     options: GraphQLModuleOptions<TDependencies>,
   ): DynamicModule {
-    const { configuration, source, key, imports, inject, useFactory, guards } = options;
+    const {
+      configuration,
+      source,
+      key,
+      imports,
+      inject,
+      useFactory,
+      guards,
+      interceptors,
+      filters,
+      introspection,
+      graphiql,
+      production,
+    } = options;
 
     // The framework's own seam for a policy built from an injected value. The
     // factory injects the configuration first, so a value the schema refuses
@@ -96,12 +117,14 @@ export class GraphQLModule {
     // infect the seam's tuple inference with a union, so it is settled here:
     // the seam then infers one tuple, and the factory below destructures it.
     const injected = (inject ?? []) as TDependencies;
-    // The guards are appended after the factory's own dependencies, so the
-    // factory splits its arguments at the length of `injected`: the tail is
-    // the resolved guard instances. A guard token no module provides fails
-    // the boot with `MISSING_PROVIDER` rather than leaving the endpoint
-    // unguarded.
+    // The guards, interceptors, and filters are appended after the factory's
+    // own dependencies, in that order, so the factory splits its arguments at
+    // the length of `injected`: the tail is the resolved enhancer instances.
+    // A token no module provides fails the boot with `MISSING_PROVIDER`
+    // rather than leaving the endpoint without the enhancer.
     const guardTokens = Object.freeze([...(guards ?? [])]) as readonly Token<unknown>[];
+    const interceptorTokens = Object.freeze([...(interceptors ?? [])]) as readonly Token<unknown>[];
+    const filterTokens = Object.freeze([...(filters ?? [])]) as readonly Token<unknown>[];
 
     return dynamicModule({
       module: GraphQLModule,
@@ -115,15 +138,29 @@ export class GraphQLModule {
         provideConfiguration(configuration, source === undefined ? undefined : { source }),
         provideFactory(
           GRAPHQL_POLICY,
-          [configuration, ...injected, ...guardTokens],
-          (value: GraphQLConfiguration, ...dependencies: unknown[]) =>
+          [configuration, ...injected, ...guardTokens, ...interceptorTokens, ...filterTokens],
+          (value: GraphQLConfiguration, ...dependencies: unknown[]) => {
+            const enhancers = dependencies.slice(injected.length);
             // The schema is built here rather than at `forRoot`, so the resolvers
             // it returns can close over the providers the application injected.
-            buildGraphQLPolicy(
+            return buildGraphQLPolicy(
               readGraphQLMount(value, configuration),
               useFactory(...(dependencies.slice(0, injected.length) as TokenMap<TDependencies>)),
-              dependencies.slice(injected.length) as readonly CanActivate[],
-            ),
+              {
+                guards: enhancers.slice(0, guardTokens.length) as readonly CanActivate[],
+                interceptors: enhancers.slice(
+                  guardTokens.length,
+                  guardTokens.length + interceptorTokens.length,
+                ) as readonly Interceptor[],
+                filters: enhancers.slice(
+                  guardTokens.length + interceptorTokens.length,
+                ) as readonly ExceptionFilter[],
+                production,
+                introspection,
+                graphiql,
+              },
+            );
+          },
         ),
         provideHttpPolicyAsync([GRAPHQL_POLICY], (policy) => policy),
         requirePlatformCapabilities("graphql", ["http", "streaming"]),

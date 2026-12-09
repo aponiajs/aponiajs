@@ -94,10 +94,26 @@ The `HttpPolicy` checks the declared path for every HTTP method before
 controller routing. If a controller shares the path, the policy gets the
 request first and the router raises no `DUPLICATE_ROUTE`. The endpoint requires
 `http` and `streaming`. A platform missing either capability raises
-`UNSUPPORTED_PLATFORM_FEATURE` at boot. Apply endpoint protections through Yoga
-or a policy that runs before the endpoint. Controller guards, interceptors,
-and exception filters run only when the router dispatches to a controller.
-[Platform parity](../platforms/platform-parity.md)
+`UNSUPPORTED_PLATFORM_FEATURE` at boot. Declare a guard, interceptor, or
+exception filter in the registration (`guards`, `interceptors`, `filters`) to
+run it on the endpoint: a declared guard runs before Yoga, a declared
+interceptor runs around it, and a declared filter answers a failure of the
+execution itself. Controller guards, interceptors, and exception filters — and
+global `APP_GUARD`, `APP_INTERCEPTOR`, and `APP_FILTER` registrations — run
+only when the router dispatches to a controller. [Platform parity](../platforms/platform-parity.md)
+
+## Introspection and GraphiQL in production
+
+Introspection and GraphiQL are enabled unless the application is running in
+production, where both are disabled: introspection hands any caller the full
+shape of the API, and GraphiQL is a developer tool that also runs
+introspection queries against the live schema. A disabled introspection query
+is answered with a GraphQL validation error (`GRAPHQL_VALIDATION_FAILED`) and
+no schema data, and a GraphiQL request is declined with `406`. An explicit
+`introspection` or `graphiql` option overrides the production default either
+way, and `production` defaults to `process.env.NODE_ENV === "production"`.
+`__typename` is not introspection and keeps working in production.
+[Package README](../../packages/graphql/README.md)
 
 ## One registration per application
 

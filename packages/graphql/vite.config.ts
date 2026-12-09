@@ -28,6 +28,9 @@ export default defineConfig({
         "@aponiajs/platform-elysia",
         "@elysia/graphql-yoga",
         "elysia",
+        // A peer dependency: the endpoint imports `NoSchemaIntrospectionCustomRule`
+        // from it at runtime, so it must stay external like the other peers.
+        "graphql",
       ],
     },
   },
