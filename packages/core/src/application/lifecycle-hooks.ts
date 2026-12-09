@@ -4,6 +4,8 @@ import type {
   OnApplicationShutdown,
   OnModuleDestroy,
   OnModuleInit,
+  OnPluginDestroy,
+  OnPluginInit,
 } from "@aponiajs/common";
 import { isApplicationEnhancerToken } from "@aponiajs/common";
 import type { AponiaContainer } from "../injector/container.ts";
@@ -16,8 +18,10 @@ import type { ControllerDefinition, ModuleDefinition } from "@aponiajs/common";
  */
 export type LifecycleHookContract =
   | OnModuleInit
+  | OnPluginInit
   | OnApplicationBootstrap
   | OnModuleDestroy
+  | OnPluginDestroy
   | BeforeApplicationShutdown
   | OnApplicationShutdown;
 
@@ -29,11 +33,11 @@ export type LifecycleHookContract =
 export type LifecycleCall = (signal?: string) => void | Promise<void>;
 
 /**
- * The member names the five contracts contribute, gathered member by member.
+ * The member names the seven contracts contribute, gathered member by member.
  *
  * `keyof` a union is the intersection of its members' keys, and no two of the
- * five contracts share a member name, so `keyof LifecycleHookContract` alone is
- * `never`. Distributing over the union is what yields the five names, and it
+ * seven contracts share a member name, so `keyof LifecycleHookContract` alone is
+ * `never`. Distributing over the union is what yields the seven names, and it
  * keeps them derived from the contracts rather than restated beside them, so a
  * renamed or removed contract member fails `bun run check` at every call site.
  */

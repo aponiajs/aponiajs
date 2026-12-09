@@ -29,6 +29,9 @@ export interface AsyncPluginModuleOptions<
 /**
  * A module import that carries the native plugin it installs, so the plugin is
  * both mountable and usable as a context type without a separate reference.
+ *
+ * Its `plugin` is the native plugin value, not plugin metadata: metadata
+ * travels under `pluginMetadata`, so the two never share a key.
  */
 export interface PluginImport<TPlugin extends AnyElysia> extends DynamicModule {
   readonly imports: readonly [];

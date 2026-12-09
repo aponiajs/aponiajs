@@ -1,6 +1,7 @@
 import type { ForwardReference } from "./forward-ref.interface.ts";
 import type { ModuleDefinition } from "./module.interface.ts";
 import type { NestProvider, Provider, ProviderScope } from "./provider.interface.ts";
+import type { PluginMetadata } from "../platform/plugin.interface.ts";
 import type { RouteSchema } from "./route-schema.interface.ts";
 import type { ClassToken, Token } from "./token.interface.ts";
 
@@ -34,6 +35,13 @@ export type ModuleProvider = ClassToken<unknown> | Provider | NestProvider;
 export interface ModuleMetadata {
   /** Whether exported providers are visible globally without explicit imports. */
   readonly global?: boolean;
+  /**
+   * The plugin metadata this module declares, when the module is a plugin.
+   *
+   * The lowering carries it onto the module definition, so the graph, the
+   * inspection, and the plugin registry all read the same declaration.
+   */
+  readonly pluginMetadata?: PluginMetadata;
   /** The already-lowered or to-be-lowered modules this module resolves against. */
   readonly imports?: readonly ModuleImport[];
   /** The controller classes this module mounts. */

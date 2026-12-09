@@ -17,6 +17,7 @@ import {
   type Interceptor,
   type OnApplicationShutdown,
   type OnModuleDestroy,
+  type OnPluginDestroy,
 } from "@aponiajs/common";
 import { createBootstrapFactory } from "./application/bootstrap.ts";
 import { fakeHost } from "../test/fixtures/fake-host.ts";
@@ -42,7 +43,11 @@ class ShutdownSignal implements BeforeApplicationShutdown {
 }
 
 @Injectable()
-class Teardown implements OnModuleDestroy, OnApplicationShutdown {
+class Teardown implements OnPluginDestroy, OnModuleDestroy, OnApplicationShutdown {
+  onPluginDestroy(): void {
+    order.push("plugin-destroy");
+  }
+
   onModuleDestroy(): void {
     order.push("destroy");
   }
@@ -111,7 +116,7 @@ describe("the platform boot", () => {
     const application = await factory.create(GuardedModule);
     await application.close();
 
-    expect(order).toEqual(["before:none", "destroy", "shutdown"]);
+    expect(order).toEqual(["before:none", "plugin-destroy", "destroy", "shutdown"]);
   });
 
   test("accepts a global enhancer declared as an instance or a list", async () => {

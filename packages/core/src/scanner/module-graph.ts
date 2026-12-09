@@ -95,6 +95,9 @@ export class ModuleGraph {
         this.modules.map((module) =>
           Object.freeze({
             id: module.id,
+            ...(module.pluginMetadata === undefined
+              ? {}
+              : { pluginMetadata: module.pluginMetadata }),
             imports: Object.freeze(module.imports.map((item) => resolveForwardRef(item).id)),
             controllers: Object.freeze(
               module.controllers.map((controller) => getTokenName(controller.token)),

@@ -30,6 +30,7 @@ import type {
 import { isModuleDefinition } from "./module-definition.ts";
 import { resolveModuleImports } from "./module-import.resolver.ts";
 import { isThenableModuleImport } from "./module-thenable.ts";
+import { freezePluginMetadata, getClassPluginMetadata } from "../platform/plugin.ts";
 
 /** The kind a module lowered without a platform's own controller compiler states. */
 export const HttpControllerKind = "aponia.http-controller";
@@ -188,11 +189,15 @@ function compileModuleImports(
       const directImports = imports.filter(
         (entry): entry is ModuleDefinition => !isForwardRef(entry),
       );
+      // The declaration wins; a class `definePluginModule` stamped carries the
+      // same metadata when the declaration states none.
+      const plugin = metadata.pluginMetadata ?? getClassPluginMetadata(moduleClass);
       const definition: ModuleDefinition = Object.freeze({
         id: moduleClass.name,
         moduleIdentity: moduleIdentity(moduleClass),
         moduleClass,
         ...(isGlobal ? { global: true } : {}),
+        ...(plugin === undefined ? {} : { pluginMetadata: freezePluginMetadata(plugin) }),
         imports,
         controllers: Object.freeze((metadata.controllers ?? []).map(compileController(options))),
         providers: Object.freeze((metadata.providers ?? []).map(compileProvider)),
@@ -226,11 +231,13 @@ function compileModuleImports(
       const directImports = imports.filter(
         (entry): entry is ModuleDefinition => !isForwardRef(entry),
       );
+      const plugin = mergedMetadata.pluginMetadata;
       const definition: ModuleDefinition = Object.freeze({
         id: dynamicModule.id,
         instanceId: dynamicModule.instanceId,
         moduleClass: dynamicModule.module,
         ...(isGlobal ? { global: true } : {}),
+        ...(plugin === undefined ? {} : { pluginMetadata: freezePluginMetadata(plugin) }),
         imports,
         controllers: Object.freeze(
           (mergedMetadata.controllers ?? []).map(compileController(options)),
@@ -308,8 +315,15 @@ function mergeModuleMetadata(
   dynamicModule: DynamicModule,
 ): ModuleMetadata {
   const global = dynamicModule.global ?? metadata.global;
+  // The registration wins; a class `definePluginModule` stamped is the
+  // fallback for a registration that states none. The compiler freezes the
+  // metadata again below, so the merged copy is not shared with the caller.
+  // `definePlugin` carries the native plugin value under `plugin`, a
+  // different key from this metadata, so it never reaches the graph here.
+  const plugin = dynamicModule.pluginMetadata ?? metadata.pluginMetadata;
   return Object.freeze({
     ...(global === undefined ? {} : { global }),
+    ...(plugin === undefined ? {} : { pluginMetadata: plugin }),
     imports: Object.freeze([...(metadata.imports ?? []), ...(dynamicModule.imports ?? [])]),
     controllers: Object.freeze([
       ...(metadata.controllers ?? []),

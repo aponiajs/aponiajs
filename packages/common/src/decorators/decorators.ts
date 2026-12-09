@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import type { ForwardReference } from "../interfaces/forward-ref.interface.ts";
 import { isRouteResponseSchemaMap } from "../routing/route-schema.ts";
+import { freezePluginMetadata } from "../platform/plugin.ts";
 import type { RouteSchema } from "../interfaces/route-schema.interface.ts";
 import { optionalDependency } from "../tokens/token.ts";
 import type { ClassToken, InjectionDependency, Token } from "../interfaces/token.interface.ts";
@@ -46,6 +47,9 @@ export function Module(metadata: ModuleMetadata): ClassDecorator {
     providers: Object.freeze([...(metadata.providers ?? [])]),
     exports: Object.freeze([...(metadata.exports ?? [])]),
     ...(metadata.global === undefined ? {} : { global: metadata.global }),
+    ...(metadata.pluginMetadata === undefined
+      ? {}
+      : { pluginMetadata: freezePluginMetadata(metadata.pluginMetadata) }),
   });
 
   return (target) => {

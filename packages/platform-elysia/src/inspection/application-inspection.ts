@@ -118,6 +118,7 @@ function inspectModule(module: ModuleDefinition): AponiaModuleInspection {
   return Object.freeze({
     id: module.id,
     instanceId: module.instanceId === undefined ? undefined : String(module.instanceId),
+    ...(module.pluginMetadata === undefined ? {} : { pluginMetadata: module.pluginMetadata }),
     imports: Object.freeze(module.imports.map((imported) => resolveForwardRef(imported).id)),
     controllers: Object.freeze(
       controllers(module).map((controller) => getTokenName(controller.token)),

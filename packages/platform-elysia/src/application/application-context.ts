@@ -90,6 +90,9 @@ export class AponiaApplicationContext {
     for (const call of collectLifecycleCalls(container, "onModuleInit", false)) {
       await call();
     }
+    for (const call of collectLifecycleCalls(container, "onPluginInit", false)) {
+      await call();
+    }
     for (const call of collectLifecycleCalls(container, "onApplicationBootstrap", false)) {
       await call();
     }
@@ -160,6 +163,13 @@ export class AponiaApplicationContext {
       }),
       this.#logger,
       signal,
+    );
+    await runShutdownHooks(
+      collectLifecycleCalls(this.#container, "onPluginDestroy", {
+        includeControllers: false,
+        reverseModules: true,
+      }),
+      this.#logger,
     );
     await runShutdownHooks(
       collectLifecycleCalls(this.#container, "onModuleDestroy", {

@@ -1,4 +1,4 @@
-import { Inject, Injectable, ModuleRef, type OnModuleInit } from "@aponiajs/common";
+import { DiscoveryService, Injectable, type OnModuleInit } from "@aponiajs/common";
 import { CommandBus } from "./buses/command-bus.service.ts";
 import { EventBus } from "./buses/event-bus.service.ts";
 import { QueryBus } from "./buses/query-bus.service.ts";
@@ -19,71 +19,69 @@ import type {
 /**
  * Discovers `@CommandHandler`, `@QueryHandler`, `@EventsHandler`, and `@Saga`
  * providers registered in the container and wires them to the buses on module init.
+ *
+ * Resolution runs through `DiscoveryService`, the one seam that resolves
+ * decorator registries through the container; the registries stay the
+ * decorators' own. A handler the boot does not provide is skipped; a handler
+ * that fails while the container constructs it fails the boot rather than
+ * disappearing silently.
  */
 @Injectable()
 export class CqrsExplorer implements OnModuleInit {
-  readonly #moduleRef: ModuleRef;
+  readonly #discovery: DiscoveryService;
   readonly #commandBus: CommandBus;
   readonly #queryBus: QueryBus;
   readonly #eventBus: EventBus;
 
   constructor(
-    @Inject(ModuleRef) moduleRef: ModuleRef,
+    discovery: DiscoveryService,
     commandBus: CommandBus,
     queryBus: QueryBus,
     eventBus: EventBus,
   ) {
-    this.#moduleRef = moduleRef;
+    this.#discovery = discovery;
     this.#commandBus = commandBus;
     this.#queryBus = queryBus;
     this.#eventBus = eventBus;
   }
 
   onModuleInit(): void {
-    for (const [handlerClass, commandClass] of getRegisteredCommandHandlers()) {
-      const instance = this.#resolveOptional<ICommandHandler<ICommand, unknown>>(handlerClass);
-      if (instance !== undefined) {
-        this.#commandBus.registerHandler(commandClass, instance);
+    for (const { instance, meta: commandClass } of this.#discovery.providersWithMeta(
+      getRegisteredCommandHandlers(),
+    )) {
+      this.#commandBus.registerHandler(
+        commandClass,
+        instance as ICommandHandler<ICommand, unknown>,
+      );
+    }
+
+    for (const { instance, meta: queryClass } of this.#discovery.providersWithMeta(
+      getRegisteredQueryHandlers(),
+    )) {
+      this.#queryBus.registerHandler(queryClass, instance as IQueryHandler<IQuery, unknown>);
+    }
+
+    for (const { instance, meta: eventClasses } of this.#discovery.providersWithMeta(
+      getRegisteredEventsHandlers(),
+    )) {
+      const handler = instance as IEventHandler<IEvent>;
+      for (const eventClass of eventClasses) {
+        this.#eventBus.registerHandler(eventClass, handler);
       }
     }
 
-    for (const [handlerClass, queryClass] of getRegisteredQueryHandlers()) {
-      const instance = this.#resolveOptional<IQueryHandler<IQuery, unknown>>(handlerClass);
-      if (instance !== undefined) {
-        this.#queryBus.registerHandler(queryClass, instance);
-      }
-    }
-
-    for (const [handlerClass, eventClasses] of getRegisteredEventsHandlers()) {
-      const instance = this.#resolveOptional<IEventHandler<IEvent>>(handlerClass);
-      if (instance !== undefined) {
-        for (const eventClass of eventClasses) {
-          this.#eventBus.registerHandler(eventClass, instance);
-        }
-      }
-    }
-
-    for (const [sagaClass, propertyKeys] of getRegisteredSagas()) {
-      const instance = this.#resolveOptional<Record<string | symbol, unknown>>(sagaClass);
-      if (instance === undefined) {
-        continue;
-      }
+    for (const { instance, meta: propertyKeys } of this.#discovery.providersWithMeta(
+      getRegisteredSagas(),
+    )) {
+      const saga = instance as Record<string | symbol, unknown>;
       for (const key of propertyKeys) {
-        const method = instance[key];
+        const method = saga[key];
         if (typeof method === "function") {
           this.#eventBus.registerSaga((events) =>
-            (method as ISaga<IEvent, ICommand>).call(instance, events),
+            (method as ISaga<IEvent, ICommand>).call(saga, events),
           );
         }
       }
-    }
-  }
-
-  #resolveOptional<T>(token: Parameters<ModuleRef["get"]>[0]): T | undefined {
-    try {
-      return this.#moduleRef.get(token, { strict: false }) as T;
-    } catch {
-      return undefined;
     }
   }
 }

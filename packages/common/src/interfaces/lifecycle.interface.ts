@@ -1,5 +1,5 @@
 /**
- * The five moments an application can hook, in the order a boot reaches them.
+ * The seven moments an application can hook, in the order a boot reaches them.
  *
  * A hook is a method on a provider instance, and the platform reads it from
  * there rather than from metadata or a descriptor field — the same way an
@@ -25,6 +25,16 @@ export interface OnModuleInit {
   onModuleInit(): void | Promise<void>;
 }
 
+/**
+ * Runs once, after its module's `onModuleInit` hooks and before
+ * `onApplicationBootstrap`. A plugin's start work belongs here rather than in
+ * `onModuleInit`: its host module must be resolved first, and the application
+ * must not be listening yet.
+ */
+export interface OnPluginInit {
+  onPluginInit(): void | Promise<void>;
+}
+
 /** Runs once, after every module is initialized and every route and gateway is mounted. */
 export interface OnApplicationBootstrap {
   onApplicationBootstrap(): void | Promise<void>;
@@ -33,6 +43,15 @@ export interface OnApplicationBootstrap {
 /** Runs while the application is stopping, before the server stops. */
 export interface BeforeApplicationShutdown {
   beforeApplicationShutdown(signal?: string): void | Promise<void>;
+}
+
+/**
+ * Runs while the application is stopping, after the server has stopped and
+ * before `onModuleDestroy`. A plugin stops before the modules that host it,
+ * so its teardown never runs against a module already destroyed.
+ */
+export interface OnPluginDestroy {
+  onPluginDestroy(): void | Promise<void>;
 }
 
 /** Runs while the application is stopping, after the server has stopped. */

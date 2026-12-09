@@ -140,6 +140,7 @@ export class AponiaFactory {
           logger,
           signal,
         );
+        await runShutdownHooks(collectLifecycleCalls(container, "onPluginDestroy", hooks), logger);
         await runShutdownHooks(collectLifecycleCalls(container, "onModuleDestroy", hooks), logger);
         await runShutdownHooks(
           collectLifecycleCalls(container, "onApplicationShutdown", hooks),
