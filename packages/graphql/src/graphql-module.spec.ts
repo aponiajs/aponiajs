@@ -9,6 +9,7 @@ import {
   defineConfiguration,
   type AponiaErrorCode,
   type CanActivate,
+  type ExecutionContext,
 } from "@aponiajs/common";
 import { AponiaFactory, httpErrors, inspectAponiaApplication } from "@aponiajs/platform-elysia";
 import { GraphQLObjectType, GraphQLSchema, GraphQLString } from "graphql";
@@ -262,6 +263,222 @@ test("keeps a guard off the endpoint while the guard still refuses its own contr
   } finally {
     await application.close();
   }
+});
+
+test("refuses the endpoint with 403 Problem Details when a declared guard refuses", async (): Promise<void> => {
+  @Injectable()
+  class RefusingGuard implements CanActivate {
+    canActivate(): boolean {
+      return false;
+    }
+  }
+
+  @Module({ providers: [RefusingGuard], exports: [RefusingGuard] })
+  class GuardModule {}
+
+  const GraphQLConfig = pathOf("guarded-endpoint");
+
+  @Module({
+    imports: [
+      GuardModule,
+      GraphQLModule.register({
+        configuration: GraphQLConfig,
+        source: {},
+        imports: [GuardModule],
+        guards: [RefusingGuard],
+        useFactory: () => ({ typeDefs, resolvers }),
+      }),
+    ],
+  })
+  class AppModule {}
+
+  const application = await AponiaFactory.create(AppModule, { logger: false });
+
+  try {
+    const refused = await application.handle(
+      new Request("http://localhost/graphql", queryBody("{hello}")),
+    );
+
+    expect(refused.status).toBe(403);
+    expect(refused.headers.get("content-type")).toContain("application/problem+json");
+    expect((await refused.json()).status).toBe(403);
+  } finally {
+    await application.close();
+  }
+});
+
+test("refuses the endpoint when a declared guard returns undefined instead of false", async (): Promise<void> => {
+  @Injectable()
+  class UndefinedGuard implements CanActivate {
+    // The declared contract promises a boolean; the cast is the test's
+    // point — a guard that returns a falsy value at runtime is refused even
+    // though its type promises otherwise.
+    canActivate(): boolean {
+      return undefined as unknown as boolean;
+    }
+  }
+
+  @Module({ providers: [UndefinedGuard], exports: [UndefinedGuard] })
+  class GuardModule {}
+
+  const GraphQLConfig = pathOf("guarded-undefined");
+
+  @Module({
+    imports: [
+      GuardModule,
+      GraphQLModule.register({
+        configuration: GraphQLConfig,
+        source: {},
+        imports: [GuardModule],
+        guards: [UndefinedGuard],
+        useFactory: () => ({ typeDefs, resolvers }),
+      }),
+    ],
+  })
+  class AppModule {}
+
+  const application = await AponiaFactory.create(AppModule, { logger: false });
+
+  try {
+    const refused = await application.handle(
+      new Request("http://localhost/graphql", queryBody("{hello}")),
+    );
+
+    expect(refused.status).toBe(403);
+    expect(refused.headers.get("content-type")).toContain("application/problem+json");
+  } finally {
+    await application.close();
+  }
+});
+
+test("answers the endpoint when a declared guard allows and passes the user it wrote into the resolver context", async (): Promise<void> => {
+  @Injectable()
+  class UserGuard implements CanActivate {
+    canActivate(context: ExecutionContext): boolean {
+      (context.switchToHttp().getRequest() as { user?: unknown }).user = { id: "u1" };
+      return true;
+    }
+  }
+
+  @Module({ providers: [UserGuard], exports: [UserGuard] })
+  class GuardModule {}
+
+  const GraphQLConfig = pathOf("guarded-user");
+  const whoTypeDefs = `type Query { hello: String, who: String }`;
+
+  @Module({
+    imports: [
+      GuardModule,
+      GraphQLModule.register({
+        configuration: GraphQLConfig,
+        source: {},
+        imports: [GuardModule],
+        guards: [UserGuard],
+        useFactory: () => ({
+          typeDefs: whoTypeDefs,
+          resolvers: {
+            Query: {
+              hello: (): string => "world",
+              who: (
+                _parent: unknown,
+                _args: unknown,
+                context: { readonly user?: { readonly id?: string } },
+              ): string => context.user?.id ?? "anonymous",
+            },
+          },
+        }),
+      }),
+    ],
+  })
+  class AppModule {}
+
+  const application = await AponiaFactory.create(AppModule, { logger: false });
+
+  try {
+    const response = await application.handle(
+      new Request("http://localhost/graphql", queryBody("{hello who}")),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ data: { hello: "world", who: "u1" } });
+  } finally {
+    await application.close();
+  }
+});
+
+test("answers a declared guard's thrown HttpError with that error's response", async (): Promise<void> => {
+  @Injectable()
+  class UnauthorizedGuard implements CanActivate {
+    canActivate(): boolean {
+      throw httpErrors.unauthorized("No token.");
+    }
+  }
+
+  @Module({ providers: [UnauthorizedGuard], exports: [UnauthorizedGuard] })
+  class GuardModule {}
+
+  const GraphQLConfig = pathOf("guarded-unauthorized");
+
+  @Module({
+    imports: [
+      GuardModule,
+      GraphQLModule.register({
+        configuration: GraphQLConfig,
+        source: {},
+        imports: [GuardModule],
+        guards: [UnauthorizedGuard],
+        useFactory: () => ({ typeDefs, resolvers }),
+      }),
+    ],
+  })
+  class AppModule {}
+
+  const application = await AponiaFactory.create(AppModule, { logger: false });
+
+  try {
+    const refused = await application.handle(
+      new Request("http://localhost/graphql", queryBody("{hello}")),
+    );
+
+    expect(refused.status).toBe(401);
+    expect(refused.headers.get("content-type")).toContain("application/problem+json");
+  } finally {
+    await application.close();
+  }
+});
+
+test("fails the boot when a declared guard token no module provides", async (): Promise<void> => {
+  @Injectable()
+  class UnprovidedGuard implements CanActivate {
+    canActivate(): boolean {
+      return true;
+    }
+  }
+
+  const GraphQLConfig = pathOf("guard-missing");
+
+  @Module({
+    imports: [
+      GraphQLModule.register({
+        configuration: GraphQLConfig,
+        source: {},
+        guards: [UnprovidedGuard],
+        useFactory: () => ({ typeDefs, resolvers }),
+      }),
+    ],
+  })
+  class AppModule {}
+
+  let failure: unknown;
+
+  try {
+    await AponiaFactory.create(AppModule, { logger: false });
+  } catch (error) {
+    failure = error;
+  }
+
+  expect(failure).toBeInstanceOf(AponiaError);
+  expect(codeOf(failure)).toBe("MISSING_PROVIDER");
 });
 
 test("answers a resolver failure with a GraphQL error rather than a thrown message", async (): Promise<void> => {

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  BadRequestException,
   Controller,
   Get,
   compileSlotValidator,
@@ -170,6 +171,61 @@ describe("fast-path core helpers", () => {
 
     const failHandler = createRouteHandler(makeMount("failRoute", []), { routes: [] });
     expect((await failHandler(ctx)).status).toBe(500);
+  });
+
+  test("createRouteHandler answers a thrown HttpException with its own status and body", async () => {
+    @Controller("fast")
+    class ExceptionController {
+      @Get("bad")
+      badRoute(): never {
+        throw new BadRequestException("name is required");
+      }
+    }
+
+    const instance = new ExceptionController();
+    const mount: MountedRoute = {
+      route: {
+        method: "GET",
+        path: "/bad",
+        propertyKey: "badRoute",
+        parameters: [],
+        declaredParameterCount: 0,
+        pipes: [],
+        enhancers: { guards: [], interceptors: [], filters: [] },
+        schema: undefined,
+        serializer: undefined,
+      },
+      controller: ExceptionController as never,
+      instance,
+      guards: [],
+      interceptors: [],
+      filters: [],
+      pipes: [],
+    };
+    const ctx = {
+      request: new Request("http://localhost/fast/bad"),
+      path: "/fast/bad",
+      body: undefined,
+      query: {},
+      params: {},
+      headers: {},
+      cookie: {},
+      ip: undefined,
+      host: "localhost",
+      store: {},
+      set: { headers: {} },
+      status: (code: number, body?: unknown) => Response.json(body, { status: code }),
+    } as unknown as PlatformRouteContext;
+
+    const handler = createRouteHandler(mount, { routes: [] });
+    const response = await handler(ctx);
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      statusCode: 400,
+      message: "name is required",
+      error: "BadRequestException",
+    });
   });
 
   test("createRouteHandler full-enhancer path decodes body, query, params, headers, and cookie schemas", async () => {

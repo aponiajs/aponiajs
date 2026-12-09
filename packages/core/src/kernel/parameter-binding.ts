@@ -69,6 +69,10 @@ export function compileParameterPlan(
       metadata: Object.freeze({
         type: parameter.kind === "custom" ? "custom" : parameterKindToArgument(parameter.kind),
         data: parameter.property,
+        // The recorded parameter type is what a `ValidationPipe` validates
+        // against; without it the pipe cannot tell a validation model from
+        // an untyped value and passes the parameter through untouched.
+        metatype: parameter.metatype,
       }),
     };
   });

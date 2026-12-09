@@ -8,7 +8,8 @@ import {
 } from "@aponiajs/common";
 import { compileUnrolledGuards, extractForbiddenResponse } from "../enhancers/enhancer-pipeline.ts";
 import { StaticRouteExecutionContext } from "../enhancers/static-execution-context.ts";
-import { HttpError, matchesFilter } from "@aponiajs/common";
+import { HttpError, HttpException, matchesFilter } from "@aponiajs/common";
+import { assertAuthorizationGuardCoverage } from "@aponiajs/common";
 import type { ResolvedPipe } from "@aponiajs/common";
 import {
   buildCompiledArguments,
@@ -271,6 +272,24 @@ export function createRouteHandler(
   mount: MountedRoute,
   options: HttpKernelOptions,
 ): (context: PlatformRouteContext) => Response | Promise<Response> {
+  // A route whose `@Roles`/`@Permissions` metadata no guard reads would
+  // silently answer unprotected. Fail the boot while the route mounts, not
+  // at the first request that should have been refused. The handler is read
+  // off the controller instance when the mount has one; a request-scoped
+  // controller has no instance at mount time, so the method is read off the
+  // controller class prototype instead — the same function either way.
+  const instance = mount.instance as Record<PropertyKey, unknown> | undefined;
+  const handlerForCoverage =
+    instance?.[mount.route.propertyKey] ??
+    (mount.controller as unknown as { readonly prototype?: Record<PropertyKey, unknown> })
+      .prototype?.[mount.route.propertyKey];
+  if (typeof handlerForCoverage === "function") {
+    assertAuthorizationGuardCoverage({
+      controller: mount.controller,
+      handler: handlerForCoverage as (...arguments_: never[]) => unknown,
+      guards: mount.guards,
+    });
+  }
   const runtime = createRouteExecutionRuntime(options);
   const compiled = compileRouteExecution(mount, runtime);
   const hasHooks = runtime.requestHooks.length > 0;
@@ -691,7 +710,11 @@ export async function answerRouteFailure(
     await notifyRequestError(runtime.requestHooks, context.request, error);
   }
 
-  if (error instanceof HttpError) {
+  // An application failure carries its own response: `HttpError` answers
+  // Problem Details, `HttpException` answers the Nest-shaped body its
+  // `toResponse()` builds. Either one reaches the client with the status its
+  // thrower declared — a `ValidationPipe` refusal is a `400`, not a `500`.
+  if (error instanceof HttpError || error instanceof HttpException) {
     return withSettingsHeaders(error.toResponse(), context);
   }
 

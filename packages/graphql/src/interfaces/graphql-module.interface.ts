@@ -1,4 +1,10 @@
-import type { ConfigurationToken, ModuleImport, Token, TokenMap } from "@aponiajs/common";
+import type {
+  CanActivate,
+  ConfigurationToken,
+  ModuleImport,
+  Token,
+  TokenMap,
+} from "@aponiajs/common";
 import type { GraphQLConfiguration, GraphQLSchemaOptions } from "./graphql-endpoint.interface.ts";
 
 /**
@@ -46,6 +52,23 @@ export interface GraphQLModuleOptions<
    * configuration, which is how a schema fixed in source is declared.
    */
   readonly inject?: TDependencies;
+  /**
+   * The guards the endpoint runs before Yoga, in declaration order.
+   *
+   * The endpoint is a request policy, not a mounted route, so no guard reaches
+   * it on its own — not even a global `APP_GUARD`. A guard listed here runs
+   * on the same `ExecutionContext` shape a route's guards receive, so
+   * `AuthGuard`, `RolesGuard`, or a custom guard runs unchanged. Any falsy
+   * answer refuses with `403` Problem Details; a thrown `HttpError` answers
+   * with its own response (notably `401`).
+   *
+   * A guard token is resolved against the module that declares the plugin, so
+   * a guard class has to be exported by a module listed in `imports`, and a
+   * token no module provides fails the boot with `MISSING_PROVIDER` rather
+   * than leaving the endpoint unguarded. Omitted means the endpoint answers
+   * unguarded, exactly as it did before this option existed.
+   */
+  readonly guards?: readonly Token<CanActivate>[];
   /**
    * Builds the schema half of the plugin's options from the injected
    * providers.

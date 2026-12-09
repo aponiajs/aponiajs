@@ -5,6 +5,7 @@ import {
   APP_PIPE,
   getCatchMetadata,
   matchesFilter,
+  readAuthorizationMetadataFromClass,
   type ApplicationEnhancer,
   type ApplicationEnhancerBinding,
   type ArgumentsHost,
@@ -204,9 +205,16 @@ export const httpEnhancerResolver = Object.freeze({
     entry: ClassToken<unknown> | CanActivate,
   ): CanActivate {
     return typeof entry === "function"
-      ? resolveHttpClass<CanActivate>(container, module, entry, (resolve) =>
+      ? resolveHttpClass<CanActivate>(container, module, entry, (resolve, implementation) =>
           Object.freeze({
             canActivate: (context: ExecutionContext) => resolve(context).canActivate(context),
+            // A forwarder stands in for a request-scoped guard class, so it
+            // carries that class's authorization marker: without it the boot
+            // check cannot tell the forwarder reads `@Roles`/`@Permissions`.
+            authorizationMetadata:
+              implementation === undefined
+                ? Object.freeze([])
+                : readAuthorizationMetadataFromClass(implementation),
           }),
         )
       : entry;

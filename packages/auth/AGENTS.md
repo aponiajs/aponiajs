@@ -71,10 +71,17 @@ It is a leaf: nothing in the framework depends on it.
   supply a non-empty string and preserves one that is supplied, so a
   framework-issued token is revocable; a foreign token without a `jti` is
   accepted but not revocation-checked.
+- **Authorization metadata needs a guard that reads it.** A route declaring
+  `@Roles()` or `@Permissions()` fails the boot with `INVALID_CONFIGURATION`
+  when no guard reads that key. `PermissionsGuard` states
+  `authorizationMetadata: ["permissions"]`; a custom guard that reads either
+  key states the same static array. A `@Public()` route is exempt.
 - **The built-in stores are process-local and bounded.** Distributed state needs
   a store supplied through `refresh.store` or `revocation.store`; validate its
   shape at registration so a missing method fails the boot, and keep the cap
-  options documented as belonging to the built-in stores only. The refresh
+  options documented as belonging to the built-in stores only. The revocation
+  set refuses a new entry when full rather than evicting an unexpired one, so
+  a full set never silently un-revokes a live token. The refresh
   store's consumed-token tombstones share its record cap: without it, one client
   rotating a token in a loop grows the process without bound and makes every
   store operation scan an ever-larger map. An evicted tombstone weakens reuse

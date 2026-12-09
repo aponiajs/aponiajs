@@ -22,9 +22,12 @@ remain as deprecated aliases.
 
 ## Invariants
 
-- **The default key is the route identity.** Do not derive it from
-  `X-Forwarded-For`, `X-Real-IP`, or any other client-supplied header. A trusted
-  proxy is an application decision expressed through the `key` function.
+- **The default key is the route identity plus the request's subject.** The
+  subject is the authenticated user's id when a guard before this one wrote a
+  user onto the request, else the peer address the server observed. Do not
+  derive it from `X-Forwarded-For`, `X-Real-IP`, or any other client-supplied
+  header. A trusted proxy is an application decision expressed through the
+  `key` function.
 - **The memory store is bounded.** `maxKeys` is required to be a positive
   integer; a new key evicts the oldest insertion. Do not add unbounded maps.
 - **One token per request.** `RateLimitService.check` increments exactly once;

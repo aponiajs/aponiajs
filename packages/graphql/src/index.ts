@@ -12,9 +12,10 @@
  * from — and, in particular, the path pair the handler needs set together, so a
  * non-default endpoint answers instead of returning `404`.
  *
- * The policy answers the declared path before routing, so no guard, interceptor,
- * or exception filter reaches it; a controller declaring the same
- * `(method, path)` shadows it without raising `DUPLICATE_ROUTE`. An application
+ * The policy answers the declared path before routing, so no interceptor or
+ * exception filter reaches it; a controller declaring the same
+ * `(method, path)` shadows it without raising `DUPLICATE_ROUTE`. Guards reach
+ * it only when the registration declares them in `guards`. An application
  * that wants the raw plugin should install `@elysia/graphql-yoga` directly.
  */
 export { GraphQLModule } from "./graphql.module.ts";

@@ -61,7 +61,9 @@ export function bindWebSocketGateway(
           const executionContext = createGatewayExecutionContext(gateway, instance, context);
           for (const guard of guards) {
             const allowed = await guard.canActivate(executionContext);
-            if (allowed === false) {
+            // Any falsy answer refuses: `false`, `undefined`, `null`, and
+            // `0` are all a refusal. Only `true` lets the socket open.
+            if (!allowed) {
               throw httpErrors.forbidden("A guard refused this WebSocket connection.");
             }
           }

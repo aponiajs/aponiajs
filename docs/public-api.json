@@ -700,6 +700,10 @@
           "kind": "type"
         },
         {
+          "name": "assertAuthorizationGuardCoverage",
+          "kind": "value"
+        },
+        {
           "name": "assertPlatformCapabilities",
           "kind": "value"
         },
@@ -725,6 +729,10 @@
         },
         {
           "name": "AuthGuardOptions",
+          "kind": "type"
+        },
+        {
+          "name": "AuthorizationMetadataKey",
           "kind": "type"
         },
         {
@@ -1380,6 +1388,10 @@
           "kind": "value"
         },
         {
+          "name": "isAuthorizationGuard",
+          "kind": "value"
+        },
+        {
           "name": "isForwardRef",
           "kind": "value"
         },
@@ -1981,6 +1993,14 @@
         },
         {
           "name": "Query",
+          "kind": "value"
+        },
+        {
+          "name": "readAuthorizationMetadata",
+          "kind": "value"
+        },
+        {
+          "name": "readAuthorizationMetadataFromClass",
           "kind": "value"
         },
         {

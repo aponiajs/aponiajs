@@ -1,6 +1,6 @@
 import { Module, defineConfiguration, type ConfigurationToken } from "@aponiajs/common";
 import { AponiaFactory } from "@aponiajs/platform-elysia";
-import type { DynamicModule } from "@aponiajs/common";
+import type { CanActivate, DynamicModule, Token } from "@aponiajs/common";
 import { z } from "zod";
 import { GraphQLModule } from "../src/index.ts";
 import type {
@@ -25,11 +25,12 @@ type Expect<TAssertion extends true> = TAssertion;
  * this package's adapter claim, so it is what is pinned. `keyof
  * GraphQLModuleOptions` lists every field a registration accepts — the
  * configuration that carries the path, the `imports` and `inject` the factory
- * resolves, the `useFactory` that builds the schema from them, and the `source`
- * and `key` the other plugin packages carry. `keyof GraphQLConfiguration` is
- * the one field the endpoint is declared from, because the wrapped plugin's
- * own `path` and yoga's `graphqlEndpoint` have no field here: the module sets
- * both from this one value, which is what makes a non-default endpoint answer.
+ * resolves, the `useFactory` that builds the schema from them, the `guards`
+ * the endpoint runs before Yoga, and the `source` and `key` the other plugin
+ * packages carry. `keyof GraphQLConfiguration` is the one field the endpoint
+ * is declared from, because the wrapped plugin's own `path` and yoga's
+ * `graphqlEndpoint` have no field here: the module sets both from this one
+ * value, which is what makes a non-default endpoint answer.
  *
  * `GraphQLSchemaOptions` is the wrapped plugin's own config with those two
  * fields removed — derived from the dependency rather than restated, so a
@@ -40,12 +41,13 @@ type GraphQLContractAssertions = [
   Expect<
     Equals<
       keyof GraphQLModuleOptions,
-      "configuration" | "imports" | "inject" | "useFactory" | "source" | "key"
+      "configuration" | "imports" | "inject" | "useFactory" | "guards" | "source" | "key"
     >
   >,
   Expect<Equals<GraphQLModuleOptions["configuration"], ConfigurationToken<GraphQLConfiguration>>>,
   Expect<Equals<GraphQLModuleOptions["source"], Readonly<Record<string, unknown>> | undefined>>,
   Expect<Equals<GraphQLModuleOptions["key"], string | undefined>>,
+  Expect<Equals<GraphQLModuleOptions["guards"], readonly Token<CanActivate>[] | undefined>>,
   Expect<Equals<keyof GraphQLConfiguration, "path">>,
   Expect<Equals<GraphQLConfiguration["path"], string>>,
   Expect<Equals<Extract<keyof GraphQLSchemaOptions, "path">, never>>,
@@ -71,7 +73,7 @@ type GraphQLBarrelAssertions = [
 ];
 
 const assertion: GraphQLContractAssertions = Array.from(
-  { length: 10 },
+  { length: 11 },
   () => true,
 ) as GraphQLContractAssertions;
 
@@ -89,7 +91,7 @@ const typeDefs = `type Query { hello: String }`;
 const resolvers = { Query: { hello: (): string => "world" } };
 
 test("keeps the contract assertions referenced", () => {
-  expect(assertion).toHaveLength(10);
+  expect(assertion).toHaveLength(11);
 });
 
 test("answers a query at the default path", async () => {

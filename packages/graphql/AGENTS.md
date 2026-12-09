@@ -107,7 +107,8 @@ The Bun lane owns:
    `path` set — the path-pair footgun the package closes;
 3. a prebuilt `GraphQLSchema` served unchanged;
 4. the enhancer exclusion: a refusing guard answers `403` Problem Details on
-   its own controller while the query beside it answers `200`;
+   its own controller while the query beside it answers `200` — with no
+   `guards` declared, so the endpoint answers unguarded;
 5. a resolver failure probed, not guessed: `200`, partial `data`, one entry in
    `errors` with `path: ["hello"]`, and neither the thrown message nor a stack
    in the body;
@@ -125,6 +126,12 @@ The Bun lane owns:
     module whose `imports` name a registration is declined, the artifact holds
     nothing for it, and the application boots and answers anyway because the
     platform lowers the root from its decorators.
+11. the declared guards: a guard listed in `guards` refuses the endpoint with
+    `403` Problem Details (including a guard that returns `undefined`), an
+    allowing guard's user reaches the resolver context, a thrown `HttpError`
+    answers with its own response, and a guard token no module provides fails
+    the boot with `MISSING_PROVIDER`. Global `APP_GUARD` registrations do not
+    reach the endpoint.
 
 The Vite+ lane mirrors the contract and the observable answers. It must not call
 `listen()`: the lane runs on Node, where Elysia 2 has no adapter and a listen

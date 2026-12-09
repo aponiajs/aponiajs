@@ -106,7 +106,10 @@ only public barrel.
   `@HttpStatus()` still records the parameter binding. `HttpException`,
   `IntrinsicException`, and the built-in `*Exception` classes live in
   `exceptions/`. `ValidationPipe` and `StandardSchemaValidationPipe` validate
-  against the Standard Schema a `@Validation()` model carries;
+  against the Standard Schema or TypeBox validator a `@Validation()` model
+  carries — a Standard Schema failure answers the `400` shape, a TypeBox
+  failure the route-schema `422` shape — and a validator of neither kind fails
+  with `INVALID_VALIDATION_MODEL` rather than passing the value through.
   `ClassSerializerInterceptor` applies `@SerializeOptions()`; `StreamableFile`
   is the response body a serializer leaves untouched. This name collision is
   documented in `docs/build/migrating-from-nest.md` as the one namespace
@@ -121,6 +124,9 @@ only public barrel.
 - Route schema slots accept either raw validators or validation-model classes.
   Keep raw validators as the descriptor-first compatibility path, and test
   Standard Schema values before treating callable inputs as model constructors.
+  A validator of neither a Standard Schema nor a TypeBox kind is a declaration
+  mistake: the slot compiler refuses it with `INVALID_VALIDATION_MODEL` rather
+  than passing the value through unvalidated.
 - Status-specific response schema maps are immutable metadata: copy and freeze
   the map while retaining each validator instance.
 - WebSocket decorators remain platform-neutral metadata. Gateways are module
@@ -128,6 +134,10 @@ only public barrel.
 - `@WebSocketGateway()` defaults to `/ws`. `@SubscribeMessage()` events,
   message parameters, and server properties are own-only immutable metadata
   under `Symbol.for("aponia.websocket-*.metadata")` keys.
+- A guard that reads `roles` or `permissions` metadata states it with a static
+  `authorizationMetadata` array (`RolesGuard` states `["roles"]`). The boot
+  refuses a route whose declared metadata no guard reads, with
+  `INVALID_CONFIGURATION`; a `@Public()` route is exempt.
 - Enhancer decorators write own-only frozen metadata under
   `Symbol.for("aponia.enhancer-*.metadata")`: one declaration object per class
   and one map keyed by property per prototype. `@Catch()` records on the filter

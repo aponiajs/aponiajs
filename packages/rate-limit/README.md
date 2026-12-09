@@ -101,10 +101,16 @@ RateLimitModule.forRootAsync({
 
 ## Keys
 
-The default bucket key is the route identity. It is deliberately not derived
-from `X-Forwarded-For` or any other client-supplied header, because a direct
-client can spoof those. Supply a `key` function when the deployment has a trusted
-proxy that establishes the client address:
+The default bucket key is the route identity plus the request's subject: the
+authenticated user's id when a guard before the rate-limit guard wrote a user
+onto the request (as `AuthGuard` does), else the peer address the server
+observed. One user exhausting a route's limit leaves every other user of that
+route unaffected, and one address cannot spend another address's budget. The
+key is deliberately not derived from `X-Forwarded-For` or any other
+client-supplied header, because a direct client can spoof those. When neither
+a user nor a peer address is known (an in-process request with no server
+behind it), the key is the route identity alone. Supply a `key` function when
+the deployment has a trusted proxy that establishes the client address:
 
 ```ts
 RateLimitModule.forRoot({

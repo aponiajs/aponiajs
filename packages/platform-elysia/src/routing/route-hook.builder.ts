@@ -206,7 +206,9 @@ export function createLifecycleHook(
             const result = guards[i]!.canActivate(requestContext);
             const allowed =
               typeof (result as Promise<boolean>)?.then === "function" ? await result : result;
-            if (allowed === false) {
+            // Any falsy answer refuses: `false`, `undefined`, `null`, and
+            // `0` are all a refusal. Only `true` continues.
+            if (!allowed) {
               throw httpErrors.forbidden("A guard refused this request.");
             }
           }

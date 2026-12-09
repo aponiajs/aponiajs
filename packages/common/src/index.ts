@@ -497,6 +497,13 @@ export { provideConfiguration, provideConfigurationAsync } from "./configuration
 export type { AsyncConfigurationOptions } from "./configuration/provider.ts";
 export { AuthGuard } from "./security/auth.guard.ts";
 export { RolesGuard } from "./security/roles.guard.ts";
+export {
+  assertAuthorizationGuardCoverage,
+  isAuthorizationGuard,
+  readAuthorizationMetadata,
+  readAuthorizationMetadataFromClass,
+} from "./security/authorization-coverage.ts";
+export type { AuthorizationMetadataKey } from "./security/authorization-coverage.ts";
 export type { AuthGuardOptions, AuthenticatedUser } from "./interfaces/security.interface.ts";
 export {
   answerHealthProbe,

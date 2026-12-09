@@ -29,11 +29,18 @@ export class MemoryRevocationStore implements RevocationStore {
       );
     }
     this.#prune();
+    // A full set refuses the new revocation instead of evicting the oldest
+    // entry: evicting an unexpired entry would silently un-revoke a token
+    // whose revocation the application still relies on. Re-revoking a jti
+    // the set already holds only refreshes its expiry and always succeeds.
+    // Expired entries are pruned above, so a set holding only live entries
+    // has to grow past its cap or be cleared before it accepts more.
     if (!this.#entries.has(jti) && this.#entries.size >= this.#maxEntries) {
-      const oldest = this.#entries.keys().next().value;
-      if (oldest !== undefined) {
-        this.#entries.delete(oldest);
-      }
+      throw new AponiaError(
+        "INVALID_AUTH_OPTIONS",
+        `Revocation store is full (${String(this.#maxEntries)} entries). The oldest entries are unexpired, so no new revocation can be recorded without un-revoking a live token; raise maxEntries, use a persistent store, or wait for entries to expire.`,
+        { maxEntries: this.#maxEntries },
+      );
     }
     this.#entries.set(jti, expiresAt);
   }
