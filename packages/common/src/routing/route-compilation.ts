@@ -42,6 +42,19 @@ export function compileRoutes(
       controller.prototype,
       route.propertyKey,
     ) as readonly unknown[] | undefined;
+    // A parameter's recorded type is what a pipe validates against: without
+    // it a `ValidationPipe` cannot tell a validation model from an untyped
+    // value and passes the parameter through untouched.
+    const parametersWithMetatype = Object.freeze(
+      parameters.map((parameter) =>
+        Object.freeze({
+          ...parameter,
+          metatype: (parameterTypes?.[parameter.index] ?? undefined) as
+            | ClassToken<unknown>
+            | undefined,
+        }),
+      ),
+    );
     const version =
       getVersionMetadata(controller.prototype, route.propertyKey) ?? getVersionMetadata(controller);
     const responseHeaders = getResponseHeaders(controller, route.propertyKey);
@@ -60,7 +73,7 @@ export function compileRoutes(
       method: route.method,
       path,
       propertyKey: route.propertyKey,
-      parameters,
+      parameters: parametersWithMetatype,
       schema: route.schema,
       declaredParameterCount: parameterTypes?.length,
       pipes,

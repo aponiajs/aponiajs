@@ -27,7 +27,7 @@ export interface RateLimitOptions {
   readonly store?: RateLimitStore;
   /** The in-memory store's key cap; ignored when `store` is supplied. */
   readonly maxKeys?: number;
-  /** The default bucket key; defaults to the route identity, never a spoofable header. */
+  /** The default bucket key; defaults to the route identity plus the request's subject (the authenticated user, else the server-observed peer address), never a spoofable header. */
   readonly key?: RateLimitKey;
 }
 

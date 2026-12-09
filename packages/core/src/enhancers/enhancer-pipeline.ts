@@ -37,7 +37,9 @@ function runRemainingGuards(
     }
     for (let i = startIndex; i < guards.length; i++) {
       const result = guards[i]!.canActivate(execContext);
-      if (result === false) {
+      // Any falsy answer refuses: `false`, `undefined`, `null`, and `0` are
+      // all a refusal. Only `true` (or a promise resolving to it) continues.
+      if (!result) {
         return extractForbiddenResponse(context, forbiddenResponse);
       }
       if (result instanceof Promise) {
@@ -77,9 +79,6 @@ export function compileUnrolledGuards(
     if (isZeroArgGuard(g0)) {
       return function zeroArgSingleGuardHook(context: RouteContext) {
         const result = (g0.canActivate as () => boolean | Promise<boolean>)();
-        if (result === false) {
-          return extractForbiddenResponse(context, forbiddenResponse);
-        }
         if (result instanceof Promise) {
           return result.then((allowed) => {
             if (!allowed) {
@@ -88,15 +87,16 @@ export function compileUnrolledGuards(
             return undefined;
           });
         }
+        // Any falsy answer refuses; only `true` continues.
+        if (!result) {
+          return extractForbiddenResponse(context, forbiddenResponse);
+        }
         return undefined;
       };
     }
     return function singleGuardHook(context: RouteContext) {
       const requestContext = execContext.fork(context);
       const result = g0.canActivate(requestContext);
-      if (result === false) {
-        return extractForbiddenResponse(context, forbiddenResponse);
-      }
       if (result instanceof Promise) {
         return result.then((allowed) => {
           if (!allowed) {
@@ -104,6 +104,10 @@ export function compileUnrolledGuards(
           }
           return undefined;
         });
+      }
+      // Any falsy answer refuses; only `true` continues.
+      if (!result) {
+        return extractForbiddenResponse(context, forbiddenResponse);
       }
       return undefined;
     };
@@ -115,18 +119,12 @@ export function compileUnrolledGuards(
     return function twoGuardsHook(context: RouteContext) {
       const requestContext = execContext.fork(context);
       const res0 = g0.canActivate(requestContext);
-      if (res0 === false) {
-        return extractForbiddenResponse(context, forbiddenResponse);
-      }
       if (res0 instanceof Promise) {
         return res0.then((allowed0) => {
           if (!allowed0) {
             return extractForbiddenResponse(context, forbiddenResponse);
           }
           const res1 = g1.canActivate(requestContext);
-          if (res1 === false) {
-            return extractForbiddenResponse(context, forbiddenResponse);
-          }
           if (res1 instanceof Promise) {
             return res1.then((allowed1) => {
               if (!allowed1) {
@@ -135,14 +133,19 @@ export function compileUnrolledGuards(
               return undefined;
             });
           }
+          // Any falsy answer refuses; only `true` continues.
+          if (!res1) {
+            return extractForbiddenResponse(context, forbiddenResponse);
+          }
           return undefined;
         });
       }
-
-      const res1 = g1.canActivate(requestContext);
-      if (res1 === false) {
+      // Any falsy answer refuses; only `true` continues.
+      if (!res0) {
         return extractForbiddenResponse(context, forbiddenResponse);
       }
+
+      const res1 = g1.canActivate(requestContext);
       if (res1 instanceof Promise) {
         return res1.then((allowed1) => {
           if (!allowed1) {
@@ -150,6 +153,10 @@ export function compileUnrolledGuards(
           }
           return undefined;
         });
+      }
+      // Any falsy answer refuses; only `true` continues.
+      if (!res1) {
+        return extractForbiddenResponse(context, forbiddenResponse);
       }
       return undefined;
     };
@@ -159,7 +166,8 @@ export function compileUnrolledGuards(
     const requestContext = execContext.fork(context);
     for (let i = 0; i < guards.length; i++) {
       const result = guards[i]!.canActivate(requestContext);
-      if (result === false) {
+      // Any falsy answer refuses; only `true` continues.
+      if (!result) {
         return extractForbiddenResponse(context, forbiddenResponse);
       }
       if (result instanceof Promise) {

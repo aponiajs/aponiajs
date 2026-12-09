@@ -8,9 +8,16 @@ import { httpErrors } from "../exceptions/http-error.ts";
  *
  * Reads `roles` metadata declared on route handlers or controller classes.
  * Also checks `isPublic` metadata to allow unauthenticated public access.
+ *
+ * States `authorizationMetadata: ["roles"]` so the boot check can tell that
+ * this guard reads the `roles` key; a route declaring `@Roles()` with no
+ * guard stating it fails the boot instead of shipping unprotected.
  */
 @Injectable()
 export class RolesGuard implements CanActivate {
+  /** The authorization metadata keys this guard reads. */
+  static readonly authorizationMetadata: readonly string[] = Object.freeze(["roles"]);
+
   readonly #reflector: Reflector;
 
   constructor(reflector: Reflector) {

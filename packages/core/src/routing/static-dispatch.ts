@@ -204,10 +204,7 @@ function compileSingleStaticHandler(
     return (request) => {
       try {
         const allowed = g0.call(g0This);
-        if (allowed === false) {
-          return new Response(STATIC_FORBIDDEN_BODY, PROBLEM_FORBIDDEN_INIT);
-        }
-        if (allowed !== true && typeof (allowed as Promise<boolean>)?.then === "function") {
+        if (typeof (allowed as Promise<boolean>)?.then === "function") {
           return (allowed as Promise<boolean>).then(
             (ok) =>
               ok
@@ -215,6 +212,11 @@ function compileSingleStaticHandler(
                 : new Response(STATIC_FORBIDDEN_BODY, PROBLEM_FORBIDDEN_INIT),
             (error) => answerStaticError(error, logger, onError, request),
           );
+        }
+        // Any falsy answer refuses: `false`, `undefined`, `null`, and `0`
+        // are all a refusal. Only a truthy answer reaches the handler.
+        if (!allowed) {
+          return new Response(STATIC_FORBIDDEN_BODY, PROBLEM_FORBIDDEN_INIT);
         }
         return invokeHandler(request);
       } catch (error) {
@@ -228,15 +230,17 @@ function compileSingleStaticHandler(
       for (let i = index; i < guards.length; i += 1) {
         const guard = guards[i]!;
         const allowed = (guard.canActivate as () => boolean | Promise<boolean>)();
-        if (allowed === false) {
-          return new Response(STATIC_FORBIDDEN_BODY, PROBLEM_FORBIDDEN_INIT);
-        }
-        if (allowed !== true && typeof (allowed as Promise<boolean>)?.then === "function") {
+        if (typeof (allowed as Promise<boolean>)?.then === "function") {
           return (allowed as Promise<boolean>).then(
             (ok) =>
               ok ? runFrom(i + 1) : new Response(STATIC_FORBIDDEN_BODY, PROBLEM_FORBIDDEN_INIT),
             (error) => answerStaticError(error, logger, onError, request),
           );
+        }
+        // Any falsy answer refuses: `false`, `undefined`, `null`, and `0`
+        // are all a refusal. Only a truthy answer reaches the handler.
+        if (!allowed) {
+          return new Response(STATIC_FORBIDDEN_BODY, PROBLEM_FORBIDDEN_INIT);
         }
       }
       return invokeHandler(request);

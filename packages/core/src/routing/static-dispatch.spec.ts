@@ -184,4 +184,42 @@ describe("compileStaticDispatchTable", () => {
     expect((await table.dispatch(new Request("http://localhost/err-500"))!).status).toBe(500);
     expect((await table.dispatch(new Request("http://localhost/async-throw"))!).status).toBe(500);
   });
+
+  test("refuses a guard that returns undefined, null, or 0 on the single and multi paths", async () => {
+    const falsy = (value: unknown): CanActivate => ({
+      canActivate: () => value as boolean,
+    });
+    const falsyAsync = (value: unknown): CanActivate => ({
+      canActivate: async () => value as boolean,
+    });
+    const allow: CanActivate = { canActivate: () => true };
+
+    const routes = [
+      makeMount("GET", "/s-undefined", () => "no", [falsy(undefined)]),
+      makeMount("GET", "/s-null", () => "no", [falsy(null)]),
+      makeMount("GET", "/s-zero", () => "no", [falsy(0)]),
+      makeMount("GET", "/s-async-undefined", () => "no", [falsyAsync(undefined)]),
+      makeMount("GET", "/s-async-zero", () => "no", [falsyAsync(0)]),
+      makeMount("GET", "/m-second-undefined", () => "no", [allow, falsy(undefined)]),
+      makeMount("GET", "/m-second-null", () => "no", [allow, falsy(null)]),
+      makeMount("GET", "/m-async-second-zero", () => "no", [allow, falsyAsync(0)]),
+      makeMount("GET", "/m-ok", () => "ok", [allow, allow]),
+    ];
+
+    const table = compileStaticDispatchTable(routes, {})!;
+
+    for (const path of [
+      "/s-undefined",
+      "/s-null",
+      "/s-zero",
+      "/s-async-undefined",
+      "/s-async-zero",
+      "/m-second-undefined",
+      "/m-second-null",
+      "/m-async-second-zero",
+    ]) {
+      expect((await table.dispatch(new Request(`http://localhost${path}`))!).status).toBe(403);
+    }
+    expect(await (await table.dispatch(new Request("http://localhost/m-ok"))!).text()).toBe("ok");
+  });
 });

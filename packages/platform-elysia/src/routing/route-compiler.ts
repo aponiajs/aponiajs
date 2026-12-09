@@ -1,5 +1,6 @@
 import {
   AponiaError,
+  assertAuthorizationGuardCoverage,
   getDeprecationMetadata,
   getEnhancerMetadata,
   getHttpCode,
@@ -72,6 +73,19 @@ export function compileElysiaRoutes(
       route.propertyKey,
     ) as unknown;
     const declaredParameterCount = parameterTypes?.length;
+    // A parameter's recorded type is what a pipe validates against: without
+    // it a `ValidationPipe` cannot tell a validation model from an untyped
+    // value and passes the parameter through untouched.
+    const parametersWithMetatype = Object.freeze(
+      parameters.map((parameter) =>
+        Object.freeze({
+          ...parameter,
+          metatype: (parameterTypes?.[parameter.index] ?? undefined) as
+            | ClassToken<unknown>
+            | undefined,
+        }),
+      ),
+    );
     const capabilities = parameters.map((parameter) => parameter.kind);
     if (
       parameters.length === 0 &&
@@ -97,7 +111,7 @@ export function compileElysiaRoutes(
       method: route.method,
       path,
       propertyKey: route.propertyKey,
-      parameters,
+      parameters: parametersWithMetatype,
       capabilities: Object.freeze([...new Set(capabilities)]),
       schema: route.schema,
       declaredParameterCount,
@@ -261,6 +275,21 @@ export function registerCompiledElysiaRoutes(
       );
     }
     const mountPath = prefix === "" ? route.path : joinPaths(prefix, route.path);
+    // A route whose `@Roles`/`@Permissions` metadata no guard reads would
+    // silently answer unprotected. Fail the boot while the route mounts, not
+    // at the first request that should have been refused. The prototype
+    // method is the metadata target; the instance's own method is the same
+    // function through the prototype chain.
+    const prototypeHandler = (controller.prototype as Record<PropertyKey, unknown>)[
+      route.propertyKey
+    ];
+    if (typeof prototypeHandler === "function") {
+      assertAuthorizationGuardCoverage({
+        controller,
+        handler: prototypeHandler as (...arguments_: never[]) => unknown,
+        guards: routeGuards(mountedEnhancers, route),
+      });
+    }
     const hasCustomFilters =
       mountedEnhancers.controller.forRoute(route.enhancers).filters.length > 0 ||
       mountedEnhancers.global.filters.length > 0;

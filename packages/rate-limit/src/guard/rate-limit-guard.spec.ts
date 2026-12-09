@@ -1,5 +1,16 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { AponiaError, Controller, Get, Module, UseGuards } from "@aponiajs/common";
+import {
+  AponiaError,
+  Controller,
+  Get,
+  HttpError,
+  Injectable,
+  Module,
+  UseGuards,
+  type CanActivate,
+  type ExecutionContext,
+  type RouteContext,
+} from "@aponiajs/common";
 import { AponiaFactory, type AponiaApplication } from "@aponiajs/platform-elysia";
 import { RateLimit, RateLimitGuard, RateLimitModule, RateLimitService } from "../index.ts";
 
@@ -103,6 +114,143 @@ describe("RateLimitGuard", () => {
     expect((await application.handle(new Request("http://localhost/routes/first"))).status).toBe(
       429,
     );
+  });
+
+  test("isolates two authenticated users by the default key", async () => {
+    @Injectable()
+    class HeaderUserGuard implements CanActivate {
+      canActivate(context: ExecutionContext): boolean {
+        const request = context.switchToHttp().getRequest();
+        const subject = request.headers["x-user"];
+        if (typeof subject === "string" && subject.length > 0) {
+          (request as unknown as { user?: unknown }).user = { sub: subject };
+        }
+        return true;
+      }
+    }
+
+    @Controller("users")
+    @UseGuards(HeaderUserGuard, RateLimitGuard)
+    class UsersController {
+      @Get()
+      @RateLimit({ limit: 1, windowMs: 60_000 })
+      read(): string {
+        return "ok";
+      }
+    }
+
+    @Module({
+      imports: [RateLimitModule.register()],
+      controllers: [UsersController],
+      providers: [HeaderUserGuard],
+    })
+    class AppModule {}
+
+    application = await AponiaFactory.create(AppModule, { logger: false });
+
+    const asUser = (user: string): Request =>
+      new Request("http://localhost/users", { headers: { "x-user": user } });
+
+    expect((await application.handle(asUser("ada"))).status).toBe(200);
+    expect((await application.handle(asUser("ada"))).status).toBe(429);
+    expect((await application.handle(asUser("grace"))).status).toBe(200);
+    expect((await application.handle(asUser("grace"))).status).toBe(429);
+  });
+
+  test("isolates two peer addresses by the default key", async () => {
+    @Controller("peers")
+    @UseGuards(RateLimitGuard)
+    class PeersController {
+      @Get()
+      @RateLimit({ limit: 1, windowMs: 60_000 })
+      read(): string {
+        return "ok";
+      }
+    }
+
+    @Module({
+      imports: [RateLimitModule.register()],
+      controllers: [PeersController],
+    })
+    class AppModule {}
+
+    application = await AponiaFactory.create(AppModule, { logger: false });
+    const guard = application.get(RateLimitGuard);
+    const instance = new PeersController();
+    const contextFor = (ip: string): ExecutionContext => {
+      const request = {
+        request: new Request("http://localhost/peers"),
+        path: "/peers",
+        set: { headers: {}, status: 200 },
+        body: undefined,
+        query: {},
+        params: {},
+        headers: {},
+        cookie: {},
+        ip,
+      } as unknown as RouteContext;
+      return {
+        getClass: () => PeersController,
+        getHandler: () => instance.read,
+        getRoute: () => ({ method: "GET", path: "/peers" }),
+        getType: () => "http",
+        getContext: () => request,
+        switchToHttp: () => ({ getRequest: () => request }),
+        switchToRpc: () => {
+          throw new Error("unused");
+        },
+        switchToWs: () => {
+          throw new Error("unused");
+        },
+      } as unknown as ExecutionContext;
+    };
+    const statusOf = async (ip: string): Promise<number> => {
+      try {
+        await guard.canActivate(contextFor(ip));
+        return 200;
+      } catch (error) {
+        return error instanceof HttpError ? error.status : 500;
+      }
+    };
+
+    expect(await statusOf("10.0.0.1")).toBe(200);
+    expect(await statusOf("10.0.0.1")).toBe(429);
+    expect(await statusOf("10.0.0.2")).toBe(200);
+    expect(await statusOf("10.0.0.2")).toBe(429);
+  });
+
+  test("does not split buckets by a forged X-Forwarded-For header", async () => {
+    @Controller("forwarded")
+    @UseGuards(RateLimitGuard)
+    class ForwardedController {
+      @Get()
+      @RateLimit({ limit: 1, windowMs: 60_000 })
+      read(): string {
+        return "ok";
+      }
+    }
+
+    @Module({
+      imports: [RateLimitModule.register()],
+      controllers: [ForwardedController],
+    })
+    class AppModule {}
+
+    application = await AponiaFactory.create(AppModule, { logger: false });
+
+    const first = await application.handle(
+      new Request("http://localhost/forwarded", {
+        headers: { "x-forwarded-for": "10.0.0.1" },
+      }),
+    );
+    const second = await application.handle(
+      new Request("http://localhost/forwarded", {
+        headers: { "x-forwarded-for": "10.0.0.2" },
+      }),
+    );
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(429);
   });
 
   test("accepts a route-specific key function", async () => {

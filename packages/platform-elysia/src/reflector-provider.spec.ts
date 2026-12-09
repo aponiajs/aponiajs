@@ -17,6 +17,10 @@ const Roles = (...roles: readonly string[]) => SetMetadata("roles", roles);
 /** A guard that reads route metadata through a `Reflector` it never registers. */
 @Injectable()
 class RoleGuard implements CanActivate {
+  // The guard reads "roles" metadata, so it states that here: the boot
+  // refuses a route whose authorization metadata no guard declares it reads.
+  static readonly authorizationMetadata = ["roles"] as const;
+
   constructor(readonly reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {

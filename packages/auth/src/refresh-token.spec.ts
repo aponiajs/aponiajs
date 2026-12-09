@@ -219,11 +219,43 @@ describe("RevocationService", () => {
     );
   });
 
-  test("keeps the in-memory set bounded", async () => {
+  test("refuses a new revocation when the in-memory set is full instead of evicting a live entry", async () => {
     const store = new MemoryRevocationStore({ maxEntries: 1 });
     store.revoke("one", Number.MAX_SAFE_INTEGER);
-    store.revoke("two", Number.MAX_SAFE_INTEGER);
 
+    let failure: unknown;
+    try {
+      store.revoke("two", Number.MAX_SAFE_INTEGER);
+    } catch (error) {
+      failure = error;
+    }
+
+    expect(failure).toBeInstanceOf(AponiaError);
+    expect((failure as AponiaError).code).toBe("INVALID_AUTH_OPTIONS");
+    expect((failure as AponiaError).details).toMatchObject({ maxEntries: 1 });
+    expect(store.isRevoked("one")).toBe(true);
+    expect(store.isRevoked("two")).toBe(false);
+  });
+
+  test("refreshes the expiry when re-revoking a jti the full set already holds", async () => {
+    let now = 1_000;
+    const store = new MemoryRevocationStore({ maxEntries: 1, now: () => now });
+    store.revoke("one", 2_000);
+
+    expect(() => store.revoke("one", 3_000)).not.toThrow();
+    now = 2_500;
+    expect(store.isRevoked("one")).toBe(true);
+    now = 3_500;
+    expect(store.isRevoked("one")).toBe(false);
+  });
+
+  test("accepts a new revocation once an expired entry is pruned", async () => {
+    let now = 1_000;
+    const store = new MemoryRevocationStore({ maxEntries: 1, now: () => now });
+    store.revoke("one", 2_000);
+    now = 2_500;
+
+    expect(() => store.revoke("two", 3_000)).not.toThrow();
     expect(store.isRevoked("one")).toBe(false);
     expect(store.isRevoked("two")).toBe(true);
   });

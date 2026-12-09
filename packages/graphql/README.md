@@ -73,7 +73,20 @@ const graphql = GraphQLModule.forRoot({
 ```
 
 `imports` lists the module whose export the factory injects; a service a resolver
-uses has to be exported by a module listed there.
+uses has to be exported by a module listed there. The same list is what a
+guard declared in `guards` is resolved against:
+
+```ts
+const graphql = GraphQLModule.forRoot({
+  configuration: GraphQLConfig,
+  imports: [AuthModule],
+  guards: [AuthGuard],
+  useFactory: () => ({ typeDefs, resolvers }),
+});
+```
+
+`AuthGuard` has to be exported by `AuthModule` for the token to resolve; a
+guard no module provides fails the boot with `MISSING_PROVIDER`.
 
 ### Call the endpoint
 
@@ -219,10 +232,23 @@ stays `200` and the partial data stays in the body.
 The endpoint is a request policy, not a mounted route. Two consequences, both
 measured:
 
-- **No guard, interceptor, or exception filter reaches it.** A guard that
-  refuses its own controller with `403` Problem Details still answers, while the
-  query beside it answers `200`. An application that needs authorization on
-  GraphQL enforces it inside its resolvers.
+- **No interceptor or exception filter reaches it.** A guard that refuses
+  its own controller with `403` Problem Details still answers, while the
+  query beside it answers `200` — unless the registration declares that
+  guard in `guards`, in which case the guard runs on the endpoint before
+  Yoga. A guard listed in `guards` runs in declaration order on the same
+  `ExecutionContext` shape a route's guards receive: any falsy answer
+  refuses with `403` Problem Details, a thrown `HttpError` answers with its
+  own response (notably `401`), and a guard that writes `user` onto the
+  request context has that user merged into the context Yoga hands the
+  resolvers. A guard token is resolved against the module that declares the
+  plugin, so it has to be exported by a module listed in `imports`; a token
+  no module provides fails the boot with `MISSING_PROVIDER` rather than
+  leaving the endpoint unguarded. Global `APP_GUARD` registrations do not
+  reach the endpoint — only guards listed in `guards` do — so an application
+  that wants its global guard on GraphQL lists it there. An endpoint with no
+  `guards` answers unguarded, and an application that needs authorization
+  beyond a guard enforces it inside its resolvers.
 - **A controller at the same method and path is reached only for paths the
   policy declines.** The policy answers the declared path before routing, so a
   controller at that path is shadowed without a `DUPLICATE_ROUTE`; the boot

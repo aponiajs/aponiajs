@@ -113,7 +113,15 @@ export interface RevocationOptions {
    * passes a shared set, so a token revoked by one process is refused by all.
    */
   readonly store?: RevocationStore;
-  /** The entry cap of the default set; ignored when `store` is supplied. */
+  /**
+   * The entry cap of the default set; ignored when `store` is supplied.
+   *
+   * A full set refuses a new revocation with `INVALID_AUTH_OPTIONS` rather
+   * than evicting the oldest entry: evicting an unexpired entry would
+   * silently un-revoke a live token. Expired entries are pruned first, so a
+   * set holding only live entries has to grow past its cap or be cleared
+   * before it accepts more.
+   */
   readonly maxEntries?: number;
   /** The clock the default set reads. */
   readonly now?: () => number;

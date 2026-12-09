@@ -12,6 +12,9 @@ import type { AuthUser } from "./interfaces/auth.interface.ts";
 /** Requires every permission a route declares. */
 @Injectable()
 export class PermissionsGuard implements CanActivate {
+  /** The authorization metadata keys this guard reads. */
+  static readonly authorizationMetadata: readonly string[] = Object.freeze(["permissions"]);
+
   readonly #reflector: Reflector;
 
   constructor(@Inject(Reflector) reflector: Reflector) {

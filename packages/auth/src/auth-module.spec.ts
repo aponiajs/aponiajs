@@ -148,6 +148,44 @@ describe("AuthModule", () => {
     ).toBe(403);
   });
 
+  test("fails the boot when a route declares @Roles but no guard reads it", async () => {
+    @Controller("unguarded")
+    class UnguardedController {
+      @Roles("admin")
+      @Get("admin")
+      admin(): string {
+        return "admin";
+      }
+
+      @Permissions("users:read")
+      @Get("permitted")
+      permitted(): string {
+        return "permitted";
+      }
+    }
+
+    @Module({
+      imports: [AuthModule.register({ jwt: { secret: secret() } })],
+      controllers: [UnguardedController],
+    })
+    class AppModule {}
+
+    let failure: unknown;
+    try {
+      await AponiaFactory.create(AppModule, { logger: false });
+    } catch (error) {
+      failure = error;
+    }
+
+    expect(failure).toBeInstanceOf(AponiaError);
+    expect((failure as AponiaError).code).toBe("INVALID_CONFIGURATION");
+    expect((failure as AponiaError).details).toMatchObject({
+      controller: "UnguardedController",
+      handler: "admin",
+      metadata: "roles",
+    });
+  });
+
   test("hashes and verifies a password", async () => {
     const passwords = new PasswordService();
     const hash = await passwords.hash("correct horse battery staple");

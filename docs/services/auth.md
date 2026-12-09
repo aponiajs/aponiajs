@@ -86,6 +86,14 @@ audience, and algorithm restrictions. Invalid, expired, and revoked tokens
 also return `401`. Use `PasswordService` to hash and verify passwords through
 `Bun.password` in the application's sign-in flow.
 
+A route that declares `@Roles()` or `@Permissions()` without a guard that reads
+that metadata fails the boot with `INVALID_CONFIGURATION`: the metadata would
+otherwise silently do nothing and the route would answer unprotected. `AuthGuard`
+alone does not cover either key — a route declaring roles needs `RolesGuard`
+(or a custom guard stating `authorizationMetadata: ["roles"]`), and a route
+declaring permissions needs `PermissionsGuard` (or a custom guard stating
+`authorizationMetadata: ["permissions"]`). A `@Public()` route is exempt.
+
 ## OpenID Connect
 
 If an identity provider issues access tokens, configure OpenID Connect (OIDC)

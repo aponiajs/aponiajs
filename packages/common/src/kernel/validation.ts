@@ -1,3 +1,4 @@
+import { AponiaError } from "../exceptions/aponia-error.ts";
 import { isStandardSchema, isValidatorSchema } from "../routing/route-schema.ts";
 import { resolveRouteValidator } from "../routing/validation.ts";
 import { type RouteSchemaSlot } from "../interfaces/route-schema.interface.ts";
@@ -51,6 +52,13 @@ function unwrapStandardResult(
  * Compiles one slot's validator once at boot so request dispatch avoids
  * per-request metadata unwrapping, interpreted TypeBox parsing, and `async`
  * allocation on synchronous validators.
+ *
+ * @param validator - The declared validator, or `undefined` for an open slot.
+ * @param slot - The slot the validator guards.
+ * @param coerce - Whether TypeBox should convert string values to the declared type.
+ * @returns The compiled validator, or `undefined` when the slot declares none.
+ * @throws An `AponiaError` with `INVALID_VALIDATION_MODEL` when the declared
+ * validator is neither a Standard Schema validator nor a TypeBox schema.
  *
  * @internal
  */
@@ -117,7 +125,37 @@ export function compileSlotValidator(
     };
   }
 
-  return undefined;
+  // An unknown validator kind is a declaration mistake, not an open slot:
+  // silently passing the value through would let an unvalidated request
+  // reach the handler. Fail the boot (or the call) instead, naming the slot
+  // and the kind that was declared.
+  throw new AponiaError(
+    "INVALID_VALIDATION_MODEL",
+    `The "${slot}" validator is neither a Standard Schema validator nor a TypeBox schema.`,
+    { slot, kind: describeValidatorKind(resolved) },
+  );
+}
+
+/**
+ * Names the kind a declared validator is, for an `INVALID_VALIDATION_MODEL`
+ * refusal. Shared by the slot compiler and the pipes, so one unknown kind
+ * reads the same way wherever it is refused.
+ *
+ * @internal
+ */
+export function describeValidatorKind(value: unknown): string {
+  if (value === null) {
+    return "null";
+  }
+  if (typeof value === "function") {
+    return `function ${(value as { readonly name?: string }).name ?? "anonymous"}`;
+  }
+  if (typeof value === "object") {
+    const constructor = (value as { readonly constructor?: { readonly name?: string } })
+      .constructor;
+    return constructor?.name ?? "object";
+  }
+  return typeof value;
 }
 
 /**
