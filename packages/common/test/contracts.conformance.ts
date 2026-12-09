@@ -21,8 +21,17 @@ import {
   isStandardSchema,
   provideClass,
   provideValue,
+  AponiaError,
+  DiscoveryService,
+  ModuleRef,
+  compileRootModule,
+  definePluginModule,
+  dynamicModule,
+  isModuleDefinition,
   type ClassProvider,
+  type DynamicModule,
   type RouteParameterMetadata,
+  type Token,
 } from "../src/index.ts";
 import type { ResponseSettingsState } from "../src/index.ts";
 
@@ -251,4 +260,65 @@ test("the Vite+ lane renders a logged value and never throws", () => {
 
   expect(formatLogValue({ ready: true })).toBe('{"ready":true}');
   expect(formatLogValue(cyclic)).toBe("[unrenderable]");
+});
+
+test("the Vite+ lane carries plugin metadata from a stamped module into the compiled graph", () => {
+  @Module({})
+  class StampedConformanceModule {
+    static forRoot(): DynamicModule {
+      return dynamicModule({ module: StampedConformanceModule });
+    }
+  }
+
+  const plugin = definePluginModule(StampedConformanceModule, {
+    name: "stamped-conformance",
+    version: "1.0.0",
+  });
+  expect(plugin.metadata.name).toBe("stamped-conformance");
+  expect(plugin.forRoot().pluginMetadata?.name).toBe("stamped-conformance");
+
+  @Module({ imports: [StampedConformanceModule] })
+  class ConformanceAppModule {}
+
+  const compiled = compileRootModule(ConformanceAppModule);
+  const [entry] = compiled.imports;
+  expect(entry !== undefined && isModuleDefinition(entry)).toBe(true);
+  expect(
+    entry !== undefined && isModuleDefinition(entry) ? entry.pluginMetadata?.name : undefined,
+  ).toBe("stamped-conformance");
+});
+
+test("the Vite+ lane resolves a decorator registry through DiscoveryService", () => {
+  class ProvidedService {
+    readonly name = "provided";
+  }
+
+  class ConformanceModuleRef extends ModuleRef {
+    get<T>(token: Token<T>): T {
+      if ((token as unknown) === ProvidedService) {
+        return new ProvidedService() as T;
+      }
+      throw new AponiaError("MISSING_PROVIDER", "No module provides it.", {
+        token: "missing",
+      });
+    }
+
+    resolve<T>(token: Token<T>): T {
+      return this.get(token);
+    }
+
+    create<T>(token: Token<T>): T {
+      return this.get(token);
+    }
+
+    registerRequestByContextId(): void {}
+  }
+
+  const discovery = new DiscoveryService(new ConformanceModuleRef());
+  const found = discovery.providersWithMeta(new Map([[ProvidedService, { handler: "greet" }]]));
+
+  expect(found).toHaveLength(1);
+  const [first] = found;
+  expect(first?.meta).toEqual({ handler: "greet" });
+  expect((first?.instance as ProvidedService | undefined)?.name).toBe("provided");
 });

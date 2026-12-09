@@ -14,6 +14,8 @@ import {
   type OnApplicationShutdown,
   type OnModuleDestroy,
   type OnModuleInit,
+  type OnPluginDestroy,
+  type OnPluginInit,
 } from "@aponiajs/common";
 import { AponiaFactory, type AponiaApplication } from "./index.ts";
 
@@ -685,5 +687,56 @@ describe("the stopping hooks", () => {
 
     await application.close();
     expect(calls).toEqual(["module:init", "module:destroy"]);
+  });
+});
+
+describe("the plugin hooks", () => {
+  test("runs onPluginInit after onModuleInit and before onApplicationBootstrap", async () => {
+    calls.length = 0;
+
+    @Injectable()
+    class PluginService implements OnModuleInit, OnPluginInit, OnApplicationBootstrap {
+      onModuleInit(): void {
+        calls.push("plugin:module-init");
+      }
+
+      onPluginInit(): void {
+        calls.push("plugin:plugin-init");
+      }
+
+      onApplicationBootstrap(): void {
+        calls.push("plugin:bootstrap");
+      }
+    }
+
+    @Module({ providers: [PluginService] })
+    class PluginModule {}
+
+    application = await AponiaFactory.create(PluginModule, { logger: false });
+
+    expect(calls).toEqual(["plugin:module-init", "plugin:plugin-init", "plugin:bootstrap"]);
+  });
+
+  test("runs onPluginDestroy before onModuleDestroy while stopping", async () => {
+    calls.length = 0;
+
+    @Injectable()
+    class PluginService implements OnPluginDestroy, OnModuleDestroy {
+      onPluginDestroy(): void {
+        calls.push("plugin:plugin-destroy");
+      }
+
+      onModuleDestroy(): void {
+        calls.push("plugin:module-destroy");
+      }
+    }
+
+    @Module({ providers: [PluginService] })
+    class PluginModule {}
+
+    application = await AponiaFactory.create(PluginModule, { logger: false });
+    await application.close();
+
+    expect(calls).toEqual(["plugin:plugin-destroy", "plugin:module-destroy"]);
   });
 });

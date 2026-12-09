@@ -1,4 +1,4 @@
-import type { Provider, RequestMethod, RouteParameterKind } from "@aponiajs/common";
+import type { PluginMetadata, Provider, RequestMethod, RouteParameterKind } from "@aponiajs/common";
 import type { AponiaApplicationOptions } from "./application.interface.ts";
 
 /**
@@ -56,6 +56,8 @@ export interface AponiaModuleInspection {
    * `String(symbol)`. `undefined` for a statically declared module.
    */
   readonly instanceId: string | undefined;
+  /** The plugin metadata the module declares, when the module is a plugin. */
+  readonly pluginMetadata?: PluginMetadata;
   readonly imports: readonly string[];
   readonly controllers: readonly string[];
   readonly providers: readonly AponiaProviderInspection[];

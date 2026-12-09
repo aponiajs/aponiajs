@@ -1,9 +1,11 @@
-import type { ModuleDefinition, Provider } from "@aponiajs/common";
+import type { ModuleDefinition, PluginMetadata, Provider } from "@aponiajs/common";
 
 /** One module as the graph projection states it: names, never values. */
 export interface ModuleInspection {
   /** The module identity. */
   readonly id: string;
+  /** The plugin metadata the module declares, when the module is a plugin. */
+  readonly pluginMetadata?: PluginMetadata;
   /** The identities of the modules this module imports. */
   readonly imports: readonly string[];
   /** The controller token names this module mounts. */

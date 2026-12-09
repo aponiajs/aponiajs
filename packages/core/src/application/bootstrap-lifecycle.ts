@@ -47,6 +47,11 @@ export function createShutdown(
   const before = collectLifecycleCalls(container, "beforeApplicationShutdown", {
     reverseModules: true,
   });
+  // A plugin stops before the modules that host it, so its teardown never runs
+  // against a module already destroyed.
+  const pluginDestroy = collectLifecycleCalls(container, "onPluginDestroy", {
+    reverseModules: true,
+  });
   const destroy = collectLifecycleCalls(container, "onModuleDestroy", { reverseModules: true });
   const after = collectLifecycleCalls(container, "onApplicationShutdown", {
     reverseModules: true,
@@ -60,6 +65,7 @@ export function createShutdown(
     closed = true;
     await runHooks(before, logger, signal);
     await stop(force);
+    await runHooks(pluginDestroy, logger);
     await runHooks(destroy, logger);
     await runHooks(after, logger, signal);
   };

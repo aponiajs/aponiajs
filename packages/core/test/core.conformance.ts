@@ -333,3 +333,19 @@ test("the Vite+ lane resolves circular provider dependencies using forwardRef", 
   expect(a.callB()).toBe("ServiceB");
   expect(b.callA()).toBe("ServiceA");
 });
+
+test("the Vite+ lane lists a module's plugin metadata in the graph inspection", () => {
+  const leaf = defineModule({
+    id: "core-conformance-plugin",
+    pluginMetadata: { name: "cache", version: "1.0.0" },
+  });
+  const root = defineModule({ id: "core-conformance-root", imports: [leaf] });
+
+  const inspection = compileModuleGraph(root).inspect();
+
+  expect(inspection.modules[0]?.pluginMetadata).toEqual({
+    name: "cache",
+    version: "1.0.0",
+  });
+  expect(inspection.modules[1]?.pluginMetadata).toBeUndefined();
+});

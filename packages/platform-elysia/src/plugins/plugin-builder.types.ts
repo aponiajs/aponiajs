@@ -1,19 +1,21 @@
-import type { DynamicModule, Token } from "@aponiajs/common";
-import type { AsyncPluginOptions } from "@aponiajs/common";
+import type { AponiaPlugin, DynamicModule, ModuleAsyncOptions } from "@aponiajs/common";
 import type { ElysiaPlugin } from "./plugin.types.ts";
+import type { PluginModuleOptions } from "./plugin.types.ts";
 
 export type { AsyncPluginOptions } from "@aponiajs/common";
 
 /**
  * Module shape returned by `wrapElysiaPlugin`.
+ *
+ * A full `AponiaPlugin`: the wrapped plugin's name and the bridge's release
+ * are its metadata, and `forRootAsync` accepts the same three asynchronous
+ * arms every configurable module does.
  */
-export interface ElysiaBridgePluginModule<TOptions> {
+export interface ElysiaBridgePluginModule<TOptions> extends AponiaPlugin<TOptions> {
   /** Registers the wrapped native Elysia plugin with options. */
   forRoot(options?: TOptions, key?: string): DynamicModule;
   /** Registers the wrapped native Elysia plugin with asynchronous options. */
-  forRootAsync<const TDependencies extends readonly Token<unknown>[]>(
-    asyncOptions: AsyncPluginOptions<TOptions, TDependencies>,
-  ): DynamicModule;
+  forRootAsync(options: ModuleAsyncOptions<TOptions> & PluginModuleOptions): DynamicModule;
 }
 
 /**

@@ -616,6 +616,10 @@
           "kind": "type"
         },
         {
+          "name": "AponiaPlugin",
+          "kind": "type"
+        },
+        {
           "name": "AponiaRootModule",
           "kind": "type"
         },
@@ -952,6 +956,10 @@
           "kind": "value"
         },
         {
+          "name": "definePluginModule",
+          "kind": "value"
+        },
+        {
           "name": "Delete",
           "kind": "value"
         },
@@ -966,6 +974,14 @@
         {
           "name": "DeprecationOptions",
           "kind": "type"
+        },
+        {
+          "name": "DiscoveredProvider",
+          "kind": "type"
+        },
+        {
+          "name": "DiscoveryService",
+          "kind": "value"
         },
         {
           "name": "DownloadFileOptions",
@@ -1117,6 +1133,10 @@
         },
         {
           "name": "getModuleMetadata",
+          "kind": "value"
+        },
+        {
+          "name": "getModulePluginMetadata",
           "kind": "value"
         },
         {
@@ -1720,6 +1740,14 @@
           "kind": "type"
         },
         {
+          "name": "OnPluginDestroy",
+          "kind": "type"
+        },
+        {
+          "name": "OnPluginInit",
+          "kind": "type"
+        },
+        {
           "name": "Optional",
           "kind": "value"
         },
@@ -1885,6 +1913,10 @@
         },
         {
           "name": "PlatformRouteHandler",
+          "kind": "type"
+        },
+        {
+          "name": "PluginMetadata",
           "kind": "type"
         },
         {
@@ -2800,6 +2832,14 @@
           "kind": "value"
         },
         {
+          "name": "AponiaHttpApplication",
+          "kind": "value"
+        },
+        {
+          "name": "AponiaHttpApplicationBoot",
+          "kind": "type"
+        },
+        {
           "name": "APP_FILTER",
           "kind": "value"
         },
@@ -2842,6 +2882,10 @@
         {
           "name": "attachRequestContextId",
           "kind": "value"
+        },
+        {
+          "name": "BootedHttpApplication",
+          "kind": "type"
         },
         {
           "name": "buildArguments",
@@ -2928,6 +2972,10 @@
           "kind": "value"
         },
         {
+          "name": "createBootstrapFactory",
+          "kind": "value"
+        },
+        {
           "name": "createContainer",
           "kind": "value"
         },
@@ -3009,6 +3057,10 @@
         },
         {
           "name": "LifecycleHookContract",
+          "kind": "type"
+        },
+        {
+          "name": "ListenerRef",
           "kind": "type"
         },
         {

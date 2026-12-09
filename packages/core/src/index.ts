@@ -88,6 +88,12 @@ export {
   resolvePipe,
 } from "./pipes/pipe.resolver.ts";
 export { createShutdown } from "./application/bootstrap-lifecycle.ts";
+export { AponiaHttpApplication, createBootstrapFactory } from "./application/bootstrap.ts";
+export type {
+  AponiaHttpApplicationBoot,
+  BootedHttpApplication,
+  ListenerRef,
+} from "./application/bootstrap.ts";
 export {
   resolveClasses,
   resolveGatewayFilters,

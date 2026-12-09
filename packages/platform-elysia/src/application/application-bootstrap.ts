@@ -691,6 +691,14 @@ export async function bootstrapAponiaApplication(
   })) {
     await call();
   }
+  // A plugin starts after its host module initialized and before the
+  // application bootstrap pass, so its start work never runs against a
+  // module still resolving and never after the application is listening.
+  for (const call of collectLifecycleCalls(container, "onPluginInit", {
+    includeController: isElysiaController,
+  })) {
+    await call();
+  }
 
   // The shutdown plan is collected once, while the container holds every
   // instance, and handed to the wrapper through the symbol seam below. Reading
@@ -698,6 +706,12 @@ export async function bootstrapAponiaApplication(
   // container: an application the boot did not produce reads as `undefined` and
   // keeps the behaviour it has today.
   const beforeShutdown = collectLifecycleCalls(container, "beforeApplicationShutdown", {
+    includeController: isElysiaController,
+    reverseModules: true,
+  });
+  // A plugin stops before the modules that host it, so its teardown never runs
+  // against a module already destroyed.
+  const pluginDestroy = collectLifecycleCalls(container, "onPluginDestroy", {
     includeController: isElysiaController,
     reverseModules: true,
   });
@@ -740,6 +754,7 @@ export async function bootstrapAponiaApplication(
 
       afterStopDone ??= (async () => {
         await microserviceRuntime?.close();
+        await runShutdownHooks(pluginDestroy, logger);
         await runShutdownHooks(moduleDestroy, logger);
         await runShutdownHooks(applicationShutdown, logger, signal);
       })();

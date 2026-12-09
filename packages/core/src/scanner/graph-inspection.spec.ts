@@ -53,6 +53,34 @@ test("inspects controller, provider, import, and export names of every module", 
   expect(Object.isFrozen(inspection.modules[0]!.controllers)).toBe(true);
 });
 
+test("lists a module's plugin metadata and omits it for a module without one", () => {
+  const leaf = defineModule({
+    id: "inspection-plugin-leaf",
+    pluginMetadata: { name: "cache", version: "1.0.0" },
+  });
+  const root = defineModule({ id: "inspection-plugin-root", imports: [leaf] });
+
+  const inspection = compileModuleGraph(root).inspect();
+
+  expect(inspection.modules).toEqual([
+    {
+      id: "inspection-plugin-leaf",
+      pluginMetadata: { name: "cache", version: "1.0.0" },
+      imports: [],
+      controllers: [],
+      providers: [],
+      exports: [],
+    },
+    {
+      id: "inspection-plugin-root",
+      imports: ["inspection-plugin-leaf"],
+      controllers: [],
+      providers: [],
+      exports: [],
+    },
+  ]);
+});
+
 test("reports every import exporting the located token as an ambiguous lookup", () => {
   const value = createToken<number>("ambiguous-lookup-value");
   const left: ModuleDefinition = {

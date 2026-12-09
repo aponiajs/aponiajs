@@ -4,6 +4,7 @@ import type { MiddlewareConsumer } from "./middleware.interface.ts";
 import type { NestProvider, Provider } from "./provider.interface.ts";
 import type { ClassToken, InjectionDependency, Token } from "./token.interface.ts";
 import type { ForwardReference } from "./forward-ref.interface.ts";
+import type { PluginMetadata } from "../platform/plugin.interface.ts";
 
 /**
  * The method an options-factory class implements for `useClass` and
@@ -82,6 +83,14 @@ export interface ModuleDefinition {
   readonly moduleIdentity?: symbol;
   /** Whether exported providers are visible globally across the graph. */
   readonly global?: boolean;
+  /**
+   * The plugin metadata this module declares, when the module is a plugin.
+   *
+   * Read from the `@Module()` declaration, from the registration that built
+   * the definition, or from `definePluginModule` on the module class; the
+   * graph lists it in `inspect()` either way.
+   */
+  readonly pluginMetadata?: PluginMetadata;
   /** The constructor token of the decorated module class, if lowered from one. */
   readonly moduleClass?: ClassToken<unknown>;
   /** Optional middleware configuration hook. */
@@ -101,6 +110,8 @@ export interface ModuleOptions {
   readonly id: string;
   readonly instanceId?: symbol;
   readonly global?: boolean;
+  /** The plugin metadata this module declares, when the module is a plugin. */
+  readonly pluginMetadata?: PluginMetadata;
   readonly moduleClass?: ClassToken<unknown>;
   readonly configure?: (consumer: MiddlewareConsumer) => void;
   readonly imports?: readonly ModuleImportDescriptor[];
@@ -123,6 +134,9 @@ export type ModuleDescriptor<TOptions extends ModuleOptions> = Omit<
 > &
   Readonly<{
     id: TOptions["id"];
+    pluginMetadata?: TOptions extends { readonly pluginMetadata: infer TPluginMetadata }
+      ? TPluginMetadata
+      : undefined;
     imports: TOptions extends {
       readonly imports: infer TImports extends readonly ModuleDefinition[];
     }

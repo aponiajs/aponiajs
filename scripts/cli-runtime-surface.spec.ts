@@ -569,6 +569,14 @@ const unreadMetadataKeys: ReadonlyMap<string, string> = new Map([
     "a controller or route with @Sse() is declined to the decorated graph rather than emitted",
   ],
   ["aponia.pipes.metadata", "pipe metadata is resolved during runtime route compilation"],
+  [
+    "aponia.plugin.metadata",
+    "plugin metadata is stamped at registration time and read by the runtime graph inspection, not by a CLI descriptor analysis",
+  ],
+  [
+    "aponia.plugin.wrapped-registration",
+    "the registration marker is a runtime guard against double-wrapping a plugin module, not decorator metadata a descriptor carries",
+  ],
 ]);
 
 /** How a runtime declaration is read. */

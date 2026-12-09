@@ -136,6 +136,8 @@ export type {
   OnApplicationShutdown,
   OnModuleDestroy,
   OnModuleInit,
+  OnPluginDestroy,
+  OnPluginInit,
 } from "./interfaces/lifecycle.interface.ts";
 export { ConsoleLogger, Logger } from "./services/console-logger.service.ts";
 export { formatLogValue } from "./services/log-value.ts";
@@ -493,6 +495,10 @@ export type {
   ResolvedPlatformModule,
 } from "./platform/platform-module.types.ts";
 export type { AsyncPluginOptions } from "./platform/plugin-builder.types.ts";
+export { definePluginModule, getModulePluginMetadata } from "./platform/plugin.ts";
+export type { AponiaPlugin, PluginMetadata } from "./platform/plugin.interface.ts";
+export { DiscoveryService } from "./discovery/discovery.service.ts";
+export type { DiscoveredProvider } from "./discovery/discovery.service.ts";
 export { provideConfiguration, provideConfigurationAsync } from "./configuration/provider.ts";
 export type { AsyncConfigurationOptions } from "./configuration/provider.ts";
 export { AuthGuard } from "./security/auth.guard.ts";
