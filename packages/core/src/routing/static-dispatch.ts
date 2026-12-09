@@ -1,4 +1,5 @@
 import {
+  formatErrorForLog,
   HttpError,
   slicePathname,
   type CanActivate,
@@ -134,10 +135,7 @@ function answerStaticError(
   }
   if (logger !== undefined) {
     try {
-      logger.error(
-        error instanceof Error ? error.message : "An unhandled request failure occurred.",
-        "ExceptionsHandler",
-      );
+      logger.error(formatErrorForLog(error), "ExceptionsHandler");
     } catch {
       // A throwing logger must not mask the HTTP error response.
     }

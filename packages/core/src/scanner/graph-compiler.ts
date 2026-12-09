@@ -1,5 +1,6 @@
 import {
   AponiaError,
+  diagnosticError,
   getTokenName,
   isApplicationEnhancerToken,
   isForwardRef,
@@ -45,9 +46,13 @@ export function compileModuleGraph(
     const identity = module.instanceId ?? module.moduleIdentity ?? module.id;
     const registered = modulesByIdentity.get(identity);
     if (registered && registered !== module) {
-      throw new AponiaError(
+      throw diagnosticError(
         "DUPLICATE_MODULE",
-        `Module id "${module.id}" belongs to more than one definition.`,
+        {
+          code: "APO-E207",
+          title: `Module id "${module.id}" belongs to more than one definition.`,
+          help: "Give each module definition a distinct id, or reuse the same definition object instead of declaring it twice.",
+        },
         { module: module.id },
       );
     }
@@ -56,9 +61,13 @@ export function compileModuleGraph(
     const cycleIndex = visiting.indexOf(module);
     if (cycleIndex >= 0) {
       const cycle = [...visiting.slice(cycleIndex), module].map((item) => item.id);
-      throw new AponiaError(
+      throw diagnosticError(
         "MODULE_CYCLE",
-        `Module import cycle detected: ${cycle.join(" -> ")}.`,
+        {
+          code: "APO-E208",
+          title: `Module import cycle detected: ${cycle.join(" -> ")}.`,
+          help: "Break the import cycle: move the shared provider into a third module both sides import.",
+        },
         { cycle },
       );
     }
@@ -103,17 +112,25 @@ function validateOwnProviders(module: ModuleDefinition): void {
     const problem = providerShapeProblem(provider);
 
     if (problem !== undefined) {
-      throw new AponiaError(
+      throw diagnosticError(
         "INVALID_PROVIDER",
-        `Module "${module.id}" declares providers[${index}], which is not a provider this release can use: ${problem}.`,
+        {
+          code: "APO-E214",
+          title: `Module "${module.id}" declares providers[${index}], which is not a provider this release can use: ${problem}.`,
+          help: "Declare the entry with one of the provider factories (provideValue, provideFactory, provideClass, provideAlias) or remove it.",
+        },
         { module: module.id, index, problem },
       );
     }
 
     if (tokens.has(provider.provide) && !isApplicationEnhancerToken(provider.provide)) {
-      throw new AponiaError(
+      throw diagnosticError(
         "DUPLICATE_PROVIDER",
-        `Module "${module.id}" declares token "${getTokenName(provider.provide)}" more than once.`,
+        {
+          code: "APO-E209",
+          title: `Module "${module.id}" declares token "${getTokenName(provider.provide)}" more than once.`,
+          help: "Declare the token once per module, or give each declaration a distinct token.",
+        },
         { module: module.id, token: getTokenName(provider.provide) },
       );
     }
@@ -128,9 +145,13 @@ function validateExports(graph: ModuleGraph): void {
         graph.locate(module, token);
       } catch (error) {
         if (error instanceof AponiaError && error.code === "MISSING_PROVIDER") {
-          throw new AponiaError(
+          throw diagnosticError(
             "INVALID_EXPORT",
-            `Module "${module.id}" cannot export missing token "${getTokenName(token)}".`,
+            {
+              code: "APO-E211",
+              title: `Module "${module.id}" cannot export missing token "${getTokenName(token)}".`,
+              help: "Remove the token from exports, or declare a provider for it in this module.",
+            },
             { module: module.id, token: getTokenName(token) },
           );
         }
@@ -174,18 +195,26 @@ function validateControllers(graph: ModuleGraph): void {
     const controllerTokens = new Set<Token<unknown>>();
     for (const controller of module.controllers) {
       if (controllerTokens.has(controller.token)) {
-        throw new AponiaError(
+        throw diagnosticError(
           "DUPLICATE_PROVIDER",
-          `Module "${module.id}" declares controller "${getTokenName(controller.token)}" more than once.`,
+          {
+            code: "APO-E209",
+            title: `Module "${module.id}" declares controller "${getTokenName(controller.token)}" more than once.`,
+            help: "Declare the controller once per module.",
+          },
           { module: module.id, token: getTokenName(controller.token) },
         );
       }
       controllerTokens.add(controller.token);
 
       if (normalizeProviderScope(controller.scope) === "transient") {
-        throw new AponiaError(
+        throw diagnosticError(
           "INVALID_CONTROLLER",
-          `Controller "${getTokenName(controller.token)}" in module "${module.id}" declares a transient scope; a controller is either singleton or request-scoped.`,
+          {
+            code: "APO-E212",
+            title: `Controller "${getTokenName(controller.token)}" in module "${module.id}" declares a transient scope; a controller is either singleton or request-scoped.`,
+            help: "Declare the controller without a scope, or with Scope.REQUEST.",
+          },
           {
             module: module.id,
             controller: getTokenName(controller.token),

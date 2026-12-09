@@ -5,7 +5,7 @@ import {
   type AponiaContainer,
 } from "@aponiajs/core";
 import {
-  AponiaError,
+  diagnosticError,
   type AponiaRootModule,
   type ControllerDefinition,
   type LoggerService,
@@ -186,7 +186,11 @@ export class AponiaFactory {
 
     const createApplication = async (options: AponiaApplicationOptions, deferInit = false) => {
       if (closing !== undefined || closingFixture !== undefined) {
-        throw new AponiaError("INVALID_CONFIGURATION", "Cannot mount a closed module container.");
+        throw diagnosticError("INVALID_CONFIGURATION", {
+          code: "APO-E204",
+          title: "Cannot mount a closed module container.",
+          help: "Create a new container instead of reusing one that was closed.",
+        });
       }
       const app = (application ??= createFacade(options));
       if (deferInit) {

@@ -1,7 +1,7 @@
 import {
-  AponiaError,
   APP_GUARD,
   RolesGuard,
+  diagnosticError,
   getTokenName,
   type RouteAuthorization,
 } from "@aponiajs/common";
@@ -150,9 +150,13 @@ export function assertRouteAuthorization(routes: readonly RouteAuthorizationInpu
       ...(roles.length > 0 ? [`roles ${JSON.stringify(roles)}`] : []),
       ...(permissions.length > 0 ? [`permissions ${JSON.stringify(permissions)}`] : []),
     ].join(" and ");
-    throw new AponiaError(
+    throw diagnosticError(
       "UNGUARDED_AUTHORIZATION",
-      `Route "${route.method} ${route.path}" in module "${route.module}" declares ${declared} but no ${missingGuards.join(" or ")} runs for it. Add ${missingGuards.join(" and ")} to the route, its controller, or the application's guards.`,
+      {
+        code: "APO-E203",
+        title: `Route "${route.method} ${route.path}" in module "${route.module}" declares ${declared} but no ${missingGuards.join(" or ")} runs for it.`,
+        help: `Add ${missingGuards.join(" and ")} to the route, its controller, or the application's guards.`,
+      },
       {
         module: route.module,
         controller: route.controller,

@@ -3,6 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import type { UpdateCheckReport } from "../interfaces/update-notifier.interface.ts";
 import { formatCompilerIssue } from "../compiler/compiler-engine.ts";
 import { watchCompiler } from "../compiler/compiler-watch.ts";
+import { formatCliError } from "./cli-diagnostic.ts";
 import { checkForUpdatesAndAdvisories, formatUpdateAdvisoryBanner } from "./update-notifier.ts";
 
 /**
@@ -121,7 +122,7 @@ export async function runDevServer(
           },
         }).catch((error: unknown) => {
           const message = error instanceof Error ? error.message : String(error);
-          console.error(`aponia dev: the safety watch failed: ${message}`);
+          console.error(formatCliError(new Error(`the safety watch failed: ${message}`)));
         });
 
   const child = Bun.spawn([...devCommand(entry)], {

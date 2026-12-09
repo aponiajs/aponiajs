@@ -1,4 +1,5 @@
 import { relative } from "node:path";
+import { formatDiagnostic } from "@aponiajs/common";
 import { compileProject, formatCompilerIssue } from "../compiler/compiler-engine.ts";
 import { analyzeBuildProject, invokerModuleFileName } from "./build-project-analysis.ts";
 import {
@@ -57,21 +58,44 @@ export async function generateInvokers(
   if (!safety.ok) {
     throw new Error(
       [
-        `The build is refused: ${safety.issues.length} safety issue${safety.issues.length === 1 ? "" : "s"} in ${safety.filesChecked} files.`,
-        ...safety.issues.map((issue) => formatCompilerIssue(issue)),
-        "Pass --no-strict-safety to build without the safety gate.",
+        formatDiagnostic(
+          {
+            severity: "error",
+            code: "APO-E206",
+            title: `The build is refused: ${safety.issues.length} safety issue${safety.issues.length === 1 ? "" : "s"} in ${safety.filesChecked} files.`,
+            help: "Pass --no-strict-safety to build without the safety gate, or fix the safety issues below.",
+          },
+          { stream: "stderr" },
+        ),
+        ...safety.issues.map((issue) => formatCompilerIssue(issue, { stream: "stderr" })),
       ].join("\n\n"),
     );
   }
   if (analysis.controllers.length === 0) {
     throw new Error(
-      `No class decorated with @Controller() was found under "${relative(projectRoot, sourceRoot)}".`,
+      formatDiagnostic(
+        {
+          severity: "error",
+          code: "APO-E302",
+          title: `No class decorated with @Controller() was found under "${relative(projectRoot, sourceRoot)}".`,
+          help: "Add a controller class decorated with @Controller(), or point the build at the directory that holds one.",
+        },
+        { stream: "stderr" },
+      ),
     );
   }
   if (emitted.source === undefined) {
     const [first] = emitted.declined;
     throw new Error(
-      `No handler could be generated for. The first was "${first?.controller}.${first?.method}": ${first?.reason}.`,
+      formatDiagnostic(
+        {
+          severity: "error",
+          code: "APO-E302",
+          title: `No handler could be generated for. The first was "${first?.controller}.${first?.method}": ${first?.reason}.`,
+          help: "Change the handler so the build can prove it safe, or leave it on the platform's own compile path by removing it from the generated module.",
+        },
+        { stream: "stderr" },
+      ),
     );
   }
   const pending: PendingFile[] = [

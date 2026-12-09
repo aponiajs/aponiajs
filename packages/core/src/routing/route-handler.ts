@@ -1,6 +1,7 @@
 import {
   applyDeprecationHeaders,
   compileSlotValidator,
+  formatErrorForLog,
   hasResponseHeaderEntries,
   RouteContextMask,
   type CompiledSlotValidator,
@@ -790,10 +791,7 @@ function reportFailure(logger: LoggerService | undefined, error: unknown): void 
     return;
   }
   try {
-    logger.error(
-      error instanceof Error ? error.message : "An unhandled request failure occurred.",
-      "ExceptionsHandler",
-    );
+    logger.error(formatErrorForLog(error), "ExceptionsHandler");
   } catch {
     // A logger that throws may not turn one failure into two.
   }

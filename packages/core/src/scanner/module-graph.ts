@@ -1,5 +1,6 @@
 import {
   AponiaError,
+  diagnosticError,
   getTokenName,
   isOptionalInjection,
   ModuleRef,
@@ -10,7 +11,7 @@ import {
   type Token,
 } from "@aponiajs/common";
 import { getProviderDependencies } from "./dependencies.ts";
-import { formatMissingProviderDiagnostic } from "./diagnostic-formatter.ts";
+import { missingProviderDiagnostic } from "./diagnostic-formatter.ts";
 import type { GraphInspection, ProviderLocation } from "../interfaces/graph.interface.ts";
 
 /**
@@ -238,9 +239,13 @@ export class ModuleGraph {
    */
   locate(module: ModuleDefinition, token: Token<unknown>): ProviderLocation {
     if (!this.#moduleSet.has(module)) {
-      throw new AponiaError(
+      throw diagnosticError(
         "MISSING_PROVIDER",
-        `Module "${module.id}" is not part of the compiled graph.`,
+        {
+          code: "APO-E201",
+          title: `Module "${module.id}" is not part of the compiled graph.`,
+          help: `Ensure module "${module.id}" is imported by the root module.`,
+        },
         {
           module: module.id,
           token: getTokenName(token),
@@ -314,9 +319,13 @@ export class ModuleGraph {
         }
 
         if (globalCandidates.size > 1) {
-          throw new AponiaError(
+          throw diagnosticError(
             "AMBIGUOUS_PROVIDER",
-            `Token "${getTokenName(token)}" is exported by multiple global modules: ${[...globalCandidates.values()].map((item) => item.module.id).join(", ")}.`,
+            {
+              code: "APO-E202",
+              title: `Token "${getTokenName(token)}" is exported by multiple global modules: ${[...globalCandidates.values()].map((item) => item.module.id).join(", ")}.`,
+              help: "Export the token from only one global module, or re-export one shared provider from both.",
+            },
             {
               module: module.id,
               token: getTokenName(token),
@@ -335,9 +344,13 @@ export class ModuleGraph {
       }
 
       if (candidates.size > 1) {
-        throw new AponiaError(
+        throw diagnosticError(
           "AMBIGUOUS_PROVIDER",
-          `Token "${getTokenName(token)}" is exported by multiple imports of module "${module.id}".`,
+          {
+            code: "APO-E202",
+            title: `Token "${getTokenName(token)}" is exported by multiple imports of module "${module.id}".`,
+            help: "Export the token from only one of the listed modules, or re-export one shared provider from both.",
+          },
           {
             module: module.id,
             token: getTokenName(token),
@@ -410,31 +423,25 @@ export class ModuleGraph {
       }
     }
 
-    const hintSection =
-      hints.length > 0 ? ` Hints:\n${hints.map((h) => `  - ${h}`).join("\n")}` : "";
-
     const declaring = declaringModules[0];
     const isImported = declaring
       ? module.imports.some((rawImport) => resolveForwardRef(rawImport) === declaring)
       : undefined;
     const isExported = declaring ? declaring.exports.includes(token) : undefined;
 
-    const diagnostic = formatMissingProviderDiagnostic({
-      token: tokenDescription,
-      requestingModule: module.id,
-      declaringModule: declaring?.id,
-      isImported,
-      isExported,
-    });
-
-    return new AponiaError(
+    return diagnosticError(
       "MISSING_PROVIDER",
-      `${diagnostic}\n\nModule "${module.id}" cannot resolve token "${tokenDescription}".${hintSection}`,
+      missingProviderDiagnostic({
+        token: tokenDescription,
+        requestingModule: module.id,
+        declaringModule: declaring?.id,
+        isImported,
+        isExported,
+      }),
       {
         module: module.id,
         token: tokenDescription,
         hints: Object.freeze(hints),
-        diagnostic,
       },
     );
   }

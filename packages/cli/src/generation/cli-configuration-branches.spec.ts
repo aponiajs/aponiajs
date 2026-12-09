@@ -38,14 +38,16 @@ describe("the CLI configuration", () => {
 
   test("refuses an unknown language, an unknown builder, and the deprecated webpack flag", () => {
     expect(() => mergeConfiguration({ language: "coffee" }, "aponia-cli.json")).toThrow(
-      'Unrecognized language "coffee" in aponia-cli.json. Use "ts" or "js".',
+      'error[APO-E301]: Unrecognized language "coffee" in aponia-cli.json.\n  = help: Use "ts" or "js".',
     );
     expect(() =>
       mergeConfiguration({ compilerOptions: { builder: "esbuild" } }, "aponia-cli.json"),
-    ).toThrow('Unknown builder "esbuild". Use "tsc" or "swc".');
+    ).toThrow('error[APO-E301]: Unknown builder "esbuild".\n  = help: Use "tsc" or "swc".');
     expect(() =>
       mergeConfiguration({ compilerOptions: { webpack: true } }, "aponia-cli.json"),
-    ).toThrow('The "webpack" builder is not supported by the Aponia CLI.');
+    ).toThrow(
+      'error[APO-E301]: The "webpack" builder is not supported by the Aponia CLI.\n  = help: Use "tsc" or "swc": both map to the workspace\'s Bun/Vite+ build.',
+    );
   });
 
   test("resolves the supported builders", () => {

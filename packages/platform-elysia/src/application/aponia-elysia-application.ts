@@ -1,5 +1,6 @@
 import {
   AponiaError,
+  diagnosticError,
   notifySystemLogger,
   type LoggerService,
   type ClassToken,
@@ -300,7 +301,11 @@ export class AponiaApplication<TNativeApplication extends AnyElysia = Elysia> {
    */
   async init(): Promise<this> {
     if (this.#closing !== undefined) {
-      throw new AponiaError("INVALID_CONFIGURATION", "Cannot initialize a closed application.");
+      throw diagnosticError("INVALID_CONFIGURATION", {
+        code: "APO-E204",
+        title: "Cannot initialize a closed application.",
+        help: "Create a new application instead of reusing one that was closed.",
+      });
     }
     if (this.#applied || (!this.#surface.enabled && this.#boot?.deferredClose === undefined)) {
       return this;

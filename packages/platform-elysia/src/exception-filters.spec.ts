@@ -530,8 +530,8 @@ describe("exception filters", () => {
     expect(response.status).toBe(500);
     expect(response.headers.get("content-type")).toContain("application/problem+json");
     expect(logger.errors.map((record) => record.message)).toEqual([
-      "Error: filter exploded",
-      "Error: unmapped as well",
+      "error[APO-E200]: filter exploded\n  = help: Fix the handler so it does not throw, or add an exception filter that answers this failure.",
+      "error[APO-E200]: unmapped as well\n  = help: Fix the handler so it does not throw, or add an exception filter that answers this failure.",
     ]);
     expect(body).not.toContain("filter exploded");
     expect(body).not.toContain("unmapped as well");

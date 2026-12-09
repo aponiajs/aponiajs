@@ -243,8 +243,8 @@ test.serial("exits with 1 and reports a rejected flag value through console.erro
     expect(await runCli(["new", "app", "--dry-run=abc"])).toBe(1);
     expect(await runCli(["generate", "controller", "user", "--crud=abc"])).toBe(1);
     expect(errors).toEqual([
-      'Aponia CLI error: Option "--dry-run" does not accept a value.',
-      'Aponia CLI error: Option "--crud" does not accept a value.',
+      'error[APO-E300]: Option "--dry-run" does not accept a value.\n  = help: Fix the reported problem and run the command again.',
+      'error[APO-E300]: Option "--crud" does not accept a value.\n  = help: Fix the reported problem and run the command again.',
     ]);
   } finally {
     error.mockRestore();

@@ -237,8 +237,20 @@ test("the Vite+ lane instantiates transient providers on each resolution and ref
   expect(() => container.get(unsupportedToken)).toThrow(
     expect.objectContaining({
       code: "UNSUPPORTED_PROVIDER_SCOPE",
-      details: { token: "conformance-unsupported", scope: "invalid-scope" },
+      details: expect.objectContaining({
+        token: "conformance-unsupported",
+        scope: "invalid-scope",
+      }),
     }),
+  );
+  let failure: unknown;
+  try {
+    container.get(unsupportedToken);
+  } catch (error) {
+    failure = error;
+  }
+  expect((failure as { details: { diagnostic: { code: string } } }).details.diagnostic.code).toBe(
+    "APO-E221",
   );
 });
 

@@ -1,5 +1,6 @@
 import { readdir } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
+import { cliDiagnosticError } from "../commands/cli-diagnostic.ts";
 import { loadCliConfiguration } from "./cli-configuration.ts";
 import { scanSourceFiles } from "./file-scanner.ts";
 import type {
@@ -30,8 +31,10 @@ export function requireProjectConfiguration(
   loaded: LoadedCliConfiguration,
 ): AponiaCliConfiguration {
   if (loaded.source === "defaults") {
-    throw new Error(
-      'Could not find "aponia-cli.json" (or a legacy "aponia.json"). Run the command from an Aponia project root.',
+    throw cliDiagnosticError(
+      "APO-E301",
+      'Could not find "aponia-cli.json" (or a legacy "aponia.json").',
+      "Run the command from an Aponia project root, or pass --config <path> to name the configuration file.",
     );
   }
   return loaded.configuration;

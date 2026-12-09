@@ -20,6 +20,7 @@ describe("http policies", () => {
         compression: false,
       }),
     ).toBeUndefined();
+    expect(resolveApplicationHttpPolicies({ compression: { enabled: false } })).toBeUndefined();
   });
 
   test("refuses an invalid declaration", () => {
@@ -114,6 +115,17 @@ describe("http policies", () => {
       policies,
     );
     expect(second.status).toBe(304);
+  });
+
+  test("resolves an enabled compression policy with the default threshold", () => {
+    expect(resolved({ compression: { enabled: true } }).compression).toEqual({
+      enabled: true,
+      threshold: 1024,
+    });
+    expect(resolved({ compression: true }).compression).toEqual({
+      enabled: true,
+      threshold: 1024,
+    });
   });
 
   test("compresses a large accepted body and leaves a small one alone", async () => {

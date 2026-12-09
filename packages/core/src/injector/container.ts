@@ -1,5 +1,6 @@
 import {
   AponiaError,
+  diagnosticError,
   getTokenName,
   isApplicationEnhancerToken,
   isForwardRef,
@@ -309,9 +310,13 @@ export class AponiaContainer {
     const activeContext = context ?? this.#contextAccessor?.();
     if (scope === "request") {
       if (!activeContext) {
-        throw new AponiaError(
+        throw diagnosticError(
           "MISSING_REQUEST_CONTEXT",
-          `Cannot create request-scoped provider "${getTokenName(location.provider.provide)}" outside of an active request context.`,
+          {
+            code: "APO-E218",
+            title: `Cannot create request-scoped provider "${getTokenName(location.provider.provide)}" outside of an active request context.`,
+            help: "Create it inside a request handler, or change the provider to singleton scope.",
+          },
           {
             module: location.module.id,
             token: getTokenName(location.provider.provide),
@@ -393,9 +398,13 @@ export class AponiaContainer {
     if (this.controllerScope(module, controller) === "request") {
       const activeContext = context ?? this.#contextAccessor?.();
       if (!activeContext) {
-        throw new AponiaError(
+        throw diagnosticError(
           "MISSING_REQUEST_CONTEXT",
-          `Cannot construct request-scoped controller "${getTokenName(controller.token)}" outside of an active request context.`,
+          {
+            code: "APO-E218",
+            title: `Cannot construct request-scoped controller "${getTokenName(controller.token)}" outside of an active request context.`,
+            help: "Construct it inside a request handler, or change the controller to singleton scope.",
+          },
           { module: module.id, token: getTokenName(controller.token) },
         );
       }
@@ -445,9 +454,13 @@ export class AponiaContainer {
     const cycle = [...this.#resolving.slice(cycleIndex), location].map(
       (item) => `${item.module.id}:${getTokenName(item.provider.provide)}`,
     );
-    throw new AponiaError(
+    throw diagnosticError(
       "PROVIDER_CYCLE",
-      `Provider dependency cycle detected: ${cycle.join(" -> ")}.`,
+      {
+        code: "APO-E210",
+        title: `Provider dependency cycle detected: ${cycle.join(" -> ")}.`,
+        help: "Break the cycle: extract the shared dependency both providers need, or declare one side with forwardRef().",
+      },
       { cycle },
     );
   }
@@ -461,9 +474,13 @@ export class AponiaContainer {
 
     if (scope === "request") {
       if (!activeContext) {
-        throw new AponiaError(
+        throw diagnosticError(
           "MISSING_REQUEST_CONTEXT",
-          `Cannot resolve request-scoped provider "${getTokenName(location.provider.provide)}" outside of an active request context.`,
+          {
+            code: "APO-E218",
+            title: `Cannot resolve request-scoped provider "${getTokenName(location.provider.provide)}" outside of an active request context.`,
+            help: "Resolve it inside a request handler, or change the provider to singleton scope.",
+          },
           {
             module: location.module.id,
             token: getTokenName(location.provider.provide),
@@ -724,9 +741,13 @@ export class AponiaContainer {
     if (!isApplicationEnhancerToken(token)) {
       return;
     }
-    throw new AponiaError(
+    throw diagnosticError(
       "MISSING_PROVIDER",
-      `Token "${getTokenName(token as Token<unknown>)}" is an application-enhancer pseudo-provider and has no single instance to resolve.`,
+      {
+        code: "APO-E201",
+        title: `Token "${getTokenName(token as Token<unknown>)}" is an application-enhancer pseudo-provider and has no single instance to resolve.`,
+        help: "Declare the enhancer through the application options or another token.",
+      },
       {
         token: getTokenName(token as Token<unknown>),
         pseudoProvider: true,
@@ -779,9 +800,13 @@ export class AponiaContainer {
     if (this.#contextGuard === undefined || this.#contextGuard(context)) {
       return;
     }
-    throw new AponiaError(
+    throw diagnosticError(
       "STALE_LIFETIME",
-      `Cannot resolve request-scoped "${getTokenName(token)}" from a request context whose lifetime has ended.`,
+      {
+        code: "APO-E219",
+        title: `Cannot resolve request-scoped "${getTokenName(token)}" from a request context whose lifetime has ended.`,
+        help: "Do not keep a request-scoped instance past the request; resolve it again inside the new request.",
+      },
       {
         module: module.id,
         token: getTokenName(token),
@@ -878,9 +903,13 @@ class ContainerModuleRef extends ModuleRef {
 
 /** The failure a context token raises outside a request. */
 function missingRequestContext(token: string): AponiaError {
-  return new AponiaError(
+  return diagnosticError(
     "MISSING_REQUEST_CONTEXT",
-    `Cannot resolve "${token}" outside of an active request context.`,
+    {
+      code: "APO-E218",
+      title: `Cannot resolve "${token}" outside of an active request context.`,
+      help: "Resolve it inside a request handler, where the request context is active.",
+    },
     { token },
   );
 }
@@ -898,9 +927,13 @@ function assertSynchronous(instance: unknown, provider: Provider): void {
   if (typeof (instance as Promise<unknown> | undefined)?.then !== "function") {
     return;
   }
-  throw new AponiaError(
+  throw diagnosticError(
     "ASYNC_PROVIDER_RESOLUTION",
-    `Provider "${getTokenName(provider.provide)}" returns a Promise from its factory, which the synchronous resolution path cannot await. Read it after the boot, or use a singleton scope.`,
+    {
+      code: "APO-E220",
+      title: `Provider "${getTokenName(provider.provide)}" returns a Promise from its factory, which the synchronous resolution path cannot await.`,
+      help: "Read it after the boot, or declare a singleton scope.",
+    },
     { token: getTokenName(provider.provide), scope: provider.scope ?? "singleton" },
   );
 }
@@ -928,9 +961,13 @@ function assertSupportedScope(provider: Provider): void {
     return;
   }
 
-  throw new AponiaError(
+  throw diagnosticError(
     "UNSUPPORTED_PROVIDER_SCOPE",
-    `Provider "${getTokenName(provider.provide)}" declares scope "${String(declared)}", which this release does not instantiate.`,
+    {
+      code: "APO-E221",
+      title: `Provider "${getTokenName(provider.provide)}" declares scope "${String(declared)}", which this release does not instantiate.`,
+      help: "Declare one of the supported scopes (singleton, request, transient) or omit scope.",
+    },
     {
       token: getTokenName(provider.provide),
       scope: String(declared),

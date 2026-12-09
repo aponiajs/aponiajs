@@ -7,7 +7,14 @@ specific to this package.
 
 `aponia new`, `aponia generate`, `aponia build`, and the Bun build plugin that
 runs the build generators during a bundle. It is independent of the runtime
-packages and driven by libraries rather than hand-rolled parsing.
+packages and driven by libraries rather than hand-rolled parsing, with one
+narrow exception: the diagnostic formatter in `@aponiajs/common`
+(`packages/common/src/diagnostics/diagnostic-formatter.ts`) is the one
+formatter every surface renders through, so the CLI imports it for
+`formatCompilerIssue`, the CLI error rendering, and the warning rendering.
+The formatter is pure and imports nothing else from the runtime packages, so
+the exception does not pull any runtime behavior into the CLI. Nothing else
+in this package's source imports a runtime package.
 
 | Domain                                     | Owns                                                                        |
 | ------------------------------------------ | --------------------------------------------------------------------------- |
@@ -254,8 +261,10 @@ separate focused modules. `src/index.ts` is the only public barrel.
 - `tsconfig.json` maps `@aponiajs/*` to workspace sources. Without it, a fixture
   written under `src/` resolves those names through a package `dist` that may
   be stale or absent — the CI test lane installs and runs without building — so a
-  fixture would silently exercise an older build. This is a test affordance only:
-  the package's own source still imports nothing from the runtime packages.
+  fixture would silently exercise an older build. This is a test affordance only,
+  apart from the one stated exception: the package's own source imports
+  `@aponiajs/common` for the diagnostic formatter alone (see the guide's
+  introduction); every other runtime import stays in fixtures.
 - `tsconfig.json` also declares `experimentalDecorators` and
   `emitDecoratorMetadata`, which is what makes the package-scoped lane the root
   guide documents (`bun run --filter @aponiajs/cli test`) agree with the root

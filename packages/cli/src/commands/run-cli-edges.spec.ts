@@ -54,7 +54,9 @@ test.serial("reports a non-Error failure through console.error and returns 1", a
 
   try {
     expect(await runCli(["new", "sample-api", "--skip-install"])).toBe(1);
-    expect(errors).toEqual(["Aponia CLI error: disk offline"]);
+    expect(errors).toEqual([
+      "error[APO-E300]: disk offline\n  = help: Fix the reported problem and run the command again.",
+    ]);
   } finally {
     write.mockRestore();
     error.mockRestore();

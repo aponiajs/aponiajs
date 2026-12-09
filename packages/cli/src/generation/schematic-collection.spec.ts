@@ -607,6 +607,62 @@ test("adds a package through its collection's add schematic", async () => {
   }
 });
 
+test("refuses a package that publishes no add schematic", async () => {
+  const root = await createProject();
+  const directory = join(root, "no-add");
+  await mkdir(directory, { recursive: true });
+  await Bun.write(
+    join(directory, "collection.json"),
+    JSON.stringify({
+      schematics: {
+        controller: {
+          factory: "./controller.factory.ts#main",
+          description: "Create a fixture controller.",
+        },
+      },
+    }),
+  );
+  const previous = process.cwd();
+  process.chdir(root);
+  const error = spyOn(console, "error").mockImplementation(() => {});
+
+  try {
+    expect(await runCli(["add", "./no-add"])).toBe(1);
+    expect(error.mock.calls[0]?.[0]).toContain("error[APO-E301]");
+    expect(error.mock.calls[0]?.[0]).toContain(
+      'The package "./no-add" publishes no add schematic. Expected one of: ng-add, nest-add, add.',
+    );
+  } finally {
+    error.mockRestore();
+    process.chdir(previous);
+  }
+});
+
+test("refuses a package-manager failure after adding", async () => {
+  const root = await createProject();
+  await writeFixtureCollection(root);
+  const previous = process.cwd();
+  process.chdir(root);
+  const log = spyOn(console, "log").mockImplementation(() => {});
+  const error = spyOn(console, "error").mockImplementation(() => {});
+  const spawn = spyOn(Bun, "spawn").mockReturnValue({
+    exited: Promise.resolve(1),
+  } as ReturnType<typeof Bun.spawn>);
+
+  try {
+    expect(await runCli(["add", "./fixture"])).toBe(1);
+    expect(error.mock.calls[0]?.[0]).toContain("error[APO-E300]");
+    expect(error.mock.calls[0]?.[0]).toContain(
+      "The package manager failed after adding the package.",
+    );
+  } finally {
+    spawn.mockRestore();
+    error.mockRestore();
+    log.mockRestore();
+    process.chdir(previous);
+  }
+});
+
 test("refuses a package with no collection", async () => {
   const root = await createProject();
   const previous = process.cwd();

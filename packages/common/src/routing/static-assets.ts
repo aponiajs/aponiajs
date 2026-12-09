@@ -1,4 +1,4 @@
-import { AponiaError } from "../exceptions/aponia-error.ts";
+import { diagnosticError } from "../diagnostics/diagnostic-formatter.ts";
 import { normalizeRoutePrefix, stripRoutePrefix } from "./route-prefix.ts";
 import type { StaticAssetsOptions } from "../interfaces/static-assets.interface.ts";
 
@@ -149,9 +149,16 @@ export function normalizeStaticAssets(
         issues.push('"staticAssets.maxAge" must be a non-negative integer when present');
       }
       if (issues.length > 0) {
-        throw new AponiaError("INVALID_CONFIGURATION_VALUE", "The static assets are invalid.", {
-          issues: Object.freeze(issues),
-        });
+        throw diagnosticError(
+          "INVALID_CONFIGURATION_VALUE",
+          {
+            code: "APO-E205",
+            title: "The static assets are invalid.",
+            note: issues.join("; "),
+            help: "Correct the named static-assets values and try again.",
+          },
+          { issues: Object.freeze(issues) },
+        );
       }
       return Object.freeze({
         prefix: entry.prefix,

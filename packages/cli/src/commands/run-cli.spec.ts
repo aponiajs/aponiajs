@@ -53,8 +53,8 @@ test.serial("prints parser and generator failures without throwing", async () =>
     expect(await runCli(["unknown"])).toBe(1);
     expect(await runCli(["generate", "service", "users"])).toBe(1);
     expect(errors).toEqual([
-      'Aponia CLI error: Unknown command "unknown".',
-      'Aponia CLI error: Could not find "aponia-cli.json" (or a legacy "aponia.json"). Run the command from an Aponia project root.',
+      'error[APO-E300]: Unknown command "unknown".\n  = help: Fix the reported problem and run the command again.',
+      'error[APO-E301]: Could not find "aponia-cli.json" (or a legacy "aponia.json").\n  = help: Run the command from an Aponia project root, or pass --config <path> to name the configuration file.',
     ]);
   } finally {
     error.mockRestore();
@@ -255,6 +255,128 @@ export class UsersModule {}
     expect(errors.join("\n")).toContain("The build is refused");
     expect(errors.join("\n")).toContain("APO-E102");
     expect(await Bun.file(join(projectRoot, "src", "invokers.generated.ts")).exists()).toBe(false);
+  } finally {
+    error.mockRestore();
+  }
+});
+
+test.serial("builds through an existing --config file", async () => {
+  const projectRoot = await createTemporaryDirectory("aponia-run-cli-build-config-ok-");
+  process.chdir(projectRoot);
+  await mkdir(join(projectRoot, "src"), { recursive: true });
+  await Bun.write(
+    join(projectRoot, "aponia-cli.json"),
+    `${JSON.stringify({ sourceRoot: "src" })}\n`,
+  );
+  await Bun.write(join(projectRoot, "custom.json"), `${JSON.stringify({ sourceRoot: "src" })}\n`);
+  await Bun.write(
+    join(projectRoot, "src", "app.controller.ts"),
+    `import { Controller, Get } from "@aponiajs/common";\n\n@Controller("app")\nexport class AppController {\n  @Get()\n  read(): string {\n    return "ok";\n  }\n}\n`,
+  );
+  await Bun.write(
+    join(projectRoot, "src", "app.module.ts"),
+    `import { Module } from "@aponiajs/common";\nimport { AppController } from "./app.controller.ts";\n\n@Module({ controllers: [AppController] })\nexport class AppModule {}\n`,
+  );
+  const log = spyOn(console, "log").mockImplementation(() => {});
+
+  try {
+    expect(await runCli(["build", "--config", "custom.json"])).toBe(0);
+  } finally {
+    log.mockRestore();
+  }
+});
+
+test.serial("starts through an existing --config file", async () => {
+  const projectRoot = await createTemporaryDirectory("aponia-run-cli-start-config-ok-");
+  process.chdir(projectRoot);
+  await Bun.write(join(projectRoot, "custom.json"), `${JSON.stringify({ sourceRoot: "src" })}\n`);
+  const spawn = spyOn(Bun, "spawn").mockReturnValue({
+    exited: Promise.resolve(0),
+  } as ReturnType<typeof Bun.spawn>);
+
+  try {
+    expect(await runCli(["start", "--config", "custom.json"])).toBe(0);
+    expect(spawn).toHaveBeenCalledTimes(1);
+  } finally {
+    spawn.mockRestore();
+  }
+});
+
+test.serial("refuses aponia build --all when no projects are configured", async () => {
+  const projectRoot = await createTemporaryDirectory("aponia-run-cli-build-all-");
+  process.chdir(projectRoot);
+  await Bun.write(
+    join(projectRoot, "aponia-cli.json"),
+    `${JSON.stringify({ sourceRoot: "src", projects: {} })}\n`,
+  );
+  const errors: string[] = [];
+  const error = spyOn(console, "error").mockImplementation((message) => {
+    errors.push(String(message));
+  });
+
+  try {
+    expect(await runCli(["build", "--all"])).toBe(1);
+    expect(errors.join("\n")).toContain(
+      'error[APO-E301]: No projects are configured; "--all" has nothing to build.',
+    );
+  } finally {
+    error.mockRestore();
+  }
+});
+
+test.serial("refuses aponia build --project for an unknown project", async () => {
+  const projectRoot = await createTemporaryDirectory("aponia-run-cli-build-project-");
+  process.chdir(projectRoot);
+  await Bun.write(
+    join(projectRoot, "aponia-cli.json"),
+    `${JSON.stringify({ sourceRoot: "src", projects: {} })}\n`,
+  );
+  const errors: string[] = [];
+  const error = spyOn(console, "error").mockImplementation((message) => {
+    errors.push(String(message));
+  });
+
+  try {
+    expect(await runCli(["build", "--project", "nope"])).toBe(1);
+    expect(errors.join("\n")).toContain(
+      'error[APO-E301]: Unknown project "nope" in aponia-cli.json.',
+    );
+  } finally {
+    error.mockRestore();
+  }
+});
+
+test.serial("refuses aponia build --config for a missing configuration file", async () => {
+  const projectRoot = await createTemporaryDirectory("aponia-run-cli-build-config-");
+  process.chdir(projectRoot);
+  const errors: string[] = [];
+  const error = spyOn(console, "error").mockImplementation((message) => {
+    errors.push(String(message));
+  });
+
+  try {
+    expect(await runCli(["build", "--config", "missing.json"])).toBe(1);
+    expect(errors.join("\n")).toContain(
+      'error[APO-E301]: Could not find configuration "missing.json".',
+    );
+  } finally {
+    error.mockRestore();
+  }
+});
+
+test.serial("refuses aponia start --config for a missing configuration file", async () => {
+  const projectRoot = await createTemporaryDirectory("aponia-run-cli-start-config-");
+  process.chdir(projectRoot);
+  const errors: string[] = [];
+  const error = spyOn(console, "error").mockImplementation((message) => {
+    errors.push(String(message));
+  });
+
+  try {
+    expect(await runCli(["start", "--config", "missing.json"])).toBe(1);
+    expect(errors.join("\n")).toContain(
+      'error[APO-E301]: Could not find configuration "missing.json".',
+    );
   } finally {
     error.mockRestore();
   }

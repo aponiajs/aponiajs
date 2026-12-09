@@ -9,24 +9,25 @@ The contract layer every other package depends on: decorators, descriptors,
 tokens, providers, errors, and logging. Its only runtime dependency is
 `reflect-metadata`.
 
-| Domain           | Owns                                                                                                |
-| ---------------- | --------------------------------------------------------------------------------------------------- |
-| `configuration/` | The configuration token that carries its own schema                                                 |
-| `decorators/`    | `@Module`, `@Controller`, `@Injectable`, `@Inject`, `applyDecorators`, and HTTP method decorators   |
-| `routing/`       | Request decorators, route schemas, validators, DTOs, versioning, SSE, serialization, `RouteContext` |
-| `modules/`       | `ModuleDefinition`, `DynamicModule`, `defineModule`, `forwardRef`, and `ModuleRef`                  |
-| `providers/`     | Provider contracts and descriptor factories                                                         |
-| `tokens/`        | Injection token contracts and helpers                                                               |
-| `enhancers/`     | Enhancer decorators and metadata, the guard/interceptor/filter contracts, and `Reflector`           |
-| `exceptions/`    | `AponiaError`, `HttpException`, `HttpStatus`, `IntrinsicException`, and the built-in exceptions     |
-| `interfaces/`    | The type-only contracts every domain shares: module, provider, token, route, lifecycle, logger      |
-| `services/`      | `LoggerService` implementations, log-value rendering, and the logger observer                       |
-| `pipes/`         | Pipe contracts, `@UsePipes()`, `ValidationPipe`, and the built-in transformation pipes              |
-| `websockets/`    | Gateway, message, parameter, server, response, and lifecycle contracts                              |
-| `async-context/` | Registered async-context boundaries for background work                                             |
-| `mcp/`           | MCP decorators and their metadata                                                                   |
-| `microservices/` | `@MessagePattern()`/`@EventPattern()` metadata                                                      |
-| `module-utils/`  | `ConfigurableModuleBuilder` and the shared async-options lowering                                   |
+| Domain           | Owns                                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `configuration/` | The configuration token that carries its own schema                                                                            |
+| `decorators/`    | `@Module`, `@Controller`, `@Injectable`, `@Inject`, `applyDecorators`, and HTTP method decorators                              |
+| `routing/`       | Request decorators, route schemas, validators, DTOs, versioning, SSE, serialization, `RouteContext`                            |
+| `modules/`       | `ModuleDefinition`, `DynamicModule`, `defineModule`, `forwardRef`, and `ModuleRef`                                             |
+| `providers/`     | Provider contracts and descriptor factories                                                                                    |
+| `tokens/`        | Injection token contracts and helpers                                                                                          |
+| `enhancers/`     | Enhancer decorators and metadata, the guard/interceptor/filter contracts, and `Reflector`                                      |
+| `exceptions/`    | `AponiaError`, `HttpException`, `HttpStatus`, `IntrinsicException`, and the built-in exceptions                                |
+| `diagnostics/`   | The one rustc-style diagnostic formatter every surface renders through: codes, rendering, and the error-to-diagnostic lowering |
+| `interfaces/`    | The type-only contracts every domain shares: module, provider, token, route, lifecycle, logger                                 |
+| `services/`      | `LoggerService` implementations, log-value rendering, and the logger observer                                                  |
+| `pipes/`         | Pipe contracts, `@UsePipes()`, `ValidationPipe`, and the built-in transformation pipes                                         |
+| `websockets/`    | Gateway, message, parameter, server, response, and lifecycle contracts                                                         |
+| `async-context/` | Registered async-context boundaries for background work                                                                        |
+| `mcp/`           | MCP decorators and their metadata                                                                                              |
+| `microservices/` | `@MessagePattern()`/`@EventPattern()` metadata                                                                                 |
+| `module-utils/`  | `ConfigurableModuleBuilder` and the shared async-options lowering                                                              |
 
 Runtime implementations live under the domain that owns them; type-only
 contracts live in `interfaces/<name>.interface.ts`. A `*.types.ts` file remains

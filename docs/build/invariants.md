@@ -131,6 +131,88 @@ The boot-time graph check is a separate gate with the same diagnostic shape: a r
 
 These rules are heuristics over source, not a proof. APO-E102 does not flag a method call on a field, so `this.items.push(...)` passes; a custom guard must extend `RolesGuard` or `PermissionsGuard` to satisfy the boot-time check; and a same-named class only skips the diagnostic, never grants access. Do not describe `aponia check` as proving a program safe.
 
+## Rust-style diagnostics
+
+Every user-facing error, warning, and diagnostic the framework renders uses one rustc-style format: boot and dependency-injection failures, CLI errors, `aponia check` findings, and the request-time failures the log reports. One formatter renders them all — `formatDiagnostic` in `@aponiajs/common` (`packages/common/src/diagnostics/diagnostic-formatter.ts`). The rendered text is a view over a structured diagnostic (`RustDiagnostic`: code, title, location, snippet, note, help), not the only form: an `AponiaError` thrown by a converted site carries the frozen diagnostic under `details.diagnostic`, so a machine consumer reads the code, location, and help from there instead of parsing the text.
+
+### Format
+
+A diagnostic with a location renders a header, a `file:line:col` pointer, the source line with an underline, and the `note:` and `help:` lines:
+
+```text
+error[APO-E102]: mutable shared state in long-lived class "CounterService": field "count" is written outside the constructor
+  --> src/counter.service.ts:8:5
+  |
+8 |     this.count += 1;
+  |     ^^^^^^^^^^^^^^^^
+  |
+  = help: guard "count" with RwCell or SharedStateService from @aponiajs/compiler, or move the state into a request-scoped provider.
+```
+
+A diagnostic with no location — a runtime refusal with no source file, a CLI failure — renders the code, title, note, and help with no snippet, and never invents a `file:line`:
+
+```text
+error[APO-E301]: Could not find "aponia-cli.json" (or a legacy "aponia.json").
+  = help: Run the command from an Aponia project root, or pass --config <path> to name the configuration file.
+```
+
+A warning uses the same shape with the `warning` keyword:
+
+```text
+warning[APO-W101]: aponia.json is deprecated; rename it to aponia-cli.json.
+  = help: Rename the file to aponia-cli.json. Support will be removed in the next minor release.
+```
+
+The rules of the rendering:
+
+- The header is `error[APO-E###]: <one-line title>` or `warning[APO-W###]: <one-line title>`.
+- The `= note:` line states why the failure happened; the `= help:` line states the fix as an instruction. The note renders before the help. A multi-line help keeps its continuation lines aligned under the help text.
+- The underline spans the offending characters with `^`, or the rest of the line when no span is known.
+- Colors apply when the output stream is a terminal and neither `CI` nor `NO_COLOR` is set: the severity keyword and the carets render bold red for errors and bold yellow for warnings, and the `note:`/`help:` labels render bold. Piped output and CI logs stay plain text.
+- HTTP response bodies do not use this format. They stay RFC 9457 Problem Details JSON (`application/problem+json`); the diagnostic format applies to terminal, CLI, and log output only.
+
+### Code registry
+
+| Code       | Kind               | Meaning                                                                                         |
+| ---------- | ------------------ | ----------------------------------------------------------------------------------------------- |
+| `APO-E101` | Safety rule        | Request-scoped value stored in a singleton field.                                               |
+| `APO-E102` | Safety rule        | Mutable shared singleton state.                                                                 |
+| `APO-E103` | Safety rule        | Transaction handle escaping its callback.                                                       |
+| `APO-E104` | Safety rule        | Route body without validation.                                                                  |
+| `APO-E105` | Safety rule        | Owned value never consumed or closed.                                                           |
+| `APO-E200` | Framework fallback | A framework failure with no specific code below; the framework code travels in the note.        |
+| `APO-E201` | Framework          | `MISSING_PROVIDER`: a dependency no module provides.                                            |
+| `APO-E202` | Framework          | `AMBIGUOUS_PROVIDER`: two modules provide the same token.                                       |
+| `APO-E203` | Framework          | `UNGUARDED_AUTHORIZATION`: a route declares authorization metadata no guard reads.              |
+| `APO-E204` | Framework          | `INVALID_CONFIGURATION`: a configuration value the framework cannot use.                        |
+| `APO-E205` | Framework          | `INVALID_CONFIGURATION_VALUE`: a configuration value of the wrong shape.                        |
+| `APO-E206` | Framework          | `UNSAFE_CODE_GENERATION`: a build refused by the strict safety gate.                            |
+| `APO-E207` | Framework          | `DUPLICATE_MODULE`: two module definitions share one identity.                                  |
+| `APO-E208` | Framework          | `MODULE_CYCLE`: modules import each other in a cycle.                                           |
+| `APO-E209` | Framework          | `DUPLICATE_PROVIDER`: a token declared twice in one module.                                     |
+| `APO-E210` | Framework          | `PROVIDER_CYCLE`: providers depend on each other in a cycle.                                    |
+| `APO-E211` | Framework          | `INVALID_EXPORT`: a module exports a token it cannot resolve.                                   |
+| `APO-E212` | Framework          | `INVALID_CONTROLLER`: a controller declaration the platform cannot mount.                       |
+| `APO-E213` | Framework          | `INVALID_MODULE`: a module declaration with the wrong shape.                                    |
+| `APO-E214` | Framework          | `INVALID_PROVIDER`: a provider declaration with the wrong shape.                                |
+| `APO-E215` | Framework          | `UNRESOLVED_CONSTRUCTOR_DEPENDENCIES`: a constructor dependency no decorator recorded.          |
+| `APO-E216` | Framework          | `INVALID_VALIDATION_MODEL`: a route validator of neither Standard Schema nor TypeBox kind.      |
+| `APO-E217` | Framework          | `DUPLICATE_ROUTE`: two declarations claim one method and path.                                  |
+| `APO-E218` | Framework          | `MISSING_REQUEST_CONTEXT`: a request-scoped resolution outside a request.                       |
+| `APO-E219` | Framework          | `STALE_LIFETIME`: a request-scoped instance kept past its request.                              |
+| `APO-E220` | Framework          | `ASYNC_PROVIDER_RESOLUTION`: an asynchronous provider read before the boot finished.            |
+| `APO-E221` | Framework          | `UNSUPPORTED_PROVIDER_SCOPE`: a provider scope the container does not support.                  |
+| `APO-E300` | CLI                | A generic CLI failure.                                                                          |
+| `APO-E301` | CLI                | A CLI configuration problem: a missing or unusable project, configuration, or library contract. |
+| `APO-E302` | CLI                | A build that found nothing to generate.                                                         |
+| `APO-W101` | Warning            | Deprecated `aponia.json`; rename it to `aponia-cli.json`.                                       |
+| `APO-W102` | Warning            | Deprecated language value in the CLI configuration.                                             |
+| `APO-W103` | Warning            | Deprecated provider scope.                                                                      |
+| `APO-W104` | Warning            | Security or dangerous-patch advisory from the update check.                                     |
+| `APO-W105` | Warning            | Package update available from the update check.                                                 |
+
+A code is stable across releases: search for it, or suppress a warning by it. A failure with no specific code renders as `APO-E200`, so no failure is ever unrenderable.
+
 ## Verify it
 
 From the repository root, run the compiler specs and the safety audit. The Vite+ lane also checks public behavior through the conformance tests.

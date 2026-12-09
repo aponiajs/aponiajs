@@ -21,6 +21,7 @@ import {
 } from "./provider.constants.ts";
 import { Logger } from "../services/console-logger.service.ts";
 import { AponiaError } from "../exceptions/aponia-error.ts";
+import { formatDiagnostic } from "../diagnostics/diagnostic-formatter.ts";
 
 const legacyScopeNames: Readonly<Record<LegacyProviderScope, NormalizedProviderScope>> =
   Object.freeze({
@@ -71,8 +72,18 @@ function warnLegacyScope(scope: LegacyProviderScope, normalized: NormalizedProvi
     return;
   }
   warnedLegacyScopes.add(scope);
+  const scopeName = normalized === "singleton" ? "DEFAULT" : normalized.toUpperCase();
+  const scopeValue =
+    Scope[
+      normalized === "singleton" ? "DEFAULT" : normalized === "request" ? "REQUEST" : "TRANSIENT"
+    ];
   new Logger("Scope").warn(
-    `Provider scope "${scope}" is deprecated; use Scope.${normalized === "singleton" ? "DEFAULT" : normalized.toUpperCase()} (${Scope[normalized === "singleton" ? "DEFAULT" : normalized === "request" ? "REQUEST" : "TRANSIENT"]}) instead.`,
+    formatDiagnostic({
+      severity: "warning",
+      code: "APO-W103",
+      title: `Provider scope "${scope}" is deprecated.`,
+      help: `Declare the provider with Scope.${scopeName} (${scopeValue}) instead of the "${scope}" string.`,
+    }),
   );
 }
 

@@ -7,6 +7,7 @@ export {
 export {
   formatMissingProviderDiagnostic,
   formatSafetyDiagnostic,
+  missingProviderDiagnostic,
   type DiagnosticContext,
   type SafetyDiagnostic,
   type SafetyRuleCode,
