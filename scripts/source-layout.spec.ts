@@ -235,6 +235,11 @@ const packageLayouts: readonly PackageLayout[] = [
     directories: ["application", "host", "routing"],
   },
   {
+    sourceRoot: "packages/platform-node/src",
+    files: ["index.ts"],
+    directories: ["application", "host", "routing"],
+  },
+  {
     sourceRoot: "packages/queue/src",
     files: ["index.ts", "queue.module-definition.ts", "queue.module.ts"],
     directories: ["decorators", "hosts", "interfaces", "outbox", "processors", "queue"],

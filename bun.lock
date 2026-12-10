@@ -187,10 +187,19 @@
         "@aponiajs/common": "workspace:*",
         "@aponiajs/core": "workspace:*",
         "@aponiajs/nitro": "workspace:*",
-        "@aponiajs/platform-elysia": "workspace:*",
+        "@aponiajs/platform-h3": "workspace:*",
         "@aponiajs/serverless": "workspace:*",
-        "elysia": "2.0.0-rc.4",
+        "h3": "^2.0.8",
         "nitro": "3.0.261103-rc",
+      },
+    },
+    "examples/node": {
+      "name": "@aponiajs/example-node",
+      "version": "0.0.0",
+      "dependencies": {
+        "@aponiajs/common": "workspace:*",
+        "@aponiajs/core": "workspace:*",
+        "@aponiajs/platform-node": "workspace:*",
       },
     },
     "examples/reference": {
@@ -732,6 +741,24 @@
         "hono": "^4.13.17",
       },
     },
+    "packages/platform-node": {
+      "name": "@aponiajs/platform-node",
+      "version": "1.0.3",
+      "dependencies": {
+        "@aponiajs/common": "workspace:*",
+        "@aponiajs/core": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/ws": "^8.18.0",
+        "ws": "^8.18.0",
+      },
+      "peerDependencies": {
+        "ws": "^8.18.0",
+      },
+      "optionalPeers": [
+        "ws",
+      ],
+    },
     "packages/queue": {
       "name": "@aponiajs/queue",
       "version": "1.0.3",
@@ -965,6 +992,8 @@
 
     "@aponiajs/example-nitro": ["@aponiajs/example-nitro@workspace:examples/nitro"],
 
+    "@aponiajs/example-node": ["@aponiajs/example-node@workspace:examples/node"],
+
     "@aponiajs/example-reference": ["@aponiajs/example-reference@workspace:examples/reference"],
 
     "@aponiajs/example-request-parameters": ["@aponiajs/example-request-parameters@workspace:examples/request-parameters"],
@@ -1000,6 +1029,8 @@
     "@aponiajs/platform-h3": ["@aponiajs/platform-h3@workspace:packages/platform-h3"],
 
     "@aponiajs/platform-hono": ["@aponiajs/platform-hono@workspace:packages/platform-hono"],
+
+    "@aponiajs/platform-node": ["@aponiajs/platform-node@workspace:packages/platform-node"],
 
     "@aponiajs/queue": ["@aponiajs/queue@workspace:packages/queue"],
 

@@ -5389,6 +5389,39 @@
       ]
     },
     {
+      "name": "@aponiajs/platform-node",
+      "exports": [
+        {
+          "name": "AponiaFactory",
+          "kind": "value"
+        },
+        {
+          "name": "AponiaHttpApplication",
+          "kind": "value"
+        },
+        {
+          "name": "createNodeHost",
+          "kind": "value"
+        },
+        {
+          "name": "downloadFile",
+          "kind": "value"
+        },
+        {
+          "name": "NodeAponiaApplication",
+          "kind": "type"
+        },
+        {
+          "name": "NodeApplication",
+          "kind": "type"
+        },
+        {
+          "name": "toNodeRequestListener",
+          "kind": "value"
+        }
+      ]
+    },
+    {
       "name": "@aponiajs/queue",
       "exports": [
         {

@@ -1,0 +1,31 @@
+# @aponiajs/platform-node
+
+> AponiaJS on Node: routes, validation, enhancers, and lifecycle on a native Node `http` server.
+
+## What this package exports
+
+- `AponiaFactory`: `create` boots the graph and returns the managed application; `createNative` returns the Node application.
+- `toNodeRequestListener(application)`: a Node request listener that answers the routes Aponia owns and answers `404` for the rest.
+- `createNodeHost()`: the runtime binding the platform factory runs on.
+- `downloadFile(settings, path, filename, options)`: a streamed download response with the shared disposition header.
+
+## Behavior a consumer can rely on
+
+- The dispatcher answers through the platform's own router, so a request Aponia has no route for answers `404`.
+- Middleware registered before the dispatcher runs before Aponia's guards and handlers.
+- Routes, validation, enhancers, pipes, middleware, versioning, the prefix, SSE, and lifecycle are the same contract as the Elysia platform.
+- The managed application carries the same Nest surface as the Elysia platform, including `useGlobalGuards`, `useGlobalInterceptors`, `useGlobalPipes`, `useGlobalFilters`, `enableCors`, `useSecurityHeaders`, `setGlobalPrefix`, `enableVersioning`, `enableShutdownHooks`, `useLogger`, `flushLogs`, `getHttpServer`, and `init()`; a configuration method applies at `init()`.
+- `listen` binds a Node `http` server and `getHttpServer()` returns it; the same application boots unchanged on Bun and Node.
+- `@Ip()` reads the socket address: a caller-stated address, then the listener socket's `remoteAddress`, then `undefined` in-process.
+
+## WebSocket gateways
+
+- Gateways upgrade through the optional `ws` peer when it loads; without it the boot refuses a gateway graph.
+- Gateway guards run before the socket opens: a refusal answers HTTP `403`, an unknown path `404`.
+- The envelope is `{ event, data }`; failures are `exception` frames with no stack or cause.
+
+## Links
+
+- [Repository guide](https://github.com/aponiajs/aponiajs/blob/release/beta/AGENTS.md)
+- [Adapters](https://github.com/aponiajs/aponiajs/blob/release/beta/docs/platforms/adapters.md)
+- [Platform parity](https://github.com/aponiajs/aponiajs/blob/release/beta/docs/platforms/platform-parity.md)

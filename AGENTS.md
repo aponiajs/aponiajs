@@ -44,6 +44,7 @@ Bun workspace. Framework packages live in `packages/`:
 | `@aponiajs/platform-elysia` | Elysia adapter, HTTP routes, WebSocket gateways, plugins           | `common`, `core`; peer `elysia`, `typebox`                                                       |
 | `@aponiajs/platform-h3`     | AponiaJS on the H3 runtime                                         | `common`, `core`; peer `h3`, `crossws`                                                           |
 | `@aponiajs/platform-hono`   | AponiaJS on the Hono runtime                                       | `common`, `core`; peer `hono`                                                                    |
+| `@aponiajs/platform-node`   | AponiaJS on the native Node `http` runtime                         | `common`, `core`; optional peer `ws`                                                             |
 | `@aponiajs/cli`             | `aponia new` and `aponia generate` schematics                      | `@aponiajs/schematics`, `change-case`, `ts-morph`, `yargs-parser`, `inflection`, `oxfmt` (exact) |
 | `@aponiajs/schematics`      | The Nest-shaped schematic collection `aponia-cli.json` names       | `change-case`, `inflection`                                                                      |
 | `create-aponia`             | `bun create aponia` entrypoint into the same generator             | `@aponiajs/cli`                                                                                  |
@@ -123,6 +124,7 @@ being changed:
 | [`packages/platform-elysia`](./packages/platform-elysia/AGENTS.md) | Bootstrap, route mapping, native plugins, context types        |
 | [`packages/platform-h3`](./packages/platform-h3/AGENTS.md)         | The H3 platform: host binding, factory, middleware             |
 | [`packages/platform-hono`](./packages/platform-hono/AGENTS.md)     | The Hono platform: host binding, factory, middleware           |
+| [`packages/platform-node`](./packages/platform-node/AGENTS.md)     | The Node platform: native listener, own router, `ws` gateways  |
 | [`packages/cli`](./packages/cli/AGENTS.md)                         | Schematics, templates, generated layout                        |
 | [`packages/schematics`](./packages/schematics/AGENTS.md)           | The Nest-shaped schematic collection and its templates         |
 | [`packages/create-aponia`](./packages/create-aponia/AGENTS.md)     | The `bun create aponia` entrypoint                             |

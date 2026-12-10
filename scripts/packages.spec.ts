@@ -49,8 +49,8 @@ describe("workspace package list", () => {
     const packages = await listWorkspacePackages(root);
     const publishable = await listPublishablePackages(root);
 
-    expect(packages).toHaveLength(40);
-    expect(publishable).toHaveLength(39);
+    expect(packages).toHaveLength(41);
+    expect(publishable).toHaveLength(40);
     expect(packages.map((workspacePackage) => workspacePackage.directory)).toEqual(
       await readPackageDirectories(),
     );

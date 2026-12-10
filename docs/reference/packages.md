@@ -1,6 +1,6 @@
 # Packages
 
-Use this catalog to select the packages an application needs and find their install commands. The workspace contains 39 publishable packages and 1 private facade (`aponiajs`). All 39 publishable packages ship together on npm under the `latest` tag (`1.0.0`). The changelog records unreleased workspace changes. [Changelog](../../CHANGELOG.md)
+Use this catalog to select the packages an application needs and find their install commands. The workspace contains 40 publishable packages and 1 private facade (`aponiajs`). All 40 publishable packages ship together on npm under the `latest` tag (`1.0.0`). The changelog records unreleased workspace changes. [Changelog](../../CHANGELOG.md)
 
 <a id="on-npm-today"></a>
 
@@ -16,6 +16,7 @@ Use the install column for the package you need. The CLI installs globally. `cre
 | `@aponiajs/platform-elysia` | Default HTTP platform with Elysia routes, plugins, and WebSockets                                                       | `bun add @aponiajs/platform-elysia elysia@2.0.0-rc.4` |
 | `@aponiajs/platform-h3`     | HTTP and WebSocket support on H3                                                                                        | `bun add @aponiajs/platform-h3`                       |
 | `@aponiajs/platform-hono`   | HTTP and WebSocket support on Hono                                                                                      | `bun add @aponiajs/platform-hono`                     |
+| `@aponiajs/platform-node`   | HTTP and WebSocket support on a native Node `http` server                                                               | `bun add @aponiajs/platform-node`                     |
 | `@aponiajs/cli`             | Project and resource generation, library checks, and MCP feature generation                                             | `bun add --global @aponiajs/cli`                      |
 | `@aponiajs/schematics`      | Nest-shaped schematic collection used by the CLI                                                                        | `bun add @aponiajs/schematics`                        |
 | `create-aponia`             | Project creation through Bun                                                                                            | `bun create aponia <name>`                            |
@@ -98,6 +99,7 @@ holds nothing closable.
 | @aponiajs/compiler        | —                            | —                    | —                  | —                                                     | Lifetimes only; no module registration.                                                                                              |
 | @aponiajs/platform-h3     | —                            | —                    | —                  | —                                                     | Host binding only; no module registration.                                                                                           |
 | @aponiajs/platform-hono   | —                            | —                    | —                  | —                                                     | Host binding only; no module registration.                                                                                           |
+| @aponiajs/platform-node   | —                            | —                    | —                  | —                                                     | Host binding only; no module registration.                                                                                           |
 | @aponiajs/cli             | —                            | —                    | —                  | —                                                     | Generator only; the one `forRoot` hit in its sources is a template string.                                                           |
 | @aponiajs/schematics      | —                            | —                    | —                  | —                                                     | Schematic collection; no module registration.                                                                                        |
 | create-aponia             | —                            | —                    | —                  | —                                                     | Project entrypoint; no module registration.                                                                                          |

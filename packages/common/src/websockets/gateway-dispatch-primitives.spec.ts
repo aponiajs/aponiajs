@@ -484,3 +484,128 @@ describe("gateway dispatcher uncovered branches", () => {
     }
   });
 });
+
+describe("gateway dispatcher handshake", () => {
+  test("runs the guards against the upgrade request and admits the socket once", async () => {
+    const seen: (string | null)[] = [];
+    const counting: CanActivate = {
+      canActivate: (context) => {
+        const request = context.switchToHttp().getRequest().request as Request;
+        seen.push(request.headers.get("x-allow"));
+        return request.headers.get("x-allow") === "yes";
+      },
+    };
+    const dispatcher = createGatewayDispatcher({}, plan(), [counting]);
+    const request = new Request("http://localhost/ws", { headers: { "x-allow": "yes" } });
+    expect(await dispatcher.handshake?.(request)).toBeUndefined();
+    const peer = socket();
+    (peer as { request: Request }).request = request;
+    await dispatcher.open(peer);
+    expect(peer.closed).toEqual([]);
+    expect(seen).toEqual(["yes"]);
+  });
+
+  test("answers 403 when a guard denies, and open() does not run the guards again", async () => {
+    let calls = 0;
+    const deny: CanActivate = {
+      canActivate: () => {
+        calls += 1;
+        return false;
+      },
+    };
+    const dispatcher = createGatewayDispatcher({}, plan(), [deny]);
+    const request = new Request("http://localhost/ws");
+    const refusal = await dispatcher.handshake?.(request);
+    expect(refusal?.status).toBe(403);
+    const peer = socket();
+    (peer as { request: Request }).request = request;
+    await dispatcher.open(peer);
+    expect(peer.closed).toEqual([{ code: 1008, reason: "Forbidden" }]);
+    expect(calls).toBe(1);
+  });
+
+  test("answers 403 when a guard throws", async () => {
+    const throwing: CanActivate = {
+      canActivate: () => {
+        throw new Error("boom");
+      },
+    };
+    const dispatcher = createGatewayDispatcher({}, plan(), [throwing]);
+    const refusal = await dispatcher.handshake?.(new Request("http://localhost/ws"));
+    expect(refusal?.status).toBe(403);
+  });
+
+  test("admits when no guard is declared", async () => {
+    const dispatcher = createGatewayDispatcher({}, plan(), []);
+    expect(await dispatcher.handshake?.(new Request("http://localhost/ws"))).toBeUndefined();
+  });
+});
+
+describe("gateway dispatcher handshake failures", () => {
+  test("answers 403 when the guard context itself cannot be built", async () => {
+    // `admits` catches a guard that throws, so the handshake's own catch
+    // runs only when evaluating the guards fails outside a guard — here the
+    // gateway's class token cannot be read at all.
+    const unreadable = new Proxy(
+      {},
+      {
+        get(target, property) {
+          if (property === "constructor") {
+            throw new Error("boom");
+          }
+          return Reflect.get(target, property);
+        },
+      },
+    );
+    const allow: CanActivate = { canActivate: () => true };
+    const dispatcher = createGatewayDispatcher(unreadable, plan(), [allow]);
+    const refusal = await dispatcher.handshake?.(new Request("http://localhost/ws"));
+    expect(refusal?.status).toBe(403);
+  });
+
+  test("reads the handler through the fallback when the gateway has none", async () => {
+    const reading: CanActivate = {
+      canActivate: (context) => {
+        // The fallback is a no-op handler: invoking it is what executes it.
+        (context.getHandler() as () => unknown)();
+        return true;
+      },
+    };
+    const dispatcher = createGatewayDispatcher({}, plan(), [reading]);
+    expect(await dispatcher.handshake?.(new Request("http://localhost/ws"))).toBeUndefined();
+  });
+
+  test("closes 1011 when the connection hook throws, with and without a socket id", async () => {
+    const throwing = {
+      handleConnection: () => {
+        throw new Error("boom");
+      },
+    };
+    const withId = createGatewayDispatcher(throwing, plan(), []);
+    const peer = socket();
+    await withId.open(peer);
+    expect(peer.closed).toEqual([{ code: 1011, reason: "Handshake failed" }]);
+
+    const withoutId = createGatewayDispatcher(throwing, plan(), []);
+    const closed: { readonly code?: number; readonly reason?: string }[] = [];
+    const anonymous: GatewaySocket = {
+      emit: () => undefined,
+      send: () => undefined,
+      close(code, reason) {
+        closed.push({ code, reason });
+      },
+      subscribe: () => undefined,
+      publish: () => undefined,
+    };
+    await withoutId.open(anonymous);
+    expect(closed).toEqual([{ code: 1011, reason: "Handshake failed" }]);
+  });
+
+  test("refuses a message from a socket that never opened", async () => {
+    const allow: CanActivate = { canActivate: () => true };
+    const dispatcher = createGatewayDispatcher({}, plan(), [allow]);
+    const peer = socket();
+    await dispatcher.message(peer, JSON.stringify({ event: "ping", data: 1 }));
+    expect(peer.closed).toEqual([{ code: 1008, reason: "Forbidden" }]);
+  });
+});

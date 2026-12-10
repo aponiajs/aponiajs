@@ -68,3 +68,19 @@ describe("static assets", () => {
     }
   });
 });
+
+describe("static assets content type", () => {
+  test("sets the content type the opener states and none when it states none", async () => {
+    const withType = await answerStaticAsset("/assets/app.css", directory, (path) => ({
+      body: `body:${path}`,
+      exists: true,
+      contentType: "text/css; charset=utf-8",
+    }));
+    expect(withType?.headers.get("content-type")).toBe("text/css; charset=utf-8");
+    const withoutType = await answerStaticAsset("/assets/app.css", directory, (path) => ({
+      body: `body:${path}`,
+      exists: true,
+    }));
+    expect(withoutType?.headers.has("content-type")).toBe(false);
+  });
+});

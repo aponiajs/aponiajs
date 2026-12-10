@@ -126,7 +126,7 @@ describe("verifyPackaging", () => {
     expect(cacheFailures).toHaveLength(1);
     expect("reason" in (cacheFailures[0] as object)).toBe(true);
     expect((cacheFailures[0] as { reason: string }).reason).toContain("Built entry");
-    expect(reasons.filter((reason) => reason.endsWith(":attw"))).toHaveLength(37);
-    expect(result.failures).toHaveLength(38);
+    expect(reasons.filter((reason) => reason.endsWith(":attw"))).toHaveLength(38);
+    expect(result.failures).toHaveLength(39);
   });
 });

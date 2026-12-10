@@ -48,6 +48,8 @@ export default defineConfig({
         .pathname,
       "@aponiajs/platform-hono": new URL("./packages/platform-hono/src/index.ts", import.meta.url)
         .pathname,
+      "@aponiajs/platform-node": new URL("./packages/platform-node/src/index.ts", import.meta.url)
+        .pathname,
       "@aponiajs/platform-elysia": new URL(
         "./packages/platform-elysia/src/index.ts",
         import.meta.url,

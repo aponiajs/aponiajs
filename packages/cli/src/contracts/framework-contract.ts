@@ -37,6 +37,7 @@ export const frameworkContract: FrameworkContract = Object.freeze({
     "@aponiajs/platform-elysia",
     "@aponiajs/platform-h3",
     "@aponiajs/platform-hono",
+    "@aponiajs/platform-node",
     "@aponiajs/cli",
     "@aponiajs/schematics",
     "create-aponia",
