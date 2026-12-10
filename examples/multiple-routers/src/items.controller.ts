@@ -12,19 +12,19 @@ import {
   Query,
 } from "@aponiajs/common";
 import { CatalogService, type CatalogItem } from "./catalog.service.ts";
-
-type CreateItem = Omit<CatalogItem, "id">;
+import { CreateItem } from "./item.model.ts";
 
 /**
  * One router covering every HTTP method decorator. Paths join the controller
- * prefix, so `@Get(":id")` answers `GET /items/:id`. Validation lives in the
- * `validation` example; this one is about routing.
+ * prefix, so `@Get(":id")` answers `GET /items/:id`. The body routes declare
+ * their validation model, so the build can prove the body is validated;
+ * deeper validation cases live in the `validation` example.
  */
 @Controller("items")
 export class ItemsController {
   constructor(private readonly catalogService: CatalogService) {}
 
-  @Post()
+  @Post({ body: CreateItem })
   create(@Body() body: CreateItem): CatalogItem {
     return this.catalogService.create(body);
   }
@@ -34,7 +34,7 @@ export class ItemsController {
     return this.catalogService.findOne(id) ?? { message: "not found" };
   }
 
-  @Put(":id")
+  @Put(":id", { body: CreateItem })
   replace(@Param("id") id: string, @Body() body: CreateItem): CatalogItem {
     return this.catalogService.replace(id, body);
   }

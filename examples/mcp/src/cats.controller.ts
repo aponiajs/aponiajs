@@ -13,8 +13,8 @@ const createCatSchema = z.object({ name: z.string().min(1) });
 
 /* oxlint-disable typescript/no-unsafe-declaration-merging -- Validation models are metadata tokens for plain objects; Aponia never constructs them. */
 @Validation(createCatSchema)
-class CreateCat {}
-interface CreateCat extends InferValidatorOutput<typeof createCatSchema> {}
+export class CreateCat {}
+export interface CreateCat extends InferValidatorOutput<typeof createCatSchema> {}
 /* oxlint-enable typescript/no-unsafe-declaration-merging */
 
 /**
