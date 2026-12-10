@@ -1527,17 +1527,26 @@ Snapshot contract version 1.
 
 ## `@aponiajs/serverless`
 
+- `CreateStreamingLambdaHandlerOptions` (type)
 - `FetchHandler` (type)
+- `LambdaAlbEvent` (type)
+- `LambdaFunctionUrlEvent` (type)
 - `LambdaHandler` (type)
 - `LambdaHeaders` (type)
 - `LambdaHttpEvent` (type)
 - `LambdaHttpEventV1` (type)
 - `LambdaHttpEventV2` (type)
 - `LambdaHttpResult` (type)
+- `LambdaHttpResultAlb` (type)
 - `LambdaHttpResultV1` (type)
 - `LambdaHttpResultV2` (type)
+- `LambdaResponseStream` (type)
+- `LambdaStreamingHandler` (type)
+- `LambdaStreamingMetadata` (type)
+- `LambdaStreamingRuntime` (type)
 - `ServerlessApplication` (type)
 - `createLambdaHandler` (value)
+- `createStreamingLambdaHandler` (value)
 - `toFetchHandler` (value)
 
 ## `@aponiajs/session`

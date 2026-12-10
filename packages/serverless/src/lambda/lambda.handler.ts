@@ -1,12 +1,15 @@
 import { toFetchHandler } from "../fetch/fetch.handler.ts";
 import type {
+  LambdaAlbEvent,
   LambdaHandler,
   LambdaHeaders,
   LambdaHttpEvent,
   LambdaHttpEventV1,
   LambdaHttpEventV2,
+  LambdaHttpResultAlb,
   LambdaHttpResultV1,
   LambdaHttpResultV2,
+  LambdaStreamingMetadata,
   ServerlessApplication,
 } from "../interfaces/lambda.interface.ts";
 
@@ -18,14 +21,19 @@ const textContentTypes = [
 
 /**
  * Builds an AWS Lambda handler for API Gateway HTTP API (payload 2.0) and REST
- * API (payload 1.0) proxy events.
+ * API (payload 1.0) proxy events, Application Load Balancer target events, and
+ * Lambda Function URL events.
  *
  * The event becomes a standard `Request`, the application answers it through
  * `handle`, and the `Response` becomes the proxy result. A text content type
  * whose bytes are valid UTF-8 travels as text; every other body travels base64,
  * so a binary response is never corrupted by a string decode. `set-cookie`
- * headers become the payload 2.0 `cookies` array or the payload 1.0
+ * headers become the payload 2.0 `cookies` array or the payload 1.0 / ALB
  * `multiValueHeaders` entry, because both gateways drop duplicate header names.
+ *
+ * Function URL events follow the payload 2.0 shape, so they take the same path
+ * as API Gateway HTTP API events. ALB events carry the payload 1.0 shape and
+ * are told apart by `requestContext.elb.targetGroupArn`.
  *
  * @param application - The application whose `handle` answers each event.
  * @returns The handler AWS Lambda invokes.
@@ -35,12 +43,32 @@ export function createLambdaHandler(application: ServerlessApplication): LambdaH
   return async (event) => {
     const request = toRequest(event);
     const response = await handle(request);
-    return isVersionTwo(event) ? toResultV2(response) : toResultV1(response);
+    if (isVersionTwo(event)) return toResultV2(response);
+    if (isAlbEvent(event)) return toResultAlb(response);
+    return toResultV1(response);
   };
 }
 
-function toRequest(event: LambdaHttpEvent): Request {
-  return isVersionTwo(event) ? toRequestV2(event) : toRequestV1(event);
+/**
+ * @internal Shared by the buffered and streaming handlers: every supported
+ * trigger becomes a standard `Request` the same way.
+ */
+export function toRequest(event: LambdaHttpEvent): Request {
+  if (isVersionTwo(event)) return toRequestV2(event);
+  if (isAlbEvent(event)) return toRequestAlb(event);
+  return toRequestV1(event);
+}
+
+/**
+ * @internal Metadata a streaming response carries before its first body chunk.
+ */
+export function toStreamingMetadata(response: Response): LambdaStreamingMetadata {
+  const { headers, cookies } = splitResponseHeaders(response);
+  return {
+    statusCode: response.status,
+    headers,
+    ...(cookies.length === 0 ? {} : { cookies }),
+  };
 }
 
 function toRequestV2(event: LambdaHttpEventV2): Request {
@@ -68,6 +96,39 @@ function toRequestV2(event: LambdaHttpEventV2): Request {
 }
 
 function toRequestV1(event: LambdaHttpEventV1): Request {
+  return toRequestV1Shape(event);
+}
+
+/**
+ * An Application Load Balancer event maps to a `Request` the same way an API
+ * Gateway REST API event does: the two envelopes share the payload 1.0 shape.
+ * The difference is detection, not mapping — ALB carries
+ * `requestContext.elb.targetGroupArn`, and its multi-value headers come from
+ * the load balancer rather than the gateway, so this mapper is covered by its
+ * own fixture test against a real ALB event.
+ */
+function toRequestAlb(event: LambdaAlbEvent): Request {
+  return toRequestV1Shape(event);
+}
+
+/**
+ * The fields the payload 1.0 mapping reads. Both the REST API event and the
+ * ALB event satisfy this shape.
+ */
+interface LambdaHttpEventV1Shape {
+  readonly httpMethod: string;
+  readonly path: string;
+  readonly headers?: LambdaHeaders;
+  readonly multiValueHeaders?: Readonly<Record<string, readonly string[] | undefined>>;
+  readonly queryStringParameters?: LambdaHeaders;
+  readonly multiValueQueryStringParameters?: Readonly<
+    Record<string, readonly string[] | undefined>
+  >;
+  readonly body?: string;
+  readonly isBase64Encoded?: boolean;
+}
+
+function toRequestV1Shape(event: LambdaHttpEventV1Shape): Request {
   const host =
     firstHeader(event.headers, "host") ??
     firstHeader(joinMultiValueHeaders(event.multiValueHeaders), "host") ??
@@ -118,6 +179,15 @@ async function toResultV2(response: Response): Promise<LambdaHttpResultV2> {
     body: body.body,
     isBase64Encoded: body.base64,
   };
+}
+
+/**
+ * An Application Load Balancer target returns the payload 1.0 shape, so the
+ * ALB result is the v1 result: `set-cookie` travels in `multiValueHeaders`
+ * and every other header keeps its single value.
+ */
+async function toResultAlb(response: Response): Promise<LambdaHttpResultAlb> {
+  return toResultV1(response);
 }
 
 function splitResponseHeaders(response: Response): {
@@ -222,4 +292,13 @@ function firstHeader(headers: LambdaHeadersLike | undefined, name: string): stri
 
 function isVersionTwo(event: LambdaHttpEvent): event is LambdaHttpEventV2 {
   return "version" in event && event.version === "2.0";
+}
+
+function isAlbEvent(event: LambdaHttpEvent): event is LambdaAlbEvent {
+  return (
+    "requestContext" in event &&
+    typeof event.requestContext === "object" &&
+    event.requestContext !== null &&
+    "elb" in event.requestContext
+  );
 }

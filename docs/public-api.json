@@ -5846,7 +5846,23 @@
           "kind": "value"
         },
         {
+          "name": "createStreamingLambdaHandler",
+          "kind": "value"
+        },
+        {
+          "name": "CreateStreamingLambdaHandlerOptions",
+          "kind": "type"
+        },
+        {
           "name": "FetchHandler",
+          "kind": "type"
+        },
+        {
+          "name": "LambdaAlbEvent",
+          "kind": "type"
+        },
+        {
+          "name": "LambdaFunctionUrlEvent",
           "kind": "type"
         },
         {
@@ -5874,11 +5890,31 @@
           "kind": "type"
         },
         {
+          "name": "LambdaHttpResultAlb",
+          "kind": "type"
+        },
+        {
           "name": "LambdaHttpResultV1",
           "kind": "type"
         },
         {
           "name": "LambdaHttpResultV2",
+          "kind": "type"
+        },
+        {
+          "name": "LambdaResponseStream",
+          "kind": "type"
+        },
+        {
+          "name": "LambdaStreamingHandler",
+          "kind": "type"
+        },
+        {
+          "name": "LambdaStreamingMetadata",
+          "kind": "type"
+        },
+        {
+          "name": "LambdaStreamingRuntime",
           "kind": "type"
         },
         {
