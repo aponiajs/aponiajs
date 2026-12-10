@@ -34,6 +34,17 @@
         "elysia": "2.0.0-rc.4",
       },
     },
+    "examples/cloudflare": {
+      "name": "@aponiajs/example-cloudflare",
+      "version": "0.0.0",
+      "dependencies": {
+        "@aponiajs/cloudflare": "workspace:*",
+        "@aponiajs/common": "workspace:*",
+        "@aponiajs/core": "workspace:*",
+        "@aponiajs/platform-hono": "workspace:*",
+        "hono": "^4.12.4",
+      },
+    },
     "examples/configuration": {
       "name": "@aponiajs/example-configuration",
       "version": "0.0.0",
@@ -43,6 +54,15 @@
         "@aponiajs/platform-elysia": "workspace:*",
         "elysia": "2.0.0-rc.4",
         "zod": "^4.6.6",
+      },
+    },
+    "examples/deno": {
+      "name": "@aponiajs/example-deno",
+      "version": "0.0.0",
+      "dependencies": {
+        "@aponiajs/common": "workspace:*",
+        "@aponiajs/core": "workspace:*",
+        "@aponiajs/platform-deno": "workspace:*",
       },
     },
     "examples/dependency-injection": {
@@ -358,6 +378,14 @@
         "elysia": "2.0.0-rc.4",
         "hono": "^4.13.17",
         "zod": "^4.6.6",
+      },
+    },
+    "packages/cloudflare": {
+      "name": "@aponiajs/cloudflare",
+      "version": "1.0.3",
+      "dependencies": {
+        "@aponiajs/common": "workspace:*",
+        "@aponiajs/core": "workspace:*",
       },
     },
     "packages/common": {
@@ -739,6 +767,14 @@
         "elysia": "2.0.0-rc.4",
       },
     },
+    "packages/platform-deno": {
+      "name": "@aponiajs/platform-deno",
+      "version": "1.0.3",
+      "dependencies": {
+        "@aponiajs/common": "workspace:*",
+        "@aponiajs/core": "workspace:*",
+      },
+    },
     "packages/platform-elysia": {
       "name": "@aponiajs/platform-elysia",
       "version": "1.0.3",
@@ -990,6 +1026,8 @@
 
     "@aponiajs/client": ["@aponiajs/client@workspace:packages/client"],
 
+    "@aponiajs/cloudflare": ["@aponiajs/cloudflare@workspace:packages/cloudflare"],
+
     "@aponiajs/common": ["@aponiajs/common@workspace:packages/common"],
 
     "@aponiajs/compiler": ["@aponiajs/compiler@workspace:packages/compiler"],
@@ -1014,7 +1052,11 @@
 
     "@aponiajs/example-basic": ["@aponiajs/example-basic@workspace:examples/basic"],
 
+    "@aponiajs/example-cloudflare": ["@aponiajs/example-cloudflare@workspace:examples/cloudflare"],
+
     "@aponiajs/example-configuration": ["@aponiajs/example-configuration@workspace:examples/configuration"],
+
+    "@aponiajs/example-deno": ["@aponiajs/example-deno@workspace:examples/deno"],
 
     "@aponiajs/example-dependency-injection": ["@aponiajs/example-dependency-injection@workspace:examples/dependency-injection"],
 
@@ -1081,6 +1123,8 @@
     "@aponiajs/openapi": ["@aponiajs/openapi@workspace:packages/openapi"],
 
     "@aponiajs/opentelemetry": ["@aponiajs/opentelemetry@workspace:packages/opentelemetry"],
+
+    "@aponiajs/platform-deno": ["@aponiajs/platform-deno@workspace:packages/platform-deno"],
 
     "@aponiajs/platform-elysia": ["@aponiajs/platform-elysia@workspace:packages/platform-elysia"],
 

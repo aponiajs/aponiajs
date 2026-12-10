@@ -6,6 +6,7 @@ const platformPackages = [
   "@aponiajs/platform-elysia",
   "@aponiajs/platform-hono",
   "@aponiajs/platform-h3",
+  "@aponiajs/platform-deno",
 ] as const;
 
 describe("the platform parity page", () => {

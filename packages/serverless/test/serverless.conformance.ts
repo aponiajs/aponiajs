@@ -3,7 +3,13 @@ import { AponiaFactory } from "@aponiajs/platform-elysia";
 import { albEvent } from "../test/fixtures/alb-event.ts";
 import { functionUrlEvent } from "../test/fixtures/function-url-event.ts";
 import { createRecordingStreamingRuntime } from "../test/fixtures/recording-streaming-runtime.ts";
-import { createLambdaHandler, createStreamingLambdaHandler, toFetchHandler } from "../src/index.ts";
+import {
+  createLambdaHandler,
+  createStreamingLambdaHandler,
+  toFetchHandler,
+  toNetlifyHandler,
+  toVercelHandler,
+} from "../src/index.ts";
 
 type VitePlusTest = typeof import("vite-plus/test");
 
@@ -77,4 +83,17 @@ test("streams an SSE response's first event before the response completes", asyn
   expect(new TextDecoder().decode(chunks[0]?.bytes)).toBe("data: first\n\n");
   expect((chunks[1]?.at ?? 0) - (chunks[0]?.at ?? 0)).toBeGreaterThanOrEqual(50);
   expect(recording.text()).toBe("data: first\n\ndata: second\n\n");
+});
+
+test("answers a fetch request through the Vercel and Netlify edge handlers", async () => {
+  const application = await AponiaFactory.create(AppModule, { logger: false });
+  try {
+    const vercel = toVercelHandler(application);
+    expect((await vercel(new Request("https://example.test/missing"))).status).toBe(404);
+
+    const netlify = toNetlifyHandler(application);
+    expect((await netlify(new Request("https://example.test/missing"))).status).toBe(404);
+  } finally {
+    await application.close();
+  }
 });

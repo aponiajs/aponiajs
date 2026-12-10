@@ -1,0 +1,3 @@
+name = "aponia-example-cloudflare"
+main = "src/main.ts"
+compatibility_date = "2026-12-10"

@@ -1,6 +1,6 @@
 # Packages
 
-Use this catalog to select the packages an application needs and find their install commands. The workspace contains 42 publishable packages and 1 private facade (`aponiajs`). All 42 publishable packages ship together on npm under the `latest` tag (`1.0.0`). The changelog records unreleased workspace changes. [Changelog](../../CHANGELOG.md)
+Use this catalog to select the packages an application needs and find their install commands. The workspace contains 44 publishable packages and 1 private facade (`aponiajs`). All 44 publishable packages ship together on npm under the `latest` tag (`1.0.0`). The changelog records unreleased workspace changes. [Changelog](../../CHANGELOG.md)
 
 <a id="on-npm-today"></a>
 
@@ -19,6 +19,7 @@ Use the install column for the package you need. The CLI installs globally. `cre
 | `@aponiajs/platform-h3`     | HTTP and WebSocket support on H3                                                                                        | `bun add @aponiajs/platform-h3`                       |
 | `@aponiajs/platform-hono`   | HTTP and WebSocket support on Hono                                                                                      | `bun add @aponiajs/platform-hono`                     |
 | `@aponiajs/platform-node`   | HTTP and WebSocket support on a native Node `http` server                                                               | `bun add @aponiajs/platform-node`                     |
+| `@aponiajs/platform-deno`   | HTTP and WebSocket support on a native `Deno.serve` listener                                                            | `bun add @aponiajs/platform-deno`                     |
 | `@aponiajs/cli`             | Project and resource generation, library checks, and MCP feature generation                                             | `bun add --global @aponiajs/cli`                      |
 | `@aponiajs/schematics`      | Nest-shaped schematic collection used by the CLI                                                                        | `bun add @aponiajs/schematics`                        |
 | `create-aponia`             | Project creation through Bun                                                                                            | `bun create aponia <name>`                            |
@@ -41,6 +42,7 @@ Use the install column for the package you need. The CLI installs globally. `cre
 | `@aponiajs/metrics`         | Prometheus metrics with HTTP histograms and runtime gauges                                                              | `bun add @aponiajs/metrics`                           |
 | `@aponiajs/microservices`   | Message patterns and nine transport adapters                                                                            | `bun add @aponiajs/microservices`                     |
 | `@aponiajs/nitro`           | Delivery of requests from Nitro to a booted application                                                                 | `bun add @aponiajs/nitro`                             |
+| `@aponiajs/cloudflare`      | Cloudflare Workers fetch delivery with WebSocket gateways in Durable Objects                                            | `bun add @aponiajs/cloudflare`                        |
 | `@aponiajs/openapi`         | OpenAPI document generated from the application's compiled routes                                                       | `bun add @aponiajs/openapi`                           |
 | `@aponiajs/opentelemetry`   | Server spans and W3C `traceparent` propagation                                                                          | `bun add @aponiajs/opentelemetry`                     |
 | `@aponiajs/queue`           | In-process jobs, retries, dead letters, and a transactional outbox                                                      | `bun add @aponiajs/queue`                             |
@@ -104,12 +106,14 @@ holds nothing closable.
 | @aponiajs/platform-h3     | —                            | —                    | —                  | —                                                     | Host binding only; no module registration.                                                                                           |
 | @aponiajs/platform-hono   | —                            | —                    | —                  | —                                                     | Host binding only; no module registration.                                                                                           |
 | @aponiajs/platform-node   | —                            | —                    | —                  | —                                                     | Host binding only; no module registration.                                                                                           |
+| @aponiajs/platform-deno   | —                            | —                    | —                  | —                                                     | Host binding only; no module registration.                                                                                           |
 | @aponiajs/cli             | —                            | —                    | —                  | —                                                     | Generator only; the one `forRoot` hit in its sources is a template string.                                                           |
 | @aponiajs/schematics      | —                            | —                    | —                  | —                                                     | Schematic collection; no module registration.                                                                                        |
 | create-aponia             | —                            | —                    | —                  | —                                                     | Project entrypoint; no module registration.                                                                                          |
 | @aponiajs/mapped-types    | —                            | —                    | —                  | —                                                     | Type helpers; no module registration.                                                                                                |
 | @aponiajs/nitro           | —                            | —                    | —                  | —                                                     | Delivery adapter; no module registration.                                                                                            |
 | @aponiajs/serverless      | —                            | —                    | —                  | —                                                     | Delivery adapters; no module registration.                                                                                           |
+| @aponiajs/cloudflare      | —                            | —                    | —                  | —                                                     | Delivery adapter; no module registration.                                                                                            |
 | @aponiajs/testing         | —                            | —                    | —                  | —                                                     | Test kit; no module registration.                                                                                                    |
 | aponiajs                  | —                            | —                    | —                  | —                                                     | Private facade; no module registration.                                                                                              |
 
@@ -257,11 +261,15 @@ Render HTML through Laravel-style Blade templates. The renderer supports layouts
 
 ### `@aponiajs/serverless`
 
-Deliver requests to a booted application on function or edge runtimes. `toFetchHandler` exposes a Web Fetch handler. `createLambdaHandler` translates both AWS API Gateway proxy payload versions, including headers, cookies, query strings, and base64 bodies. [Package README](../../packages/serverless/README.md) · [Deployment guide](../operations/deployment.md)
+Deliver requests to a booted application on function or edge runtimes. `toFetchHandler` exposes a Web Fetch handler. `createLambdaHandler` translates both AWS API Gateway proxy payload versions, including headers, cookies, query strings, and base64 bodies. `toVercelHandler` and `toNetlifyHandler` are the same fetch delivery under the host each Edge Function expects. [Package README](../../packages/serverless/README.md) · [Deployment guide](../operations/deployment.md)
 
 ### `@aponiajs/nitro`
 
 Forward requests from an existing Nitro server to `application.handle`. The booted application still owns the container, routes, guards, validation, and filters. Support for Nitro 3 release candidates is experimental. New applications on Nitro can boot directly on `@aponiajs/platform-h3`. [Adapters guide](../platforms/adapters.md) · [Deployment guide](../operations/deployment.md)
+
+### `@aponiajs/cloudflare`
+
+Deliver requests to a booted application as a Cloudflare Worker. `defineCloudflareWorker` returns the Worker's `{ fetch }` entrypoint and threads `env` and `ctx.waitUntil` into each request. WebSocket gateways live in Durable Objects through `createAponiaDurableObject`, one class per gateway path; an upgrade that reaches the fetch handler answers `426`. [Package README](../../packages/cloudflare/README.md) · [Adapters guide](../platforms/adapters.md) · [Deployment guide](../operations/deployment.md)
 
 ### `@aponiajs/schematics`
 

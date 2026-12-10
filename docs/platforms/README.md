@@ -9,6 +9,8 @@ clients, and WebSocket connections.
 | Page                                                  | Read it when you need to                                                                          |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | [HTTP platforms and delivery adapters](./adapters.md) | Boot on Elysia, Hono, or H3, or forward requests from Nitro or a serverless host.                 |
+| [Deno](./deno.md)                                     | Boot on a native `Deno.serve` listener.                                                           |
+| [Cloudflare Workers](./cloudflare.md)                 | Deliver as a Worker fetch handler, with WebSocket gateways in Durable Objects.                    |
 | [Platform parity](./platform-parity.md)               | Check whether your routes, probes, and feature packages will behave the same on another platform. |
 | [WebSocket gateways](./websockets.md)                 | Register a gateway, validate incoming messages, or send replies and broadcasts.                   |
 | [Native Elysia plugins](./native-plugins.md)          | Mount an Elysia plugin and type the fields it adds to a controller's context.                     |

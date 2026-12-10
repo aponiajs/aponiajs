@@ -92,12 +92,12 @@ describe("documentation claims", () => {
     const packages = await workspace();
 
     expect([...published].sort()).toEqual(packages.publishable);
-    expect(packages.publishable).toHaveLength(42);
+    expect(packages.publishable).toHaveLength(44);
     expect(packages.privatePackages).toEqual(["aponiajs"]);
 
-    expect(document).toContain("42 publishable packages");
+    expect(document).toContain("44 publishable packages");
     expect(document).toContain("1 private facade");
-    expect(document).toContain("All 42 publishable packages ship together");
+    expect(document).toContain("All 44 publishable packages ship together");
   });
 
   test("the library sample states the workspace version", async () => {

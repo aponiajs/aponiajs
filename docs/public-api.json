@@ -762,6 +762,91 @@
       ]
     },
     {
+      "name": "@aponiajs/cloudflare",
+      "exports": [
+        {
+          "name": "AponiaFactory",
+          "kind": "value"
+        },
+        {
+          "name": "AponiaHttpApplication",
+          "kind": "value"
+        },
+        {
+          "name": "CloudflareAponiaApplication",
+          "kind": "type"
+        },
+        {
+          "name": "CloudflareApplication",
+          "kind": "type"
+        },
+        {
+          "name": "CloudflareApplicationLike",
+          "kind": "type"
+        },
+        {
+          "name": "cloudflareEnv",
+          "kind": "value"
+        },
+        {
+          "name": "CloudflareEnv",
+          "kind": "type"
+        },
+        {
+          "name": "CloudflareExecutionContext",
+          "kind": "type"
+        },
+        {
+          "name": "CloudflareFetchHandler",
+          "kind": "type"
+        },
+        {
+          "name": "CloudflareHandlerOptions",
+          "kind": "type"
+        },
+        {
+          "name": "createAponiaDurableObject",
+          "kind": "value"
+        },
+        {
+          "name": "createCloudflareHost",
+          "kind": "value"
+        },
+        {
+          "name": "defineCloudflareWorker",
+          "kind": "value"
+        },
+        {
+          "name": "DurableObjectClass",
+          "kind": "type"
+        },
+        {
+          "name": "DurableObjectGateway",
+          "kind": "type"
+        },
+        {
+          "name": "DurableObjectGatewayOptions",
+          "kind": "type"
+        },
+        {
+          "name": "DurableObjectStateLike",
+          "kind": "type"
+        },
+        {
+          "name": "DurableObjectStubLike",
+          "kind": "type"
+        },
+        {
+          "name": "toCloudflareHandler",
+          "kind": "value"
+        },
+        {
+          "name": "WebSocketPairLike",
+          "kind": "type"
+        }
+      ]
+    },
+    {
       "name": "@aponiajs/common",
       "exports": [
         {
@@ -5088,6 +5173,63 @@
       ]
     },
     {
+      "name": "@aponiajs/platform-deno",
+      "exports": [
+        {
+          "name": "AponiaFactory",
+          "kind": "value"
+        },
+        {
+          "name": "AponiaHttpApplication",
+          "kind": "value"
+        },
+        {
+          "name": "createDenoHost",
+          "kind": "value"
+        },
+        {
+          "name": "DenoAponiaApplication",
+          "kind": "type"
+        },
+        {
+          "name": "DenoApplication",
+          "kind": "type"
+        },
+        {
+          "name": "DenoHostOptions",
+          "kind": "type"
+        },
+        {
+          "name": "DenoHttpServer",
+          "kind": "type"
+        },
+        {
+          "name": "DenoNetAddr",
+          "kind": "type"
+        },
+        {
+          "name": "DenoServeFunction",
+          "kind": "type"
+        },
+        {
+          "name": "DenoServeHandlerInfo",
+          "kind": "type"
+        },
+        {
+          "name": "DenoServeOptions",
+          "kind": "type"
+        },
+        {
+          "name": "DenoUpgradeWebSocketFunction",
+          "kind": "type"
+        },
+        {
+          "name": "toDenoServeHandler",
+          "kind": "value"
+        }
+      ]
+    },
+    {
       "name": "@aponiajs/platform-elysia",
       "exports": [
         {
@@ -6165,6 +6307,10 @@
           "kind": "type"
         },
         {
+          "name": "EdgeHandler",
+          "kind": "type"
+        },
+        {
           "name": "FetchHandler",
           "kind": "type"
         },
@@ -6234,6 +6380,14 @@
         },
         {
           "name": "toFetchHandler",
+          "kind": "value"
+        },
+        {
+          "name": "toNetlifyHandler",
+          "kind": "value"
+        },
+        {
+          "name": "toVercelHandler",
           "kind": "value"
         }
       ]

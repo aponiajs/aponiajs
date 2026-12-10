@@ -205,6 +205,29 @@ Snapshot contract version 1.
 - `createClient` (value)
 - `readLiveRoutes` (value)
 
+## `@aponiajs/cloudflare`
+
+- `AponiaFactory` (value)
+- `AponiaHttpApplication` (value)
+- `CloudflareAponiaApplication` (type)
+- `CloudflareApplication` (type)
+- `CloudflareApplicationLike` (type)
+- `CloudflareEnv` (type)
+- `CloudflareExecutionContext` (type)
+- `CloudflareFetchHandler` (type)
+- `CloudflareHandlerOptions` (type)
+- `DurableObjectClass` (type)
+- `DurableObjectGateway` (type)
+- `DurableObjectGatewayOptions` (type)
+- `DurableObjectStateLike` (type)
+- `DurableObjectStubLike` (type)
+- `WebSocketPairLike` (type)
+- `cloudflareEnv` (value)
+- `createAponiaDurableObject` (value)
+- `createCloudflareHost` (value)
+- `defineCloudflareWorker` (value)
+- `toCloudflareHandler` (value)
+
 ## `@aponiajs/common`
 
 - `ALL_PLATFORMS` (value)
@@ -1325,6 +1348,22 @@ Snapshot contract version 1.
 - `type OpenTelemetryModuleRegistrationAsyncOptions` (value)
 - `type OpenTelemetryModuleSyncOptions` (value)
 
+## `@aponiajs/platform-deno`
+
+- `AponiaFactory` (value)
+- `AponiaHttpApplication` (value)
+- `DenoAponiaApplication` (type)
+- `DenoApplication` (type)
+- `DenoHostOptions` (type)
+- `DenoHttpServer` (type)
+- `DenoNetAddr` (type)
+- `DenoServeFunction` (type)
+- `DenoServeHandlerInfo` (type)
+- `DenoServeOptions` (type)
+- `DenoUpgradeWebSocketFunction` (type)
+- `createDenoHost` (value)
+- `toDenoServeHandler` (value)
+
 ## `@aponiajs/platform-elysia`
 
 - `AponiaApplication` (value)
@@ -1611,6 +1650,7 @@ Snapshot contract version 1.
 ## `@aponiajs/serverless`
 
 - `CreateStreamingLambdaHandlerOptions` (type)
+- `EdgeHandler` (type)
 - `FetchHandler` (type)
 - `LambdaAlbEvent` (type)
 - `LambdaFunctionUrlEvent` (type)
@@ -1631,6 +1671,8 @@ Snapshot contract version 1.
 - `createLambdaHandler` (value)
 - `createStreamingLambdaHandler` (value)
 - `toFetchHandler` (value)
+- `toNetlifyHandler` (value)
+- `toVercelHandler` (value)
 
 ## `@aponiajs/session`
 

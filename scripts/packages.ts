@@ -64,7 +64,7 @@ export async function listWorkspacePackages(
 /**
  * Lists the packages that ship to npm: every workspace package whose
  * manifest does not mark it private. The `aponiajs` facade is the only
- * private package, so this is 39 of the 40 workspace packages.
+ * private package, so this is 44 of the 45 workspace packages.
  */
 export async function listPublishablePackages(
   workspaceRoot: string,
@@ -113,10 +113,12 @@ export const publishArtifactDirectories = Object.freeze({
   microservices: "29-microservices",
   serverless: "30-serverless",
   nitro: "33-nitro",
+  cloudflare: "33a-cloudflare",
   view: "35-view",
   "platform-hono": "36-platform-hono",
   "platform-h3": "37-platform-h3",
   "platform-node": "37a-platform-node",
+  "platform-deno": "37b-platform-deno",
   config: "38-config",
   cqrs: "39-cqrs",
   "mapped-types": "40-mapped-types",

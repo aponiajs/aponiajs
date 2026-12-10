@@ -17,6 +17,7 @@ A package is **Complete** when it has a public interface, Bun tests, documentati
 | `@aponiajs/platform-h3`     | Complete | H3 host backed by the shared framework kernel                                                                                             |
 | `@aponiajs/platform-hono`   | Complete | Hono host backed by the shared framework kernel                                                                                           |
 | `@aponiajs/platform-node`   | Complete | Node http host backed by the shared framework kernel                                                                                      |
+| `@aponiajs/platform-deno`   | Complete | Deno serve host backed by the shared framework kernel                                                                                     |
 | `@aponiajs/cli`             | Complete | Project and resource generation, library checks, and MCP feature generation                                                               |
 | `@aponiajs/schematics`      | Complete | Nest-shaped collection, per-schematic schemas and factories, and copied templates                                                         |
 | `create-aponia`             | Complete | Project creation through the `bun create aponia` entrypoint                                                                               |
@@ -41,6 +42,7 @@ A package is **Complete** when it has a public interface, Bun tests, documentati
 | `@aponiajs/view`            | Complete | Blade layouts, components, props, slots, and shared template data                                                                         |
 | `@aponiajs/serverless`      | Complete | Delivery adapters for Web Fetch and AWS Lambda                                                                                            |
 | `@aponiajs/nitro`           | Complete | Request forwarding for Nitro 3 release candidates                                                                                         |
+| `@aponiajs/cloudflare`      | Complete | Workers fetch delivery with WebSocket gateways in Durable Objects                                                                         |
 | `@aponiajs/config`          | Complete | `.env` loading, variable expansion, named configuration with `registerAs`, and schema validation                                          |
 | `@aponiajs/cqrs`            | Complete | `CommandBus`, `QueryBus`, `EventBus`, `@Saga`, and `AggregateRoot`                                                                        |
 | `@aponiajs/mapped-types`    | Complete | Data transfer object composition with `PartialType`, `PickType`, `OmitType`, and `IntersectionType`                                       |

@@ -1,0 +1,21 @@
+{
+  "name": "@aponiajs/example-cloudflare",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build ./src/main.ts --outdir ./dist --target bun",
+    "check": "vp check",
+    "dev": "bun --watch src/main.ts",
+    "start": "bun run src/main.ts",
+    "test": "bun test",
+    "test:e2e": "bun test ./test/cloudflare.e2e-spec.ts"
+  },
+  "dependencies": {
+    "@aponiajs/cloudflare": "workspace:*",
+    "@aponiajs/common": "workspace:*",
+    "@aponiajs/core": "workspace:*",
+    "@aponiajs/platform-hono": "workspace:*",
+    "hono": "^4.12.4"
+  }
+}

@@ -137,7 +137,7 @@ jobs:
 
       - name: Pack publishable workspaces
         run: |
-          mkdir -p release-artifacts/{01-common,01a-compiler,01b-client,01c-lifetimes,02-core,04-platform-elysia,04a-schematics,05-cli,06-create-aponia,07-devtools,08-cron,09-graphql,10-testing,11-openapi,12-cors,14-mcp,15-cache,16-events,17-http,18-rate-limit,19-security,20-session,21-compression,22-auth,25-queue,26-database,29-microservices,30-serverless,33-nitro,35-view,36-platform-hono,37-platform-h3,37a-platform-node,38-config,39-cqrs,40-mapped-types,41-serve-static,42-terminus,43-metrics,44-opentelemetry,45-idempotency,46-redis}
+          mkdir -p release-artifacts/{01-common,01a-compiler,01b-client,01c-lifetimes,02-core,04-platform-elysia,04a-schematics,05-cli,06-create-aponia,07-devtools,08-cron,09-graphql,10-testing,11-openapi,12-cors,14-mcp,15-cache,16-events,17-http,18-rate-limit,19-security,20-session,21-compression,22-auth,25-queue,26-database,29-microservices,30-serverless,33-nitro,33a-cloudflare,35-view,36-platform-hono,37-platform-h3,37a-platform-node,37b-platform-deno,38-config,39-cqrs,40-mapped-types,41-serve-static,42-terminus,43-metrics,44-opentelemetry,45-idempotency,46-redis}
           bun pm pack --cwd packages/common --destination "$GITHUB_WORKSPACE/release-artifacts/01-common"
           bun pm pack --cwd packages/core --destination "$GITHUB_WORKSPACE/release-artifacts/02-core"
           bun pm pack --cwd packages/compiler --destination "$GITHUB_WORKSPACE/release-artifacts/01a-compiler"
@@ -167,10 +167,12 @@ jobs:
           bun pm pack --cwd packages/microservices --destination "$GITHUB_WORKSPACE/release-artifacts/29-microservices"
           bun pm pack --cwd packages/serverless --destination "$GITHUB_WORKSPACE/release-artifacts/30-serverless"
           bun pm pack --cwd packages/nitro --destination "$GITHUB_WORKSPACE/release-artifacts/33-nitro"
+          bun pm pack --cwd packages/cloudflare --destination "$GITHUB_WORKSPACE/release-artifacts/33a-cloudflare"
           bun pm pack --cwd packages/view --destination "$GITHUB_WORKSPACE/release-artifacts/35-view"
           bun pm pack --cwd packages/platform-hono --destination "$GITHUB_WORKSPACE/release-artifacts/36-platform-hono"
           bun pm pack --cwd packages/platform-h3 --destination "$GITHUB_WORKSPACE/release-artifacts/37-platform-h3"
           bun pm pack --cwd packages/platform-node --destination "$GITHUB_WORKSPACE/release-artifacts/37a-platform-node"
+          bun pm pack --cwd packages/platform-deno --destination "$GITHUB_WORKSPACE/release-artifacts/37b-platform-deno"
           bun pm pack --cwd packages/config --destination "$GITHUB_WORKSPACE/release-artifacts/38-config"
           bun pm pack --cwd packages/cqrs --destination "$GITHUB_WORKSPACE/release-artifacts/39-cqrs"
           bun pm pack --cwd packages/mapped-types --destination "$GITHUB_WORKSPACE/release-artifacts/40-mapped-types"
@@ -199,7 +201,7 @@ jobs:
           ALIAS_TAGS: ${{ steps.distribution.outputs.aliases }}
           VERSION: ${{ steps.distribution.outputs.version }}
         run: |
-          for package in @aponiajs/common @aponiajs/core @aponiajs/compiler @aponiajs/lifetimes @aponiajs/client @aponiajs/platform-h3 @aponiajs/platform-hono @aponiajs/platform-node @aponiajs/platform-elysia @aponiajs/schematics @aponiajs/cli create-aponia @aponiajs/devtools @aponiajs/cron @aponiajs/graphql @aponiajs/cors @aponiajs/testing @aponiajs/openapi @aponiajs/mcp @aponiajs/cache @aponiajs/events @aponiajs/http @aponiajs/rate-limit @aponiajs/security @aponiajs/session @aponiajs/compression @aponiajs/auth @aponiajs/queue @aponiajs/database @aponiajs/microservices @aponiajs/serverless @aponiajs/nitro @aponiajs/view @aponiajs/config @aponiajs/cqrs @aponiajs/mapped-types @aponiajs/serve-static @aponiajs/terminus @aponiajs/metrics @aponiajs/opentelemetry @aponiajs/idempotency @aponiajs/redis; do
+          for package in @aponiajs/common @aponiajs/core @aponiajs/compiler @aponiajs/lifetimes @aponiajs/client @aponiajs/platform-h3 @aponiajs/platform-hono @aponiajs/platform-node @aponiajs/platform-deno @aponiajs/platform-elysia @aponiajs/schematics @aponiajs/cli create-aponia @aponiajs/devtools @aponiajs/cron @aponiajs/graphql @aponiajs/cors @aponiajs/testing @aponiajs/openapi @aponiajs/mcp @aponiajs/cache @aponiajs/events @aponiajs/http @aponiajs/rate-limit @aponiajs/security @aponiajs/session @aponiajs/compression @aponiajs/auth @aponiajs/queue @aponiajs/database @aponiajs/microservices @aponiajs/serverless @aponiajs/nitro @aponiajs/cloudflare @aponiajs/view @aponiajs/config @aponiajs/cqrs @aponiajs/mapped-types @aponiajs/serve-static @aponiajs/terminus @aponiajs/metrics @aponiajs/opentelemetry @aponiajs/idempotency @aponiajs/redis; do
             for alias in $ALIAS_TAGS; do
               npm dist-tag add "$package@$VERSION" "$alias"
             done
