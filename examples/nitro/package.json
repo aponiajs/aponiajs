@@ -15,9 +15,9 @@
     "@aponiajs/common": "workspace:*",
     "@aponiajs/core": "workspace:*",
     "@aponiajs/nitro": "workspace:*",
-    "@aponiajs/platform-elysia": "workspace:*",
+    "@aponiajs/platform-h3": "workspace:*",
     "@aponiajs/serverless": "workspace:*",
-    "elysia": "2.0.0-rc.4",
+    "h3": "^2.0.8",
     "nitro": "3.0.261103-rc"
   }
 }
