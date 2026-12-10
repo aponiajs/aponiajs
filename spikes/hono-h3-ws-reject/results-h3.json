@@ -1,0 +1,104 @@
+[
+  {
+    "experiment": "E1 guarded gateway, WebSocket client, no Authorization header",
+    "observation": {
+      "opened": true,
+      "openMs": 3,
+      "closed": true,
+      "closeCode": 1008,
+      "closeReason": "Forbidden",
+      "closeMs": 3,
+      "errored": false,
+      "errorMessage": null,
+      "messages": []
+    }
+  },
+  {
+    "experiment": "E2 guarded gateway, WebSocket client, valid Authorization header",
+    "observation": {
+      "opened": true,
+      "openMs": 1,
+      "closed": true,
+      "closeCode": 1005,
+      "closeReason": "",
+      "closeMs": 2,
+      "errored": false,
+      "errorMessage": null,
+      "messages": [
+        "{\"event\":\"guarded.echo\",\"data\":{\"n\":1}}"
+      ]
+    }
+  },
+  {
+    "experiment": "E3 origins gateway, raw handshake, disallowed Origin",
+    "observation": {
+      "status": 403,
+      "body": "Forbidden"
+    }
+  },
+  {
+    "experiment": "E3b origins gateway, WebSocket client, disallowed Origin",
+    "observation": {
+      "opened": false,
+      "openMs": null,
+      "closed": true,
+      "closeCode": 1006,
+      "closeReason": "",
+      "closeMs": 1,
+      "errored": true,
+      "errorMessage": "WebSocket connection to 'ws://localhost:39493/origins' failed: Expected 101 status code: 403",
+      "messages": []
+    }
+  },
+  {
+    "experiment": "E4 origins gateway, WebSocket client, allowed Origin",
+    "observation": {
+      "opened": true,
+      "openMs": 0,
+      "closed": true,
+      "closeCode": 1005,
+      "closeReason": "",
+      "closeMs": 0,
+      "errored": false,
+      "errorMessage": null,
+      "messages": [
+        "{\"event\":\"origins.echo\",\"data\":{\"n\":2}}"
+      ]
+    }
+  },
+  {
+    "experiment": "E6 guarded gateway, plain HTTP GET, no upgrade headers",
+    "observation": {
+      "status": 426,
+      "body": "WebSocket upgrade is required."
+    }
+  },
+  {
+    "experiment": "E5a H3 middleware, WebSocket client, no Authorization header",
+    "observation": {
+      "opened": true,
+      "openMs": 2,
+      "closed": true,
+      "closeCode": 1008,
+      "closeReason": "Forbidden",
+      "closeMs": 2,
+      "errored": false,
+      "errorMessage": null,
+      "messages": []
+    }
+  },
+  {
+    "experiment": "E5d H3 middleware, plain HTTP GET, no Authorization header",
+    "observation": {
+      "status": 403,
+      "body": "Forbidden"
+    }
+  },
+  {
+    "experiment": "E5e H3 middleware, plain HTTP GET, valid Authorization header",
+    "observation": {
+      "status": 426,
+      "body": "WebSocket upgrade is required."
+    }
+  }
+]
