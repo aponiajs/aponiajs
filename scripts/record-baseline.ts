@@ -13,13 +13,14 @@ import { medianOf, runBenchmark, type BenchmarkResult } from "./benchmark.ts";
  * Re-records the benchmark and cold-start baselines in
  * `docs/reference/benchmarks.md` on the machine that runs it.
  *
- * The benchmark gate (`scripts/benchmark-gate.ts`) compares the CI run
- * against the `## Baseline` table in that page, and the table the repo
- * ships was recorded on the maintainer's workstation — a different
- * machine from the CI runner class. A gate that compares across machines
- * can pass vacuously on a fast machine and fail spuriously on a slow
- * one, so the gate's verdict is not a release signal until the baseline
- * is re-recorded on the runner class. This script is that procedure:
+ * The benchmark gate (`scripts/benchmark-gate.ts`) is local-only
+ * tooling: it compares a run on this machine against the `## Baseline`
+ * table in that page, and the table the repo ships was recorded on the
+ * maintainer's workstation — a different machine from the one running
+ * the gate. A gate that compares across machines can pass vacuously on
+ * a fast machine and fail spuriously on a slow one, so the gate's
+ * verdict is not a regression signal until the baseline is re-recorded
+ * on the machine the gate runs on. This script is that procedure:
  * it runs the benchmark and the cold-start harness on the current
  * machine, rewrites the `## Baseline` section with the new numbers
  * stamped with the machine, the date, and the runner class, and appends
@@ -44,7 +45,7 @@ export interface RecordBaselineOptions {
   readonly coldStartRounds?: number;
   /** The Markdown file holding the baseline; `docs/reference/benchmarks.md` by default. */
   readonly baselinePath?: string;
-  /** The CI runner class the recording is for, such as `ubuntu-latest`. Required with `write`. */
+  /** The runner class the recording is for, such as `ubuntu-latest`. Required with `write`. */
   readonly runnerClass?: string;
   /** Writes the new sections into the file; without it the run is a dry run. */
   readonly write?: boolean;

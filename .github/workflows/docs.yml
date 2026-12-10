@@ -29,6 +29,14 @@ jobs:
         with:
           bun-version: 1.4.5
 
+      - name: Restore the Bun install cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
+
       - name: Install frozen dependencies
         run: bun ci
 
