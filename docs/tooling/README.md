@@ -4,11 +4,12 @@ Use the Aponia CLI to create an application, add a feature, or build a project. 
 
 ## When to read what
 
-| Page                                               | Use it to                                                                     |
-| -------------------------------------------------- | ----------------------------------------------------------------------------- |
-| [Aponia CLI](./cli.md)                             | Install `aponia`, generate a resource, add a workspace application, or build. |
-| [Authoring a library](./libraries.md)              | Share code through a workspace alias or check and publish it as a package.    |
-| [Authoring a plugin package](./plugin-packages.md) | Contribute routes or request policies through a platform-neutral module.      |
+| Page                                                          | Use it to                                                                                         |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| [Aponia CLI](./cli.md)                                        | Install `aponia`, generate a resource, add a workspace application, or build.                     |
+| [Dynamic module descriptors](./dynamic-module-descriptors.md) | Record `forRoot()` / `forRootAsync()` registrations as descriptor data instead of declining them. |
+| [Authoring a library](./libraries.md)                         | Share code through a workspace alias or check and publish it as a package.                        |
+| [Authoring a plugin package](./plugin-packages.md)            | Contribute routes or request policies through a platform-neutral module.                          |
 
 ## Start here
 

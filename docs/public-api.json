@@ -263,6 +263,22 @@
           "kind": "type"
         },
         {
+          "name": "AnalyzedDynamicAsyncOptions",
+          "kind": "type"
+        },
+        {
+          "name": "AnalyzedDynamicModuleBinding",
+          "kind": "type"
+        },
+        {
+          "name": "AnalyzedDynamicModuleRegistration",
+          "kind": "type"
+        },
+        {
+          "name": "AnalyzedDynamicSyncOptions",
+          "kind": "type"
+        },
+        {
           "name": "AnalyzedGateway",
           "kind": "type"
         },
@@ -399,6 +415,10 @@
           "kind": "type"
         },
         {
+          "name": "countDescriptorCoverage",
+          "kind": "value"
+        },
+        {
           "name": "DeclinedControllerHandler",
           "kind": "type"
         },
@@ -419,11 +439,31 @@
           "kind": "type"
         },
         {
+          "name": "DescriptorCoverage",
+          "kind": "type"
+        },
+        {
           "name": "descriptorModuleFileName",
           "kind": "value"
         },
         {
           "name": "DescriptorSourceFile",
+          "kind": "type"
+        },
+        {
+          "name": "DynamicAsyncArm",
+          "kind": "type"
+        },
+        {
+          "name": "DynamicModuleDeclineCode",
+          "kind": "type"
+        },
+        {
+          "name": "DynamicRegistrationKind",
+          "kind": "type"
+        },
+        {
+          "name": "DynamicRegistrationMethod",
           "kind": "type"
         },
         {

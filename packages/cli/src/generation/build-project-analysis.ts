@@ -14,10 +14,13 @@ import { collectSourceImports } from "./source-imports.ts";
 import { scanSourceFiles } from "./file-scanner.ts";
 import type { AnalyzedController } from "../interfaces/controller-routes.interface.ts";
 import type { AnalyzedModule } from "../interfaces/module-descriptors.interface.ts";
+import type { AnalyzedDynamicModuleBinding } from "../interfaces/dynamic-module-descriptor.interface.ts";
+import type { DeclinedDescriptor } from "../interfaces/descriptor-emitter.interface.ts";
 import type { DescriptorSourceFile } from "../interfaces/descriptor-emitter.interface.ts";
 import type {
   AnalyzeBuildProjectOptions,
   BuildProjectAnalysis,
+  DescriptorCoverage,
 } from "../interfaces/build-project-analysis.interface.ts";
 import { aponiaVersion } from "../version.ts";
 
@@ -60,6 +63,7 @@ export async function analyzeBuildProject(
   ]);
   const controllers: AnalyzedController[] = [];
   const modules: AnalyzedModule[] = [];
+  const dynamicModules: AnalyzedDynamicModuleBinding[] = [];
   const analyzed: DescriptorSourceFile[] = [];
   const imports: Record<string, string> = {};
   for (const file of sourceFiles.toSorted()) {
@@ -82,6 +86,7 @@ export async function analyzeBuildProject(
       controllers: found,
     });
     modules.push(...analyzed.at(-1)!.descriptors.modules);
+    dynamicModules.push(...analyzed.at(-1)!.descriptors.dynamicModules);
   }
   const provenance = Object.freeze({
     framework: aponiaVersion,
@@ -95,10 +100,74 @@ export async function analyzeBuildProject(
     routeMapPath,
     controllers: Object.freeze(controllers),
     modules: Object.freeze(modules),
+    dynamicModules: Object.freeze(dynamicModules),
     provenance,
     invokers: emitControllerInvokers(controllers, imports, provenance),
     descriptors: emitModuleDescriptors(analyzed, descriptorPath, provenance),
     routeMap: emitRouteMap(analyzed, routeMapPath, { framework: provenance.framework }),
+  });
+}
+
+/**
+ * Counts how many of a project's routes the generated descriptors cover.
+ *
+ * The count is read off the emitter's declines, not off the generated source:
+ * a module the emitter declined — whether for its own unreadable declaration
+ * or for one of its routes — covers none of its routes, and neither does a
+ * module that imports it, because the emitter omits those too. A controller
+ * declared by more than one module counts as covered when any declaring
+ * module was emitted; a controller no module declares is not served and
+ * counts in neither total.
+ */
+export function countDescriptorCoverage(input: {
+  readonly modules: readonly AnalyzedModule[];
+  readonly controllers: readonly AnalyzedController[];
+  readonly declined: readonly DeclinedDescriptor[];
+}): DescriptorCoverage {
+  const declinedModules = new Set(input.declined.map((decline) => decline.module));
+  const coveredModules = input.modules
+    .map((module) => module.className)
+    .filter((name) => name.length > 0 && !declinedModules.has(name));
+  const coveredModuleNames = new Set(coveredModules);
+
+  const controllerByName = new Map(
+    input.controllers.map((controller) => [controller.className, controller]),
+  );
+  // A controller's declaring modules, by controller class name.
+  const declaringModules = new Map<string, string[]>();
+  for (const module of input.modules) {
+    for (const entry of module.controllers) {
+      const known = declaringModules.get(entry.expression) ?? [];
+      known.push(module.className);
+      declaringModules.set(entry.expression, known);
+    }
+  }
+
+  let totalRoutes = 0;
+  let coveredRoutes = 0;
+  const uncoveredRoutes: string[] = [];
+  for (const [controllerName, modules] of declaringModules) {
+    const controller = controllerByName.get(controllerName);
+    if (controller === undefined) {
+      continue;
+    }
+    const covered = modules.some((name) => coveredModuleNames.has(name));
+    for (const route of controller.routes) {
+      totalRoutes += 1;
+      if (covered) {
+        coveredRoutes += 1;
+      } else {
+        uncoveredRoutes.push(`${modules[0]}.${controllerName}.${route.methodName}`);
+      }
+    }
+  }
+
+  return Object.freeze({
+    totalRoutes,
+    coveredRoutes,
+    coverage: totalRoutes === 0 ? 1 : coveredRoutes / totalRoutes,
+    coveredModules: Object.freeze(coveredModules),
+    uncoveredRoutes: Object.freeze(uncoveredRoutes),
   });
 }
 

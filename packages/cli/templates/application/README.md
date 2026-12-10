@@ -18,11 +18,11 @@ build having run. `scripts/inspect.ts` is what reads the descriptor artifact.
 Each artifact records the framework release it was built against, and the
 inspection refuses one from another release rather than using it, so a stale
 artifact costs the descriptor optimization and never a wrong report. The
-descriptor artifact this starter commits also holds no declaration for
-`AppModule` — the devtools registration in its `imports` is a generated module
-call rather than a source declaration, so `aponia build` declines the root — and
-the inspection that hands it over reports the decorated graph. Nothing is
-missing: the decorated graph still mounts the devtools surface.
+descriptor artifact this starter commits holds a declaration for
+`AppModule`: the devtools registration in its `imports` is a `forRoot` call with
+literal options, which `aponia build` records and replays, so the inspection
+that hands it over reports the declared graph. Nothing is missing either way:
+whichever graph serves the application still mounts the devtools surface.
 
 The generated request flow is:
 
