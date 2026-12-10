@@ -67,6 +67,11 @@ export type RouteParams<TRoute> = TRoute extends { readonly params: infer TParam
  * (one repeated key per item), or a nested value (one JSON-encoded value).
  * The free-form record below is built from it, so what the type allows is
  * what the transport sends.
+ *
+ * Widened from primitives-only on purpose: the serializer in
+ * `transports/fetch.ts` already repeats a key for each array item and
+ * JSON-encodes nested values, so a narrower type would reject calls the
+ * transport sends correctly. Keep this type and the serializer in step.
  */
 export type QueryValue =
   | string
