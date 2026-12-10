@@ -182,8 +182,14 @@ export function resolveMiddlewareInstance(
  * Each middleware receives the platform context and a `next` callback; the
  * returned value is what the route pipeline continues with.
  */
-/** Pre-compiled path matcher for one middleware rule. */
-type CompiledPathMatcher = (pathname: string) => boolean;
+/**
+ * Pre-compiled path matcher for one middleware rule.
+ *
+ * The matcher receives a pathname already normalized by
+ * `normalizeMiddlewarePath` — `runCompiledMiddlewareChain` normalizes once per
+ * request, so a pattern never pays for it again.
+ */
+type CompiledPathMatcher = (normalizedPathname: string) => boolean;
 
 interface CompiledMiddlewareRule {
   readonly method: string | undefined;
@@ -197,49 +203,47 @@ export interface CompiledMiddlewareConfig {
   readonly excluded: readonly CompiledMiddlewareRule[];
 }
 
+/** Escapes a literal path segment so it matches itself inside a RegExp. */
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Compiles one middleware pattern to a single test once at boot.
+ *
+ * The compiled form is equivalent to `matchesMiddlewarePath`: a literal
+ * pattern matches its path and everything under it, a `/*` suffix matches its
+ * base literally and everything under it, and a pattern with `:param` or `*`
+ * segments matches segment-wise or a path that literally starts with the
+ * pattern. Literal patterns stay a `startsWith` check — a RegExp would cost
+ * more for the common case — while a parameter pattern becomes one RegExp, so
+ * the request pathname is never split or re-normalized per pattern.
+ */
 function compilePathMatcher(pattern: string): CompiledPathMatcher {
   const normalizedPattern = normalizeMiddlewarePath(pattern);
   if (normalizedPattern === "/*" || normalizedPattern === "*") {
     return () => true;
   }
   if (normalizedPattern.endsWith("/*")) {
+    // The base is literal here: a `:param` inside it never matched as a
+    // wildcard, so it stays a string comparison rather than a pattern.
     const base = normalizedPattern.slice(0, -2);
     const prefixSlash = `${base}/`;
-    return (pathname) => {
-      const p = normalizeMiddlewarePath(pathname);
-      return p === base || p.startsWith(prefixSlash);
-    };
+    return (pathname) => pathname === base || pathname.startsWith(prefixSlash);
   }
   if (!normalizedPattern.includes(":") && !normalizedPattern.includes("*")) {
     const prefixSlash = `${normalizedPattern}/`;
-    return (pathname) => {
-      const p = normalizeMiddlewarePath(pathname);
-      return p === normalizedPattern || p.startsWith(prefixSlash);
-    };
+    return (pathname) => pathname === normalizedPattern || pathname.startsWith(prefixSlash);
   }
 
   const patternSegments = normalizedPattern.split("/").filter(Boolean);
-  const exactPrefixSlash = `${normalizedPattern}/`;
-  return (pathname) => {
-    const normalizedPath = normalizeMiddlewarePath(pathname);
-    if (normalizedPath === normalizedPattern || normalizedPath.startsWith(exactPrefixSlash)) {
-      return true;
-    }
-    const pathSegments = normalizedPath.split("/").filter(Boolean);
-    if (patternSegments.length !== pathSegments.length) {
-      return false;
-    }
-    for (let i = 0; i < patternSegments.length; i += 1) {
-      const seg = patternSegments[i]!;
-      if (seg.startsWith(":") || seg === "*") {
-        continue;
-      }
-      if (seg !== pathSegments[i]) {
-        return false;
-      }
-    }
-    return true;
-  };
+  const segmentSource = patternSegments
+    .map((segment) =>
+      segment.startsWith(":") || segment === "*" ? "[^/]+" : escapeRegExp(segment),
+    )
+    .join("/");
+  const matcher = new RegExp(`^(?:${escapeRegExp(normalizedPattern)}/.*|/${segmentSource})$`);
+  return (pathname) => matcher.test(pathname);
 }
 
 function compileTargetRule(target: RouteTarget): CompiledMiddlewareRule {
@@ -290,7 +294,10 @@ function matchesCompiledRule(
 
 /**
  * Compiles middleware configs once at boot so request matching never reads
- * `reflect-metadata` or re-splits static patterns.
+ * `reflect-metadata`, re-splits a static pattern, or re-normalizes a path per
+ * pattern. Literal patterns stay a `startsWith` check and a parameter pattern
+ * becomes one RegExp test; the request pathname is normalized once per request
+ * by `runCompiledMiddlewareChain`.
  *
  * @internal
  */
@@ -328,13 +335,16 @@ export async function runCompiledMiddlewareChain(
   next: () => Promise<unknown>,
 ): Promise<unknown> {
   const upperMethod = method.toUpperCase();
+  // One normalization for the whole request: every compiled matcher reads
+  // this normalized path instead of normalizing it again per pattern.
+  const normalizedPathname = normalizeMiddlewarePath(pathname);
   let chain: AponiaMiddleware[] | undefined;
 
   for (let i = 0; i < configs.length; i += 1) {
     const entry = configs[i]!;
     let excluded = false;
     for (let j = 0; j < entry.excluded.length; j += 1) {
-      if (matchesCompiledRule(entry.excluded[j]!, pathname, upperMethod)) {
+      if (matchesCompiledRule(entry.excluded[j]!, normalizedPathname, upperMethod)) {
         excluded = true;
         break;
       }
@@ -345,7 +355,7 @@ export async function runCompiledMiddlewareChain(
 
     let matched = false;
     for (let j = 0; j < entry.targets.length; j += 1) {
-      if (matchesCompiledRule(entry.targets[j]!, pathname, upperMethod)) {
+      if (matchesCompiledRule(entry.targets[j]!, normalizedPathname, upperMethod)) {
         matched = true;
         break;
       }

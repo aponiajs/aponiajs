@@ -723,6 +723,7 @@ Snapshot contract version 1.
 - `selectInvokerArtifact` (value)
 - `selectRootModuleDescriptor` (value)
 - `shouldColorDiagnostics` (value)
+- `sliceHost` (value)
 - `slicePathname` (value)
 - `statusCodeOf` (value)
 - `statusNameOf` (value)

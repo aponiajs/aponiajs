@@ -8,6 +8,7 @@ import {
   readHeaders,
   readQuery,
   resolveApplicationHttpPolicies,
+  sliceHost,
   slicePathname,
 } from "../index.ts";
 import type { ResponseSettingsState } from "../index.ts";
@@ -281,6 +282,94 @@ describe("buildResponse", () => {
     expect(response.headers.get("x-one")).toBe("1");
   });
 
+  test("keeps a declared content-type and a second declaration wins by case", async () => {
+    const declared = buildResponse(
+      { a: 1 },
+      settings(200, { "Content-Type": "text/html; charset=utf-8", "x-one": "1" }),
+      "GET",
+    );
+    expect(declared.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(await declared.json()).toEqual({ a: 1 });
+
+    const duplicate = buildResponse("x", settings(200, { "x-a": "1", "X-A": "2" }), "GET");
+    expect(duplicate.headers.get("x-a")).toBe("2");
+    expect(await duplicate.text()).toBe("x");
+  });
+
+  test("applies the default content-type when a multi-value content-type is empty", async () => {
+    const response = buildResponse("x", settings(200, { "content-type": [], "x-one": "1" }), "GET");
+    expect(response.headers.get("content-type")).toContain("text/plain");
+    expect(await response.text()).toBe("x");
+
+    const json = buildResponse({ a: 1 }, settings(200, { "set-cookie": ["a=1", "b=2"] }), "GET");
+    expect(json.headers.get("content-type")).toContain("application/json");
+    expect(json.headers.get("set-cookie")).toBe("a=1, b=2");
+    expect(await json.json()).toEqual({ a: 1 });
+  });
+
+  test("covers the header branches a header-bearing response can take", async () => {
+    // A non-empty multi-value content-type keeps its declared value.
+    const arrayType = buildResponse(
+      "x",
+      settings(200, { "content-type": ["text/html"], "x-one": "1" }),
+      "GET",
+    );
+    expect(arrayType.headers.get("content-type")).toBe("text/html");
+    expect(await arrayType.text()).toBe("x");
+
+    // An array value anywhere takes the `Headers` path, where a single
+    // content-type declaration still wins over the default.
+    const mixed = buildResponse(
+      { a: 1 },
+      settings(200, { "set-cookie": ["a=1"], "Content-Type": "text/html" }),
+      "GET",
+    );
+    expect(mixed.headers.get("content-type")).toBe("text/html");
+    expect(mixed.headers.get("set-cookie")).toBe("a=1");
+    expect(await mixed.json()).toEqual({ a: 1 });
+
+    // An undefined entry is skipped on the plain-record path, and an
+    // inherited enumerable key never becomes a header on either path.
+    const inherited = Object.create({ "x-inherited": "no" }) as Record<string, string | undefined>;
+    inherited["x-one"] = "1";
+    inherited["x-skip"] = undefined;
+    const recordPath = buildResponse("x", settings(200, inherited), "GET");
+    expect(recordPath.headers.get("x-one")).toBe("1");
+    expect(recordPath.headers.get("x-skip")).toBeNull();
+    expect(recordPath.headers.get("x-inherited")).toBeNull();
+
+    const inheritedArray = Object.create({ "x-inherited": "no" }) as Record<
+      string,
+      string[] | string
+    >;
+    inheritedArray["set-cookie"] = ["a=1"];
+    const headersPath = buildResponse("x", settings(200, inheritedArray), "GET");
+    expect(headersPath.headers.get("set-cookie")).toBe("a=1");
+    expect(headersPath.headers.get("x-inherited")).toBeNull();
+
+    // An empty body still carries declared headers, as do bytes and a stream.
+    const empty = buildResponse(null, settings(200, { "x-one": "1" }), "GET");
+    expect(empty.headers.get("x-one")).toBe("1");
+    expect(await empty.text()).toBe("");
+
+    const bytes = buildResponse(new Uint8Array([104, 105]), settings(200, { "x-one": "1" }), "GET");
+    expect(bytes.headers.get("x-one")).toBe("1");
+    expect(await bytes.text()).toBe("hi");
+
+    const stream = buildResponse(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode("hi"));
+          controller.close();
+        },
+      }),
+      settings(200, { "x-one": "1" }),
+      "GET",
+    );
+    expect(stream.headers.get("x-one")).toBe("1");
+    expect(await stream.text()).toBe("hi");
+  });
+
   test("readBody handles multi-chunk text streams and rejects oversized streams", async () => {
     const encoder = new TextEncoder();
     const stream = new ReadableStream<Uint8Array>({
@@ -343,6 +432,38 @@ describe("buildResponse", () => {
     });
     expect(redirectRes.status).toBe(200);
     expect(redirectRes.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+
+  test("sliceHost matches new URL(url).host without parsing the URL", () => {
+    const cases: readonly string[] = [
+      "http://localhost/plain",
+      "http://localhost:3000/plain?a=1",
+      "https://EXAMPLE.com:443/users/42?x=1",
+      "http://example.com:80/",
+      "http://example.com:8080/",
+      "https://example.com:8443/",
+      "http://user:pass@example.com:8080/x",
+      "http://user@example.com/",
+      "http://[::1]:8080/x",
+      "http://[::1]/x",
+      "http://example.com?x=1",
+      "http://example.com#frag",
+      "http://example.com",
+      "ws://example.com:80/chat",
+      "wss://example.com:443/chat",
+      "http:///x",
+      // An uppercase scheme is still special: the hostname lowercases and
+      // the default port drops, exactly as `new URL` reads it.
+      "HTTP://Example.COM:80/",
+      "HtTpS://Example.COM:443/",
+    ];
+    for (const url of cases) {
+      expect(sliceHost(url)).toBe(new URL(url).host);
+    }
+    // A relative URL or a URL with no authority answers "" instead of throwing.
+    expect(sliceHost("/relative/path")).toBe("");
+    expect(sliceHost("example.com/path")).toBe("");
+    expect(sliceHost("mailto:ada@example.com")).toBe("");
   });
 
   test("slicePathname and readBody handle no-slash URL, null/empty stream, and 2nd-chunk overflow", async () => {
