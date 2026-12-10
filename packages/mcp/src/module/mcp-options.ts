@@ -1,6 +1,7 @@
 import { AponiaError } from "@aponiajs/common";
 import type { ClassToken, ModuleImport, PipeType } from "@aponiajs/common";
 import type {
+  McpAutoExposeOptions,
   McpModuleTopLevel,
   McpServerMetadata,
   ResolvedMcpOptions,
@@ -48,6 +49,7 @@ export function resolveMcpOptions(
     ...(metadata.instructions === undefined ? {} : { instructions: metadata.instructions }),
     path,
     include: Object.freeze([...(topLevel.include ?? [])]),
+    autoExpose: resolveAutoExpose(topLevel.autoExpose),
     guards: Object.freeze([...(topLevel.guards ?? [])]),
     interceptors: Object.freeze([...(topLevel.interceptors ?? [])]),
     filters: Object.freeze([...(topLevel.filters ?? [])]),
@@ -67,6 +69,7 @@ export function resolveMcpOptions(
 interface TopLevelSource {
   readonly path?: string | false;
   readonly include?: readonly ModuleImport[];
+  readonly autoExpose?: McpAutoExposeOptions;
   readonly guards?: readonly ClassToken<unknown>[];
   readonly interceptors?: readonly ClassToken<unknown>[];
   readonly filters?: readonly ClassToken<unknown>[];
@@ -78,12 +81,48 @@ export function topLevelOf(options: TopLevelSource): McpModuleTopLevel {
   return {
     ...(options.path === undefined ? {} : { path: options.path }),
     ...(options.include === undefined ? {} : { include: options.include }),
+    ...(options.autoExpose === undefined ? {} : { autoExpose: options.autoExpose }),
     ...(options.guards === undefined ? {} : { guards: options.guards }),
     ...(options.interceptors === undefined ? {} : { interceptors: options.interceptors }),
     ...(options.filters === undefined ? {} : { filters: options.filters }),
     ...(options.pipes === undefined ? {} : { pipes: options.pipes }),
     ...(options.key === undefined ? {} : { key: options.key }),
   };
+}
+
+/**
+ * Validates the auto-expose allowlist: every entry must name a controller
+ * class. A duplicate entry is dropped; the list stays an allowlist, so an
+ * empty list exposes nothing.
+ */
+function resolveAutoExpose(autoExpose: McpAutoExposeOptions | undefined): McpAutoExposeOptions {
+  if (autoExpose === undefined) {
+    return Object.freeze({ allow: Object.freeze([]) });
+  }
+  if (!Array.isArray(autoExpose.allow)) {
+    throw new AponiaError(
+      "INVALID_MCP_OPTIONS",
+      "MCP auto-expose needs an `allow` list of controller classes.",
+      { field: "autoExpose.allow" },
+    );
+  }
+  const seen = new Set<unknown>();
+  const allow: ClassToken<unknown>[] = [];
+  for (const entry of autoExpose.allow) {
+    if (typeof entry !== "function") {
+      throw new AponiaError(
+        "INVALID_MCP_OPTIONS",
+        "MCP auto-expose `allow` entries must be controller classes.",
+        { field: "autoExpose.allow" },
+      );
+    }
+    if (seen.has(entry)) {
+      continue;
+    }
+    seen.add(entry);
+    allow.push(entry as ClassToken<unknown>);
+  }
+  return Object.freeze({ allow: Object.freeze(allow) });
 }
 
 /**

@@ -7,6 +7,7 @@ import {
   type ModuleDefinition,
 } from "@aponiajs/common";
 import { getApplicationContainer } from "@aponiajs/core";
+import { autoExposedPlans } from "./mcp-auto-expose.ts";
 import type { ResolvedMcpOptions } from "../interfaces/mcp-module.interface.ts";
 import type { McpPlan, McpPrimitivePlan } from "../interfaces/mcp-plan.interface.ts";
 
@@ -52,6 +53,15 @@ export function buildMcpPlan(container: McpContainer, options: ResolvedMcpOption
         options,
         { tools, resources, resourceTemplates, prompts },
       );
+    }
+
+    // Controller routes become tools only when their controller is allowlisted.
+    // The store claims each name, so an auto-exposed route that collides with
+    // a decorated primitive fails the boot the same way a duplicate does.
+    if (options.autoExpose.allow.length > 0) {
+      for (const plan of autoExposedPlans(container, module, options)) {
+        store(plan, { tools, resources, resourceTemplates, prompts });
+      }
     }
   }
 

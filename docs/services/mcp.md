@@ -76,6 +76,100 @@ discovery contributes no primitives.
 `McpContext` gives a provider the `kind`, `name`, `uri`, `transport`,
 `requestInfo`, `request`, `signal`, and the SDK context.
 
+## Auto-expose controller routes
+
+Derive MCP tools from controller routes instead of decorating provider
+methods. `autoExpose.allow` names the controller classes whose routes become
+tools. A controller outside the list has no MCP primitive, and without
+`autoExpose` no route is auto-exposed. Every route of an allowlisted
+controller becomes one tool named `<controller>.<method>`: the controller name
+without its `Controller` suffix, lowercased, plus the method name. A
+Server-Sent Events route has no tool equivalent and is skipped.
+
+```ts
+import {
+  Body,
+  Controller,
+  Get,
+  Module,
+  Param,
+  Post,
+  Validation,
+  type InferValidatorOutput,
+} from "@aponiajs/common";
+import { McpModule } from "@aponiajs/mcp";
+import { z } from "zod";
+
+const createCatSchema = z.object({ name: z.string().min(1) });
+
+@Validation(createCatSchema)
+class CreateCat {}
+interface CreateCat extends InferValidatorOutput<typeof createCatSchema> {}
+
+@Controller("cats")
+export class CatsController {
+  @Get("/")
+  findAll(): readonly string[] {
+    return ["tom", "felix"];
+  }
+
+  @Get(":id")
+  findOne(@Param("id") id: string): string {
+    return `cat-${id}`;
+  }
+
+  @Post("/", { body: CreateCat })
+  create(@Body() body: CreateCat): { id: string; name: string } {
+    return { id: "new", name: body.name };
+  }
+}
+
+@Module({
+  imports: [
+    McpModule.forRoot({
+      name: "cat-store",
+      version: "1.0.0",
+      autoExpose: { allow: [CatsController] },
+    }),
+  ],
+  controllers: [CatsController],
+})
+export class AppModule {}
+```
+
+After initialization, `tools/list` includes `cats.findAll`, `cats.findOne`,
+and `cats.create`. A `tools/call` for `cats.findOne` with `{"id":"42"}`
+returns a text content item containing `cat-42`. A `tools/call` for
+`cats.create` with `{"name":"Whiskers"}` returns
+`{"id":"new","name":"Whiskers"}`.
+
+The tool input is one flat object. Path parameters arrive by name as strings
+and are required. Query and body properties arrive under the names their route
+validators declare, and the route's validators run on the call: a body that
+fails validation answers as a tool error with `isError: true`.
+
+The route's guards run on the MCP call exactly as they run on the HTTP call:
+module guards first, then the controller's class guards, then the method
+guards. An unauthenticated call to a guarded route is refused — over HTTP the
+call answers a tool error whose text contains `refused`, and a direct
+invocation throws an `HttpError` with status `403`.
+
+What does not transfer:
+
+- Route pipes do not run on MCP calls. Only the module's `pipes` list runs;
+  slot validation replaces the route pipes.
+- A request-scoped controller has no instance outside a request, so
+  allowlisting one fails the boot with `MISSING_REQUEST_CONTEXT`.
+- View rendering does not apply over MCP; the handler's return value is used
+  directly.
+
+Discovery fails the boot when the allowlist cannot be honored: a non-class
+entry raises `INVALID_MCP_OPTIONS`; a duplicate tool name — including a
+collision with a decorated `@Tool` — raises `DUPLICATE_MCP_PRIMITIVE`; a route
+whose query or body schema is not an object schema, whose path parameter
+shares a name with a query or body property, or whose params schema names a
+property outside the path raises `INVALID_MCP_PRIMITIVE`.
+
 ## Enhancers
 
 Attach enhancers to check access, transform the call input, or handle a failure.

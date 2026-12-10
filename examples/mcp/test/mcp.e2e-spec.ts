@@ -84,7 +84,79 @@ describe("mcp example", () => {
     expect(listedPayload.result.tools.map((tool) => tool.name)).toEqual([
       "add",
       "describeApplication",
+      "cats.findAll",
+      "cats.findOne",
+      "cats.create",
     ]);
+
+    await application.close();
+  });
+
+  test("calls an auto-exposed controller route", async () => {
+    const application = await createApplication();
+
+    const found = await application.handle(
+      post(
+        {
+          jsonrpc: "2.0",
+          id: 3,
+          method: "tools/call",
+          params: { name: "cats.findOne", arguments: { id: "7" } },
+        },
+        { token },
+      ),
+    );
+    const foundPayload = (await payloadOf(found)) as {
+      result: { content: readonly { text: string }[] };
+    };
+    expect(foundPayload.result.content[0]?.text).toBe("cat-7");
+
+    const created = await application.handle(
+      post(
+        {
+          jsonrpc: "2.0",
+          id: 4,
+          method: "tools/call",
+          params: { name: "cats.create", arguments: { name: "Whiskers" } },
+        },
+        { token },
+      ),
+    );
+    const createdPayload = (await payloadOf(created)) as {
+      result: { content: readonly { text: string }[] };
+    };
+    expect(JSON.parse(createdPayload.result.content[0]?.text ?? "{}") as unknown).toEqual({
+      id: "new",
+      name: "Whiskers",
+    });
+
+    await application.close();
+  });
+
+  test("exposes no tool for a controller outside the allowlist", async () => {
+    const application = await createApplication();
+
+    const listed = await application.handle(
+      post({ jsonrpc: "2.0", id: 2, method: "tools/list" }, { token }),
+    );
+    const listedPayload = (await payloadOf(listed)) as {
+      result: { tools: readonly { name: string }[] };
+    };
+    expect(listedPayload.result.tools.map((tool) => tool.name)).not.toContain("admin.status");
+
+    const called = await application.handle(
+      post(
+        {
+          jsonrpc: "2.0",
+          id: 3,
+          method: "tools/call",
+          params: { name: "admin.status", arguments: {} },
+        },
+        { token },
+      ),
+    );
+    const calledPayload = (await payloadOf(called)) as { error?: { code: number } };
+    expect(calledPayload.error?.code).toBe(-32602);
 
     await application.close();
   });

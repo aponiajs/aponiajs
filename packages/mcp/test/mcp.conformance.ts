@@ -1,5 +1,6 @@
 import { McpModule } from "../src/index.ts";
 import type {
+  McpAutoExposeOptions,
   McpContext,
   McpExecutionContext,
   McpModuleAsyncOptions,
@@ -21,12 +22,13 @@ type McpContractAssertions = [
   Expect<Equals<McpModuleAsyncOptions["path"], string | false | undefined>>,
   Expect<Equals<McpExecutionContext["getType"], () => "mcp">>,
   Expect<Equals<McpContext["transport"], "http" | "stdio">>,
+  Expect<Equals<McpModuleOptions["autoExpose"], McpAutoExposeOptions | undefined>>,
 ];
 
-const assertions: McpContractAssertions = [true, true, true, true, true];
+const assertions: McpContractAssertions = [true, true, true, true, true, true];
 
 test("exports the Nest-style MCP contract", () => {
-  expect(assertions).toHaveLength(5);
+  expect(assertions).toHaveLength(6);
   expect(typeof McpModule.forRoot).toBe("function");
   expect(typeof McpModule.forRootAsync).toBe("function");
 });
