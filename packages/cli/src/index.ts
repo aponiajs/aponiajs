@@ -44,6 +44,16 @@ export type {
   AnalyzedTypedDependency,
   AnalyzedUnreadableDependency,
 } from "./interfaces/module-descriptors.interface.ts";
+export type {
+  AnalyzedDynamicAsyncOptions,
+  AnalyzedDynamicModuleBinding,
+  AnalyzedDynamicModuleRegistration,
+  AnalyzedDynamicSyncOptions,
+  DynamicAsyncArm,
+  DynamicModuleDeclineCode,
+  DynamicRegistrationKind,
+  DynamicRegistrationMethod,
+} from "./interfaces/dynamic-module-descriptor.interface.ts";
 export { generateInvokers } from "./generation/invoker-generator.ts";
 export { checkLibrary } from "./library/check-library.ts";
 export type {
@@ -63,10 +73,15 @@ export {
 export type { CompilerOptions, CompilerResult } from "./compiler/compiler-engine.ts";
 export { watchCompiler } from "./compiler/compiler-watch.ts";
 export type { CompilerWatchOptions } from "./compiler/compiler-watch.ts";
-export { analyzeBuildProject, invokerModuleFileName } from "./generation/build-project-analysis.ts";
+export {
+  analyzeBuildProject,
+  countDescriptorCoverage,
+  invokerModuleFileName,
+} from "./generation/build-project-analysis.ts";
 export type {
   AnalyzeBuildProjectOptions,
   BuildProjectAnalysis,
+  DescriptorCoverage,
 } from "./interfaces/build-project-analysis.interface.ts";
 export type {
   GenerateInvokersOptions,

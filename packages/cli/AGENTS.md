@@ -296,17 +296,18 @@ separate focused modules. `src/index.ts` is the only public barrel.
   starter devDependency for that, and the packed lane installs it into the
   generated project.
 - The starter registers `@aponiajs/devtools` in `AppModule`'s `imports` through
-  `DevtoolsModule.forRoot(...)`. A registration returns a `DynamicModule` rather
-  than a declaration read from the project's own source, so a root that imports
-  one is declined by `aponia build` in every spelling and the committed
-  descriptor artifact cannot serve that root: the boot lowers the decorated graph
-  instead and still mounts the surface. That is the trade the module registration
-  makes; mounting a plugin value through `AponiaFactory.create`'s `plugins`
-  option keeps the root declarable but leaves the surface outside the graph, so
-  nothing about it reaches `compileRootModule`, inspection, or a generated
-  artifact. `src/starter-artifact-freshness.spec.ts` and the packed lane's
-  startup-line assertion are the two guards that notice which graph served a
-  generated application. `@aponiajs/devtools` is a starter **dependency** —
+  `DevtoolsModule.forRoot(...)` with literal options. A registration is recorded
+  when the build can read it — literal options, or an async registration with
+  `useFactory`, `useClass`, or `useExisting` — and replayed in the generated
+  module, so the committed descriptor artifact serves that root. A registration
+  the build cannot record still declines the root, and the boot lowers the
+  decorated graph instead and still mounts the surface. That is the trade the
+  module registration makes; mounting a plugin value through
+  `AponiaFactory.create`'s `plugins` option keeps the root declarable but leaves
+  the surface outside the graph, so nothing about it reaches `compileRootModule`,
+  inspection, or a generated artifact. `src/starter-artifact-freshness.spec.ts`
+  and the packed lane's startup-line assertion are the two guards that notice
+  which graph served a generated application. `@aponiajs/devtools` is a starter **dependency** —
   `src/main.ts` imports it at run time — while `@aponiajs/cli` stays a
   devDependency.
 - The starter's own devtools choices, none of which the framework makes for it:

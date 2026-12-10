@@ -1,17 +1,29 @@
 import {
   Node,
   Project,
+  SyntaxKind,
+  type CallExpression,
   type ClassDeclaration,
   type Decorator,
   type Expression,
   type MethodDeclaration,
   type ObjectLiteralElementLike,
+  type ObjectLiteralExpression,
   type ParameterDeclaration,
   type PropertyDeclaration,
   type SourceFile,
 } from "ts-morph";
 import { readExpressionValueNames, substituteExpression } from "./source-imports.ts";
 import type { SourceSubstitution } from "./source-imports.ts";
+import type {
+  AnalyzedDynamicAsyncOptions,
+  AnalyzedDynamicModuleBinding,
+  AnalyzedDynamicModuleRegistration,
+  AnalyzedDynamicSyncOptions,
+  DynamicAsyncArm,
+  DynamicModuleDeclineCode,
+  DynamicRegistrationMethod,
+} from "../interfaces/dynamic-module-descriptor.interface.ts";
 import type {
   AnalyzedConstructorDependency,
   AnalyzedControllerDeclaration,
@@ -64,7 +76,27 @@ const noDescriptors: AnalyzedModuleDescriptors = Object.freeze({
   injectables: Object.freeze([]),
   gateways: Object.freeze([]),
   validationModels: Object.freeze([]),
+  dynamicModules: Object.freeze([]),
 });
+
+/**
+ * The static method names that build a dynamic module registration.
+ *
+ * In NestJS these are conventions, not keywords — `register()` for per-import
+ * configuration, `forRoot()` for app-wide configuration, `forFeature()` for
+ * feature resources, each with an `Async` counterpart
+ * (docs.nestjs.com/fundamentals/dynamic-modules) — and AponiaJS mirrors them
+ * through `ConfigurableModuleBuilder` [verified]. A call under any other name
+ * is not a registration, whatever its shape.
+ */
+const dynamicRegistrationMethods = [
+  "forRoot",
+  "forRootAsync",
+  "register",
+  "registerAsync",
+  "forFeature",
+  "forFeatureAsync",
+] as const;
 
 const noDependencies: DependencyReading = Object.freeze({
   dependencies: Object.freeze([]),
@@ -147,6 +179,17 @@ interface DependencyReading {
  * into that expression, because a generated module can neither name a binding
  * the file does not export nor import one it does not declare.
  *
+ * A dynamic module registration is read the same way again: a
+ * `forRoot()` / `forRootAsync()` / `register()` / `registerAsync()` /
+ * `forFeature()` / `forFeatureAsync()` call in an `imports` array, or a
+ * top-level `const` initialized with one, is recorded as a registration
+ * rather than dropped. Literal options are recorded as the text the call
+ * wrote; an async registration is recorded as that text plus the structured
+ * plan its arm, factory, and inject tokens state. What cannot be recorded —
+ * options built from a variable, an async registration with no arm — is
+ * recorded with its decline code instead, so the emitter reports the module
+ * rather than declining it silently.
+ *
  * A decorator whose arguments contradict its documented signature throws a plain
  * `Error`, as does a gateway path the runtime itself rejects as empty. A bare
  * `@Module` or `@Injectable` that is never called is ignored, because the
@@ -162,8 +205,16 @@ export function analyzeModuleDescriptors(
   const project = new Project({ useInMemoryFileSystem: true });
   const sourceFile = project.createSourceFile(filePath, source);
   const bindings = collectAponiaDecoratorBindings(sourceFile);
+  // A registration is recognized by its method name alone, not by a decorator
+  // binding, so a file that only imports the feature packages — the reference
+  // application's `infrastructure.ts` imports `@aponiajs/auth`,
+  // `@aponiajs/database`, and `@aponiajs/queue`, never `@aponiajs/common` —
+  // still yields its registrations even though it yields no declarations.
+  const dynamicModules = readDynamicModuleBindings(sourceFile, bindings, filePath);
   if (bindings.imports.size === 0 && bindings.namespaces.size === 0) {
-    return noDescriptors;
+    return dynamicModules.length === 0
+      ? noDescriptors
+      : Object.freeze({ ...noDescriptors, dynamicModules: Object.freeze(dynamicModules) });
   }
 
   const modules: AnalyzedModule[] = [];
@@ -211,6 +262,7 @@ export function analyzeModuleDescriptors(
     injectables: Object.freeze(injectables),
     gateways: Object.freeze(gateways),
     validationModels: Object.freeze(validationModels),
+    dynamicModules: Object.freeze(dynamicModules),
   });
 }
 
@@ -307,7 +359,7 @@ function analyzeModule(
 ): AnalyzedModule {
   const description = describeDecoratorUse(use, filePath);
   const options = readOnlyArgument(use, description, "exactly one options object");
-  const collections = readModuleCollections(options, bindings, description);
+  const collections = readModuleCollections(options, bindings, description, filePath);
   const dependencies = readDependencies(declaration, bindings, filePath);
 
   return Object.freeze({
@@ -752,6 +804,7 @@ function readModuleCollections(
   options: Node,
   bindings: AponiaDecoratorBindings,
   description: string,
+  filePath: string,
 ): ModuleCollectionsReading {
   const imports: AnalyzedModuleEntry[] = [];
   const controllers: AnalyzedModuleEntry[] = [];
@@ -783,7 +836,15 @@ function readModuleCollections(
         continue;
       }
 
-      readModuleCollection(property, name, collections[name], bindings, description, reasons);
+      readModuleCollection(
+        property,
+        name,
+        collections[name],
+        bindings,
+        description,
+        reasons,
+        filePath,
+      );
     }
   } else {
     reasons.push(
@@ -847,6 +908,7 @@ function readModuleCollection(
   bindings: AponiaDecoratorBindings,
   description: string,
   reasons: string[],
+  filePath: string,
 ): void {
   if (!Node.isPropertyAssignment(property)) {
     reasons.push(`${description} declares "${name}" outside its options literal.`);
@@ -862,7 +924,7 @@ function readModuleCollection(
   }
 
   for (const element of initializer.getElements()) {
-    const entry = readModuleEntry(element, bindings, description, name === "exports");
+    const entry = readModuleEntry(element, bindings, description, name === "exports", filePath);
     entries.push(entry);
     if (entry.unreadable !== undefined) {
       reasons.push(entry.unreadable);
@@ -877,12 +939,17 @@ function readModuleCollection(
  * copy into generated source: an identifier, a property access, or a call such
  * as `provideValue(...)`. `exports` names tokens, whose readable forms are
  * narrower — see {@link readToken}.
+ *
+ * A call that is a dynamic module registration carries the registration with
+ * it, so the emitter can replay the call instead of declining the module for
+ * naming a value no declaration in the project defines.
  */
 function readModuleEntry(
   element: Expression,
   bindings: AponiaDecoratorBindings,
   description: string,
   tokenPosition: boolean,
+  filePath: string,
 ): AnalyzedModuleEntry {
   const expression = element.getText();
   if (Node.isSpreadElement(element)) {
@@ -898,12 +965,587 @@ function readModuleEntry(
       : Object.freeze({ expression, unreadable: undefined });
   }
 
+  if (Node.isCallExpression(element)) {
+    const registration = readDynamicRegistrationCall(element, bindings, filePath);
+    if (registration !== undefined) {
+      return Object.freeze({
+        expression,
+        unreadable: registration.declineCode === undefined ? undefined : registration.declineReason,
+        registration,
+      });
+    }
+  }
+
   return isCopyableExpression(element)
     ? Object.freeze({ expression, unreadable: undefined })
     : unreadableEntry(
         expression,
         `${description} declares an expression this analysis cannot read statically.`,
       );
+}
+
+/**
+ * Reads the dynamic module registrations a file binds to top-level `const`
+ * declarations, in declaration order.
+ *
+ * Only `const` qualifies, for the same reason only `const` qualifies for a
+ * folded validation-model constant: a `let` or a `var` can be reassigned after
+ * the registration ran, so its initializer is not necessarily the value the
+ * application imports. A binding is recorded whether or not its file exports
+ * it; whether the generated module can import it is the emitter's question,
+ * answered from the file's own imports.
+ */
+function readDynamicModuleBindings(
+  sourceFile: SourceFile,
+  bindings: AponiaDecoratorBindings,
+  filePath: string,
+): readonly AnalyzedDynamicModuleBinding[] {
+  const found: AnalyzedDynamicModuleBinding[] = [];
+
+  for (const statement of sourceFile.getVariableStatements()) {
+    if (statement.getDeclarationKind() !== "const") {
+      continue;
+    }
+
+    for (const declaration of statement.getDeclarations()) {
+      const nameNode = declaration.getNameNode();
+      const initializer = declaration.getInitializer();
+      if (
+        !Node.isIdentifier(nameNode) ||
+        initializer === undefined ||
+        !Node.isCallExpression(initializer)
+      ) {
+        continue;
+      }
+
+      const registration = readDynamicRegistrationCall(initializer, bindings, filePath);
+      if (registration === undefined) {
+        continue;
+      }
+      found.push(Object.freeze({ name: nameNode.getText(), registration }));
+    }
+  }
+
+  return Object.freeze(found);
+}
+
+/**
+ * Reads one call as a dynamic module registration, or `undefined` when the
+ * call is not one.
+ *
+ * Recognition is syntactic: a property-access callee whose method is one of
+ * the six registration names. The module class itself is never checked here —
+ * it may come from any package — because whether the generated module can
+ * import it is the emitter's question. A registration that cannot be recorded
+ * is still returned, carrying its decline code, so the caller reports the
+ * module instead of treating the call as an ordinary copyable expression.
+ */
+function readDynamicRegistrationCall(
+  call: CallExpression,
+  bindings: AponiaDecoratorBindings,
+  filePath: string,
+): AnalyzedDynamicModuleRegistration | undefined {
+  const callee = call.getExpression();
+  if (!Node.isPropertyAccessExpression(callee)) {
+    return undefined;
+  }
+
+  const method = callee.getName();
+  if (!isDynamicRegistrationMethod(method)) {
+    return undefined;
+  }
+
+  const moduleClass = callee.getExpression().getText();
+  const source = call.getText();
+  const kind: "sync" | "async" = method.endsWith("Async") ? "async" : "sync";
+  const description = `${moduleClass}.${method}(...) in ${filePath}`;
+  const args = call.getArguments();
+  if (args.length > 1) {
+    return declinedRegistration(
+      moduleClass,
+      method,
+      kind,
+      source,
+      "DYNAMIC_OPTIONS_ARITY",
+      `${description} declares ${args.length} arguments, and a generated module replays a registration with at most one options argument.`,
+    );
+  }
+
+  return kind === "sync"
+    ? readSyncRegistration(moduleClass, method, source, args.at(0), description)
+    : readAsyncRegistration(moduleClass, method, source, args.at(0), bindings, description);
+}
+
+function isDynamicRegistrationMethod(method: string): method is DynamicRegistrationMethod {
+  return (dynamicRegistrationMethods as readonly string[]).includes(method);
+}
+
+/**
+ * Reads a synchronous registration's options.
+ *
+ * No argument is a registration with default options. One object literal is
+ * recorded as its exact text. `forFeature` alone also takes a factory
+ * function, recorded the same way. Anything else — a variable, a call result,
+ * a function where a literal belongs — cannot be recorded, because the value
+ * only exists at run time.
+ */
+function readSyncRegistration(
+  moduleClass: string,
+  method: DynamicRegistrationMethod,
+  source: string,
+  argument: Node | undefined,
+  description: string,
+): AnalyzedDynamicModuleRegistration {
+  const kind = "sync" as const;
+  if (argument === undefined) {
+    return recordedSyncRegistration(moduleClass, method, source, {
+      form: "empty",
+      options: undefined,
+    });
+  }
+
+  if (Node.isObjectLiteralExpression(argument)) {
+    const importMeta = readsImportMeta(argument);
+    if (importMeta !== undefined) {
+      return declinedRegistration(
+        moduleClass,
+        method,
+        kind,
+        source,
+        "DYNAMIC_OPTIONS_UNREADABLE",
+        importMeta,
+      );
+    }
+    return recordedSyncRegistration(moduleClass, method, source, {
+      form: "literal",
+      options: argument.getText(),
+    });
+  }
+
+  if (
+    method === "forFeature" &&
+    (Node.isArrowFunction(argument) || Node.isFunctionExpression(argument))
+  ) {
+    const importMeta = readsImportMeta(argument);
+    if (importMeta !== undefined) {
+      return declinedRegistration(
+        moduleClass,
+        method,
+        kind,
+        source,
+        "DYNAMIC_OPTIONS_UNREADABLE",
+        importMeta,
+      );
+    }
+    return recordedSyncRegistration(moduleClass, method, source, {
+      form: "function",
+      options: argument.getText(),
+    });
+  }
+
+  return declinedRegistration(
+    moduleClass,
+    method,
+    kind,
+    source,
+    "DYNAMIC_OPTIONS_NOT_LITERAL",
+    `${description} declares options this analysis cannot read statically; write the object literal inline.`,
+  );
+}
+
+/**
+ * Reads an asynchronous registration's options into the structured plan.
+ *
+ * The options object is recorded twice: as its exact text, which the emitter
+ * replays, and as the arm, factory, and inject tokens below, which a
+ * build-time dependency-injection planner reads without re-parsing the call.
+ * The text alone would be enough to replay the call, but a planner that only
+ * had the text would have to parse it again to learn which tokens the factory
+ * needs — which is the work this record exists to do once.
+ */
+function readAsyncRegistration(
+  moduleClass: string,
+  method: DynamicRegistrationMethod,
+  source: string,
+  argument: Node | undefined,
+  bindings: AponiaDecoratorBindings,
+  description: string,
+): AnalyzedDynamicModuleRegistration {
+  const kind = "async" as const;
+  if (argument === undefined || !Node.isObjectLiteralExpression(argument)) {
+    return declinedRegistration(
+      moduleClass,
+      method,
+      kind,
+      source,
+      "DYNAMIC_ASYNC_OPTIONS_NOT_LITERAL",
+      `${description} must declare its async options as one object literal to be recorded.`,
+    );
+  }
+
+  const importMeta = readsImportMeta(argument);
+  if (importMeta !== undefined) {
+    return declinedRegistration(
+      moduleClass,
+      method,
+      kind,
+      source,
+      "DYNAMIC_OPTIONS_UNREADABLE",
+      importMeta,
+    );
+  }
+
+  const properties = argument.getProperties();
+  if (
+    properties.some(
+      (property) => Node.isSpreadAssignment(property) || readPropertyName(property) === undefined,
+    )
+  ) {
+    return declinedRegistration(
+      moduleClass,
+      method,
+      kind,
+      source,
+      "DYNAMIC_ASYNC_OPTIONS_NOT_LITERAL",
+      `${description} spreads its async options or declares a key this analysis cannot name, so its arm cannot be read statically.`,
+    );
+  }
+
+  const arms = (["useFactory", "useClass", "useExisting"] as const).filter((arm) =>
+    properties.some((property) => readPropertyName(property) === arm),
+  );
+  if (arms.length === 0) {
+    return declinedRegistration(
+      moduleClass,
+      method,
+      kind,
+      source,
+      "DYNAMIC_ASYNC_ARM_MISSING",
+      `${description} states none of useFactory, useClass, or useExisting, so there is no factory to record.`,
+    );
+  }
+  if (arms.length > 1) {
+    return declinedRegistration(
+      moduleClass,
+      method,
+      kind,
+      source,
+      "DYNAMIC_ASYNC_ARM_AMBIGUOUS",
+      `${description} states more than one of useFactory, useClass, and useExisting, so there is no single arm to record.`,
+    );
+  }
+
+  const arm = arms[0] as DynamicAsyncArm;
+  const options = argument.getText();
+  const factory = readAsyncFactory(moduleClass, method, source, argument, arm, description);
+  if (factory.registration !== undefined) {
+    return factory.registration;
+  }
+
+  const inject = readAsyncInject(moduleClass, method, source, argument, bindings, description);
+  if (inject.registration !== undefined) {
+    return inject.registration;
+  }
+
+  const imports = readAsyncImports(moduleClass, method, source, argument, description);
+  if (imports.registration !== undefined) {
+    return imports.registration;
+  }
+
+  const asyncOptions: AnalyzedDynamicAsyncOptions = Object.freeze({
+    arm,
+    factory: factory.value,
+    factoryClass: factory.factoryClass,
+    existing: factory.existing,
+    inject: Object.freeze(inject.tokens),
+    imports: Object.freeze(imports.entries),
+    options,
+  });
+
+  return Object.freeze({
+    moduleClass,
+    method,
+    kind,
+    source,
+    sync: undefined,
+    async: asyncOptions,
+    declineCode: undefined,
+    declineReason: undefined,
+  });
+}
+
+/**
+ * Reads the arm's factory value.
+ *
+ * A `useFactory` is a function the generated module can call, so an arrow or
+ * function expression, an identifier naming a function, or a property access
+ * naming one all qualify. A `useClass` or `useExisting` names a class or a
+ * provider, so only an identifier or a property access qualifies there — a
+ * call result would be a value, not a class the container can construct.
+ */
+function readAsyncFactory(
+  moduleClass: string,
+  method: DynamicRegistrationMethod,
+  source: string,
+  options: ObjectLiteralExpression,
+  arm: DynamicAsyncArm,
+  description: string,
+): {
+  readonly value: string | undefined;
+  readonly factoryClass: string | undefined;
+  readonly existing: string | undefined;
+  readonly registration: AnalyzedDynamicModuleRegistration | undefined;
+} {
+  const noFactory = Object.freeze({
+    value: undefined,
+    factoryClass: undefined,
+    existing: undefined,
+    registration: undefined,
+  });
+  const property = options.getProperties().find((entry) => readPropertyName(entry) === arm);
+  // The arm was detected by name above, so its property exists and carries a
+  // value; a method shorthand cannot reach this line, because its key is one
+  // the analysis cannot name and the options were already declined.
+  const value = property === undefined ? undefined : readRegistrationOptionValue(property);
+
+  if (arm === "useFactory") {
+    return Node.isArrowFunction(value) ||
+      Node.isFunctionExpression(value) ||
+      Node.isIdentifier(value) ||
+      Node.isPropertyAccessExpression(value)
+      ? Object.freeze({ ...noFactory, value: value.getText() })
+      : Object.freeze({
+          ...noFactory,
+          registration: declinedRegistration(
+            moduleClass,
+            method,
+            "async",
+            source,
+            "DYNAMIC_FACTORY_NOT_COPYABLE",
+            `${description} declares a useFactory this analysis cannot copy into a generated module; use an arrow function, a function, or a named factory.`,
+          ),
+        });
+  }
+
+  if (Node.isIdentifier(value) || Node.isPropertyAccessExpression(value)) {
+    return arm === "useClass"
+      ? Object.freeze({ ...noFactory, factoryClass: value.getText() })
+      : Object.freeze({ ...noFactory, existing: value.getText() });
+  }
+
+  return Object.freeze({
+    ...noFactory,
+    registration: declinedRegistration(
+      moduleClass,
+      method,
+      "async",
+      source,
+      arm === "useClass"
+        ? "DYNAMIC_FACTORY_CLASS_NOT_IMPORTABLE"
+        : "DYNAMIC_EXISTING_NOT_IMPORTABLE",
+      arm === "useClass"
+        ? `${description} declares a useClass that is not a class reference, so a generated module cannot name it.`
+        : `${description} declares a useExisting that is not a provider reference, so a generated module cannot name it.`,
+    ),
+  });
+}
+
+/**
+ * Reads the `inject` tokens a `useFactory` resolves, in order.
+ *
+ * The tokens take the same readable forms `@Inject()` takes — a class
+ * reference, a string literal, a `Symbol.for(...)` call, or a direct
+ * `createToken(...)` call — because the generated module has to name the same
+ * tokens. `inject` on the other arms is not read: `ModuleAsyncOptions` does
+ * not declare it there, and the verbatim options text the emitter replays
+ * already carries whatever the application wrote.
+ */
+function readAsyncInject(
+  moduleClass: string,
+  method: DynamicRegistrationMethod,
+  source: string,
+  options: ObjectLiteralExpression,
+  bindings: AponiaDecoratorBindings,
+  description: string,
+): {
+  readonly tokens: readonly AnalyzedToken[];
+  readonly registration: AnalyzedDynamicModuleRegistration | undefined;
+} {
+  const noInject = Object.freeze({
+    tokens: Object.freeze([]) as readonly AnalyzedToken[],
+    registration: undefined as AnalyzedDynamicModuleRegistration | undefined,
+  });
+  const property = options.getProperties().find((entry) => readPropertyName(entry) === "inject");
+  const value = property === undefined ? undefined : readRegistrationOptionValue(property);
+  if (value === undefined) {
+    return noInject;
+  }
+
+  const decline = (reason: string): AnalyzedDynamicModuleRegistration =>
+    declinedRegistration(
+      moduleClass,
+      method,
+      "async",
+      source,
+      "DYNAMIC_INJECT_TOKEN_NOT_IMPORTABLE",
+      reason,
+    );
+
+  if (!Node.isArrayLiteralExpression(value)) {
+    return Object.freeze({
+      ...noInject,
+      registration: decline(
+        `${description} must declare "inject" as an array literal of tokens to be recorded.`,
+      ),
+    });
+  }
+
+  const tokens: AnalyzedToken[] = [];
+  for (const element of value.getElements()) {
+    if (Node.isSpreadElement(element)) {
+      return Object.freeze({
+        ...noInject,
+        registration: decline(
+          `${description} spreads its "inject" list, which this analysis cannot read statically.`,
+        ),
+      });
+    }
+    const token = readToken(element, bindings);
+    if (token === undefined) {
+      return Object.freeze({
+        ...noInject,
+        registration: decline(unreadableTokenReason(description)),
+      });
+    }
+    tokens.push(token);
+  }
+
+  return Object.freeze({ tokens: Object.freeze(tokens), registration: undefined });
+}
+
+/**
+ * Reads the `imports` entries an async registration resolves against.
+ *
+ * Each entry is recorded as its exact text. An identifier names a module
+ * class; a call is a nested registration, replayed with the rest of the
+ * options. Anything else would have to be re-derived rather than copied.
+ */
+function readAsyncImports(
+  moduleClass: string,
+  method: DynamicRegistrationMethod,
+  source: string,
+  options: ObjectLiteralExpression,
+  description: string,
+): {
+  readonly entries: readonly string[];
+  readonly registration: AnalyzedDynamicModuleRegistration | undefined;
+} {
+  const noImports = Object.freeze({ entries: Object.freeze([]), registration: undefined });
+
+  const property = options.getProperties().find((entry) => readPropertyName(entry) === "imports");
+  const value = property === undefined ? undefined : readRegistrationOptionValue(property);
+  if (value === undefined) {
+    return noImports;
+  }
+  if (!Node.isArrayLiteralExpression(value)) {
+    return Object.freeze({
+      ...noImports,
+      registration: declinedRegistration(
+        moduleClass,
+        method,
+        "async",
+        source,
+        "DYNAMIC_ASYNC_IMPORT_NOT_RECORDABLE",
+        `${description} must declare "imports" as an array literal of module references to be recorded.`,
+      ),
+    });
+  }
+
+  const entries: string[] = [];
+  for (const element of value.getElements()) {
+    if (!Node.isIdentifier(element) && !Node.isCallExpression(element)) {
+      return Object.freeze({
+        ...noImports,
+        registration: declinedRegistration(
+          moduleClass,
+          method,
+          "async",
+          source,
+          "DYNAMIC_ASYNC_IMPORT_NOT_RECORDABLE",
+          `${description} declares an "imports" entry this analysis cannot record; use a module class or a registration call.`,
+        ),
+      });
+    }
+    entries.push(element.getText());
+  }
+
+  return Object.freeze({ entries: Object.freeze(entries), registration: undefined });
+}
+
+/** The value one async options property declares, or `undefined` when it declares none it can name. */
+function readRegistrationOptionValue(property: ObjectLiteralElementLike): Node | undefined {
+  return Node.isPropertyAssignment(property)
+    ? property.getInitializer()
+    : Node.isShorthandPropertyAssignment(property)
+      ? property.getNameNode()
+      : undefined;
+}
+
+/**
+ * Whether recorded options read `import.meta`.
+ *
+ * The generated module lives elsewhere, so `import.meta.url` there names a
+ * different file than it named where the application wrote it. A string that
+ * merely mentions the text does not count: only a real meta-property does.
+ */
+function readsImportMeta(node: Node): string | undefined {
+  let found = false;
+  node.forEachDescendant((descendant) => {
+    if (descendant.getKind() === SyntaxKind.MetaProperty) {
+      found = true;
+    }
+  });
+  return found
+    ? "The recorded options read import.meta, which resolves against the generated file rather than the file that wrote it, so a generated module cannot copy them."
+    : undefined;
+}
+
+function recordedSyncRegistration(
+  moduleClass: string,
+  method: DynamicRegistrationMethod,
+  source: string,
+  sync: AnalyzedDynamicSyncOptions,
+): AnalyzedDynamicModuleRegistration {
+  return Object.freeze({
+    moduleClass,
+    method,
+    kind: "sync" as const,
+    source,
+    sync: Object.freeze(sync),
+    async: undefined,
+    declineCode: undefined,
+    declineReason: undefined,
+  });
+}
+
+function declinedRegistration(
+  moduleClass: string,
+  method: DynamicRegistrationMethod,
+  kind: "sync" | "async",
+  source: string,
+  declineCode: DynamicModuleDeclineCode,
+  reason: string,
+): AnalyzedDynamicModuleRegistration {
+  return Object.freeze({
+    moduleClass,
+    method,
+    kind,
+    source,
+    sync: undefined,
+    async: undefined,
+    declineCode,
+    declineReason: `[${declineCode}] ${reason}`,
+  });
 }
 
 /**

@@ -290,8 +290,9 @@ test("carries only the modules a build can lower into the generated artifact", a
   expect(Object.keys(fixture.moduleDescriptorArtifact.modules)).toEqual(["WidgetsModule"]);
   expect(fixture.declined).toHaveLength(1);
   expect(fixture.declined[0]?.module).toBe("AppModule");
-  expect(fixture.declined[0]?.reason).toContain('"document"');
-  expect(fixture.declined[0]?.reason).toContain('"imports"');
+  expect(fixture.declined[0]?.reason).toContain("[DYNAMIC_OPTIONS_UNREADABLE]");
+  expect(fixture.declined[0]?.reason).toContain("OpenApiModule.register");
+  expect(fixture.declined[0]?.reason).toContain('"OpenApiConfig"');
 });
 
 test("serves the document of a module the build declined, by lowering it from its decorators", async (): Promise<void> => {

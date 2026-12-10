@@ -81,11 +81,10 @@ in-memory compiler, so `bun run dev`, `bun start`, and `bun test` lower the
 decorated graph and compile their routes without a build having run.
 `scripts/inspect.ts` is what reads the descriptor artifact.
 
-That artifact holds no declaration for `AppModule` in this starter, because
-`src/app.module.ts` imports the `DevtoolsModule.forRoot(...)` call `aponia build`
-cannot lower. The inspection therefore reports the decorated graph rather than a
-declared one, and it still lists `DevtoolsModule` because the registration is in
-the graph. Both files are stamped with the framework release that wrote them, and the
+That artifact holds a declaration for `AppModule` in this starter: `src/app.module.ts`
+imports the `DevtoolsModule.forRoot(...)` call with literal options, which `aponia build`
+records and replays in the generated module, so the inspection reports the declared
+graph and still lists `DevtoolsModule` because the registration is in it. Both files are stamped with the framework release that wrote them, and the
 inspection refuses one from another release rather than using it, which costs the
 optimization and never a wrong answer. `aponia build` writes the same two modules
 without bundling.
@@ -97,16 +96,16 @@ This starter imports `@aponiajs/devtools` in `src/app.module.ts` through
 its API is a controller, its request record is a `RequestLifecycleHook`, and
 `bun run inspect` lists it beside the application's own module.
 
-That placement has one cost. `aponia build` lowers an `imports` entry only when
-it is a single identifier naming a declaration read from the project's own
-source, and `DevtoolsModule.forRoot(...)` returns a `DynamicModule` rather than
-such a declaration, so the build declines the root module and
-`src/descriptors.generated.ts` carries an empty module record. The inspection
-that hands that artifact over therefore reports the decorated graph instead of a
-declared one. Nothing is missing: the decorated graph still mounts the devtools
-controller and its hook, and the surface answers as it does at run time. Carrying
-the registration in the graph is the trade this starter makes, and it is why the
-descriptor artifact is deliberately empty.
+That placement has one condition, not a cost. `aponia build` records a registration
+whose options are an object literal — or a `const` holding one — and replays the call
+in the generated module, so the root stays declarable and the inspection reports the
+declared graph. A registration it cannot record — options built from a variable, or
+an async registration with no arm — still declines the root, and the inspection that
+hands that artifact over then reports the decorated graph instead. Either way nothing
+is missing: the graph that serves the application mounts the devtools controller and
+its hook, and the surface answers as it does at run time. Carrying the registration
+in the graph is the trade this starter makes: the surface is a module the inspection
+can list, rather than a value mounted outside it.
 
 `src/logger.ts` holds the application's logger. `src/main.ts` hands it to
 `AponiaFactory.create` and `src/app.module.ts` hands the same object to

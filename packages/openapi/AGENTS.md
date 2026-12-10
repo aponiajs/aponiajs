@@ -110,8 +110,12 @@ The Bun lane owns:
    and asserts the two documents are equal, which is the acceptance criterion
    the CLI's own integration test states for the artifact, restated for a
    document. It also pins what the emitter declines: a module whose `imports`
-   name a registration is not lowerable in any spelling, the platform lowers such
-   a root from its decorators, and the document is served anyway.
+   name a registration whose options the build cannot record is not lowerable,
+   the platform lowers such a root from its decorators, and the document is
+   served anyway. Here the registration reads a module-private configuration
+   class the generated module cannot name, so the build declines it with
+   `DYNAMIC_OPTIONS_UNREADABLE`; a registration with literal options over
+   importable names is recorded instead.
 
 The Vite+ lane mirrors the contract compile-time: `keyof OpenApiModuleOptions`
 and the nested `info` key. It must not call `listen()`: the lane runs on Node,

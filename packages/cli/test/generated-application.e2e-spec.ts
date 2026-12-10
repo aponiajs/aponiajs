@@ -448,9 +448,12 @@ async function expectServer(
     expect(stdout.text()).toContain(devtoolsStartupLine);
 
     // The two assertions above are one promise and this is the other half of it:
-    // the module registration is in the graph, so the descriptor artifact is
-    // refused for the root and the decorated graph answers, while the surface
-    // still mounts. The request goes to the same server this case already
+    // the module registration is in the graph either way: the generated
+    // descriptor artifact records the `forRoot` call and replays it, so the
+    // declared graph carries the same registration the decorated graph does, and
+    // this boot — whose entrypoint never passes the artifact — answers from the
+    // decorated graph while the surface still mounts. The request goes to the same
+    // server this case already
     // booted, because the surface is mounted on the application's own port — and
     // the generated starter declares no route under `/__devtools`, so this `200`
     // is the devtools controller's mount rather than an application route

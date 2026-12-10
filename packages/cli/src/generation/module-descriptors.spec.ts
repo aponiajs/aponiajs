@@ -34,6 +34,7 @@ export class UsersModule {}
       injectables: [],
       gateways: [],
       validationModels: [],
+      dynamicModules: [],
     });
   });
 
@@ -464,6 +465,7 @@ class UncalledGateway {}
       injectables: [],
       gateways: [],
       validationModels: [],
+      dynamicModules: [],
     });
   });
 
@@ -480,6 +482,7 @@ export class Unrelated {}
       injectables: [],
       gateways: [],
       validationModels: [],
+      dynamicModules: [],
     });
   });
 
@@ -1090,3 +1093,512 @@ function isDeeplyFrozen(value: unknown): boolean {
 
   return Object.values(value).every((entry) => isDeeplyFrozen(entry));
 }
+
+describe("dynamic module registrations", () => {
+  test("reads a forRoot call with literal options inline in imports", () => {
+    const source = `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+
+@Module({ imports: [CacheModule.forRoot({ ttlMs: 60000, isGlobal: true })] })
+export class AppModule {}
+`;
+
+    const analyzed = analyzeModuleDescriptors(source, "app.module.ts");
+    const entry = analyzed.modules[0]?.imports[0];
+
+    expect(entry?.expression).toBe("CacheModule.forRoot({ ttlMs: 60000, isGlobal: true })");
+    expect(entry?.unreadable).toBeUndefined();
+    expect(entry?.registration).toStrictEqual({
+      moduleClass: "CacheModule",
+      method: "forRoot",
+      kind: "sync",
+      source: "CacheModule.forRoot({ ttlMs: 60000, isGlobal: true })",
+      sync: { form: "literal", options: "{ ttlMs: 60000, isGlobal: true }" },
+      async: undefined,
+      declineCode: undefined,
+      declineReason: undefined,
+    });
+    expect(isDeeplyFrozen(entry?.registration)).toBe(true);
+  });
+
+  test("reads a forRoot call with no options as an empty registration", () => {
+    const source = `import { Module } from "@aponiajs/common";
+import { EventsModule } from "@aponiajs/events";
+
+@Module({ imports: [EventsModule.forRoot()] })
+export class AppModule {}
+`;
+
+    const registration = analyzeModuleDescriptors(source, "app.module.ts").modules[0]?.imports[0]
+      ?.registration;
+
+    expect(registration?.sync).toStrictEqual({ form: "empty", options: undefined });
+    expect(registration?.declineCode).toBeUndefined();
+  });
+
+  test("reads a forRootAsync call with useFactory and its inject tokens", () => {
+    const source = `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+import { ConfigModule } from "@aponiajs/config";
+import { CACHE_TTL } from "./tokens.ts";
+
+@Module({
+  imports: [
+    CacheModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [CACHE_TTL],
+      useFactory: (ttl: number) => ({ ttlMs: ttl }),
+    }),
+  ],
+})
+export class AppModule {}
+`;
+
+    const registration = analyzeModuleDescriptors(source, "app.module.ts").modules[0]?.imports[0]
+      ?.registration;
+
+    expect(registration?.kind).toBe("async");
+    expect(registration?.async?.arm).toBe("useFactory");
+    expect(registration?.async?.factory).toBe("(ttl: number) => ({ ttlMs: ttl })");
+    expect(registration?.async?.inject).toStrictEqual([
+      { expression: "CACHE_TTL", kind: "reference" },
+    ]);
+    expect(registration?.async?.imports).toStrictEqual(["ConfigModule"]);
+    expect(registration?.async?.options).toContain("useFactory");
+    expect(registration?.declineCode).toBeUndefined();
+  });
+
+  test("reads forRootAsync with useClass and with useExisting", () => {
+    const source = `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+import { CacheOptionsFactory } from "./cache-options.factory.ts";
+import { ExistingOptionsFactory } from "./existing-options.factory.ts";
+
+@Module({
+  imports: [
+    CacheModule.forRootAsync({ useClass: CacheOptionsFactory }),
+    CacheModule.forRootAsync({ useExisting: ExistingOptionsFactory }),
+  ],
+})
+export class AppModule {}
+`;
+
+    const analyzed = analyzeModuleDescriptors(source, "app.module.ts");
+    const [withClass, withExisting] = analyzed.modules[0]?.imports ?? [];
+
+    expect(withClass?.registration?.async).toMatchObject({
+      arm: "useClass",
+      factoryClass: "CacheOptionsFactory",
+      factory: undefined,
+      existing: undefined,
+    });
+    expect(withExisting?.registration?.async).toMatchObject({
+      arm: "useExisting",
+      existing: "ExistingOptionsFactory",
+      factory: undefined,
+      factoryClass: undefined,
+    });
+  });
+
+  test("reads a registration bound to an exported const, even without an @aponiajs/common import", () => {
+    const source = `import { Database } from "bun:sqlite";
+import { DatabaseModule } from "@aponiajs/database";
+import { drizzle } from "drizzle-orm/bun-sqlite";
+
+export const database = drizzle(new Database(":memory:"));
+
+export const databaseModule = DatabaseModule.register({ database });
+`;
+
+    const analyzed = analyzeModuleDescriptors(source, "infrastructure.ts");
+
+    expect(analyzed.modules).toStrictEqual([]);
+    expect(analyzed.dynamicModules).toHaveLength(1);
+    expect(analyzed.dynamicModules[0]?.name).toBe("databaseModule");
+    expect(analyzed.dynamicModules[0]?.registration.moduleClass).toBe("DatabaseModule");
+    expect(analyzed.dynamicModules[0]?.registration.method).toBe("register");
+    expect(analyzed.dynamicModules[0]?.registration.sync).toStrictEqual({
+      form: "literal",
+      options: "{ database }",
+    });
+  });
+
+  test("reads a forFeature call with a factory function", () => {
+    const source = `import { Module } from "@aponiajs/common";
+import { ConfigModule } from "@aponiajs/config";
+
+@Module({
+  imports: [ConfigModule.forFeature((config) => ({ port: config.PORT }))],
+})
+export class AppModule {}
+`;
+
+    const registration = analyzeModuleDescriptors(source, "app.module.ts").modules[0]?.imports[0]
+      ?.registration;
+
+    expect(registration?.sync).toStrictEqual({
+      form: "function",
+      options: "(config) => ({ port: config.PORT })",
+    });
+    expect(registration?.declineCode).toBeUndefined();
+  });
+
+  test("reports a forRoot call whose options are a variable, with its decline code", () => {
+    const source = `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+
+const options = { ttlMs: 1000 };
+
+@Module({ imports: [CacheModule.forRoot(options)] })
+export class AppModule {}
+`;
+
+    const analyzed = analyzeModuleDescriptors(source, "app.module.ts");
+    const entry = analyzed.modules[0]?.imports[0];
+
+    expect(entry?.registration?.declineCode).toBe("DYNAMIC_OPTIONS_NOT_LITERAL");
+    expect(entry?.registration?.declineReason).toContain("[DYNAMIC_OPTIONS_NOT_LITERAL]");
+    expect(entry?.unreadable).toBe(entry?.registration?.declineReason);
+    expect(analyzed.modules[0]?.collectionUnreadable).toStrictEqual(
+      entry?.unreadable === undefined ? [] : [entry.unreadable],
+    );
+  });
+
+  test("reports a forRootAsync call with no arm and with two arms", () => {
+    const source = `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+import { CacheOptionsFactory } from "./cache-options.factory.ts";
+
+@Module({
+  imports: [
+    CacheModule.forRootAsync({ imports: [] }),
+    CacheModule.forRootAsync({
+      useFactory: () => ({ ttlMs: 1 }),
+      useClass: CacheOptionsFactory,
+    }),
+  ],
+})
+export class AppModule {}
+`;
+
+    const analyzed = analyzeModuleDescriptors(source, "app.module.ts");
+    const [missing, ambiguous] = analyzed.modules[0]?.imports ?? [];
+
+    expect(missing?.registration?.declineCode).toBe("DYNAMIC_ASYNC_ARM_MISSING");
+    expect(ambiguous?.registration?.declineCode).toBe("DYNAMIC_ASYNC_ARM_AMBIGUOUS");
+  });
+
+  test("reports a registration call with more than one argument", () => {
+    const source = `import { Module } from "@aponiajs/common";
+import { ServeStaticModule } from "@aponiajs/serve-static";
+
+@Module({
+  imports: [ServeStaticModule.forRoot({ rootDir: "/a" }, { rootDir: "/b" })],
+})
+export class AppModule {}
+`;
+
+    const registration = analyzeModuleDescriptors(source, "app.module.ts").modules[0]?.imports[0]
+      ?.registration;
+
+    expect(registration?.declineCode).toBe("DYNAMIC_OPTIONS_ARITY");
+  });
+
+  test("reports options that read import.meta", () => {
+    const source = `import { Module } from "@aponiajs/common";
+import { ViewModule } from "@aponiajs/view";
+
+@Module({
+  imports: [
+    ViewModule.register({
+      defaultEngine: "blade",
+      rootDir: new URL("./", import.meta.url).pathname,
+    }),
+  ],
+})
+export class AppModule {}
+`;
+
+    const registration = analyzeModuleDescriptors(source, "app.module.ts").modules[0]?.imports[0]
+      ?.registration;
+
+    expect(registration?.declineCode).toBe("DYNAMIC_OPTIONS_UNREADABLE");
+    expect(registration?.declineReason).toContain("import.meta");
+  });
+
+  test("reports a useFactory inject token it cannot read", () => {
+    const source = `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+
+@Module({
+  imports: [
+    CacheModule.forRootAsync({
+      inject: [Symbol("TTL")],
+      useFactory: (ttl: number) => ({ ttlMs: ttl }),
+    }),
+  ],
+})
+export class AppModule {}
+`;
+
+    const registration = analyzeModuleDescriptors(source, "app.module.ts").modules[0]?.imports[0]
+      ?.registration;
+
+    expect(registration?.declineCode).toBe("DYNAMIC_INJECT_TOKEN_NOT_IMPORTABLE");
+  });
+
+  test("reports a useFactory that is not a function, identifier, or property access", () => {
+    const source = `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+
+@Module({
+  imports: [CacheModule.forRootAsync({ useFactory: buildOptions() })],
+})
+export class AppModule {}
+`;
+
+    const registration = analyzeModuleDescriptors(source, "app.module.ts").modules[0]?.imports[0]
+      ?.registration;
+
+    expect(registration?.declineCode).toBe("DYNAMIC_FACTORY_NOT_COPYABLE");
+  });
+
+  test("reports async options that are not an object literal", () => {
+    const source = `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+
+const asyncOptions = { useFactory: () => ({ ttlMs: 1 }) };
+
+@Module({ imports: [CacheModule.forRootAsync(asyncOptions)] })
+export class AppModule {}
+`;
+
+    const registration = analyzeModuleDescriptors(source, "app.module.ts").modules[0]?.imports[0]
+      ?.registration;
+
+    expect(registration?.declineCode).toBe("DYNAMIC_ASYNC_OPTIONS_NOT_LITERAL");
+  });
+
+  test("ignores a call in imports that is not a registration", () => {
+    const source = `import { Module } from "@aponiajs/common";
+import { provideValue } from "@aponiajs/common";
+
+@Module({ imports: [provideValue("TOKEN", "value")] })
+export class AppModule {}
+`;
+
+    const entry = analyzeModuleDescriptors(source, "app.module.ts").modules[0]?.imports[0];
+
+    expect(entry?.registration).toBeUndefined();
+    expect(entry?.unreadable).toBeUndefined();
+  });
+
+  test("does not record a registration bound to let", () => {
+    const source = `import { CacheModule } from "@aponiajs/cache";
+
+let cacheModule = CacheModule.forRoot({ ttlMs: 1 });
+`;
+
+    expect(analyzeModuleDescriptors(source, "mutable.ts").dynamicModules).toStrictEqual([]);
+  });
+
+  test("reports a forFeature factory function that reads import.meta", () => {
+    const source = `import { Module } from "@aponiajs/common";
+import { ConfigModule } from "@aponiajs/config";
+
+@Module({
+  imports: [ConfigModule.forFeature((config) => ({ root: import.meta.url }))],
+})
+export class AppModule {}
+`;
+
+    const registration = analyzeModuleDescriptors(source, "app.module.ts").modules[0]?.imports[0]
+      ?.registration;
+
+    expect(registration?.declineCode).toBe("DYNAMIC_OPTIONS_UNREADABLE");
+    expect(registration?.declineReason).toContain("import.meta");
+  });
+
+  test("reports async options that spread another object", () => {
+    const source = `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+
+const base = { inject: [] };
+
+@Module({
+  imports: [CacheModule.forRootAsync({ ...base, useFactory: () => ({ ttlMs: 1 }) })],
+})
+export class AppModule {}
+`;
+
+    const registration = analyzeModuleDescriptors(source, "app.module.ts").modules[0]?.imports[0]
+      ?.registration;
+
+    expect(registration?.declineCode).toBe("DYNAMIC_ASYNC_OPTIONS_NOT_LITERAL");
+  });
+
+  test("reports async imports that are not an array literal", () => {
+    const source = `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+import { ConfigModule } from "@aponiajs/config";
+
+@Module({
+  imports: [
+    CacheModule.forRootAsync({
+      imports: ConfigModule,
+      useFactory: () => ({ ttlMs: 1 }),
+    }),
+  ],
+})
+export class AppModule {}
+`;
+
+    const registration = analyzeModuleDescriptors(source, "app.module.ts").modules[0]?.imports[0]
+      ?.registration;
+
+    expect(registration?.declineCode).toBe("DYNAMIC_ASYNC_IMPORT_NOT_RECORDABLE");
+  });
+
+  test("reports an async imports entry that is not a module reference", () => {
+    const source = `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+
+@Module({
+  imports: [
+    CacheModule.forRootAsync({
+      imports: ["ConfigModule"],
+      useFactory: () => ({ ttlMs: 1 }),
+    }),
+  ],
+})
+export class AppModule {}
+`;
+
+    const registration = analyzeModuleDescriptors(source, "app.module.ts").modules[0]?.imports[0]
+      ?.registration;
+
+    expect(registration?.declineCode).toBe("DYNAMIC_ASYNC_IMPORT_NOT_RECORDABLE");
+  });
+
+  test("reports a useClass that is not a class reference", () => {
+    const source = `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+
+@Module({
+  imports: [CacheModule.forRootAsync({ useClass: "CacheOptionsFactory" })],
+})
+export class AppModule {}
+`;
+
+    const registration = analyzeModuleDescriptors(source, "app.module.ts").modules[0]?.imports[0]
+      ?.registration;
+
+    expect(registration?.declineCode).toBe("DYNAMIC_FACTORY_CLASS_NOT_IMPORTABLE");
+  });
+
+  test("reports a useExisting that is not a provider reference", () => {
+    const source = `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+
+@Module({
+  imports: [CacheModule.forRootAsync({ useExisting: 42 })],
+})
+export class AppModule {}
+`;
+
+    const registration = analyzeModuleDescriptors(source, "app.module.ts").modules[0]?.imports[0]
+      ?.registration;
+
+    expect(registration?.declineCode).toBe("DYNAMIC_EXISTING_NOT_IMPORTABLE");
+  });
+
+  test("reports an inject list that is not an array literal", () => {
+    const source = `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+import { CACHE_TTL } from "./tokens.ts";
+
+@Module({
+  imports: [
+    CacheModule.forRootAsync({
+      inject: CACHE_TTL,
+      useFactory: (ttl: number) => ({ ttlMs: ttl }),
+    }),
+  ],
+})
+export class AppModule {}
+`;
+
+    const registration = analyzeModuleDescriptors(source, "app.module.ts").modules[0]?.imports[0]
+      ?.registration;
+
+    expect(registration?.declineCode).toBe("DYNAMIC_INJECT_TOKEN_NOT_IMPORTABLE");
+  });
+
+  test("reports an inject list that spreads another list", () => {
+    const source = `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+import { CACHE_TTL } from "./tokens.ts";
+
+const tokens = [CACHE_TTL];
+
+@Module({
+  imports: [
+    CacheModule.forRootAsync({
+      inject: [...tokens],
+      useFactory: (ttl: number) => ({ ttlMs: ttl }),
+    }),
+  ],
+})
+export class AppModule {}
+`;
+
+    const registration = analyzeModuleDescriptors(source, "app.module.ts").modules[0]?.imports[0]
+      ?.registration;
+
+    expect(registration?.declineCode).toBe("DYNAMIC_INJECT_TOKEN_NOT_IMPORTABLE");
+  });
+
+  test("reads a useFactory named by a shorthand property", () => {
+    const source = `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+
+const useFactory = () => ({ ttlMs: 1 });
+
+@Module({
+  imports: [CacheModule.forRootAsync({ useFactory })],
+})
+export class AppModule {}
+`;
+
+    const registration = analyzeModuleDescriptors(source, "app.module.ts").modules[0]?.imports[0]
+      ?.registration;
+
+    expect(registration?.async?.arm).toBe("useFactory");
+    expect(registration?.async?.factory).toBe("useFactory");
+    expect(registration?.declineCode).toBeUndefined();
+  });
+
+  test("declines a useFactory written as a method shorthand, whose key cannot be named", () => {
+    const source = `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+
+@Module({
+  imports: [
+    CacheModule.forRootAsync({
+      useFactory() {
+        return { ttlMs: 1 };
+      },
+    }),
+  ],
+})
+export class AppModule {}
+`;
+
+    const registration = analyzeModuleDescriptors(source, "app.module.ts").modules[0]?.imports[0]
+      ?.registration;
+
+    // A method shorthand has no value to copy, and its key is one the analysis
+    // cannot name, so the options are not a readable literal.
+    expect(registration?.declineCode).toBe("DYNAMIC_ASYNC_OPTIONS_NOT_LITERAL");
+  });
+});

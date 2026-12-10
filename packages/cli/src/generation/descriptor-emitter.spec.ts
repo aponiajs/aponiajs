@@ -1719,3 +1719,473 @@ export class EventsModule {}
     ]);
   });
 });
+
+describe("dynamic module registrations", () => {
+  test("replays a forRoot call with literal options inline in imports", () => {
+    const emitted = emit({
+      "app.module.ts": `import { Global, Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+
+@Global()
+@Module({ imports: [CacheModule.forRoot({ ttlMs: 60000, isGlobal: true })] })
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.declined).toEqual([]);
+    expect(emitted.source).toContain('import { CacheModule } from "@aponiajs/cache";');
+    expect(emitted.source).toContain("CacheModule.forRoot({ ttlMs: 60000, isGlobal: true })");
+    expect(emitted.source).toContain("global: true,");
+    expect(emitted.source).toContain("const AppModuleDescriptor = defineModule({");
+  });
+
+  test("replays a registration bound to an exported const from another file", () => {
+    const emitted = emit({
+      "database.ts": `export const database = { url: ":memory:" };
+`,
+      "infrastructure.ts": `import { DatabaseModule } from "@aponiajs/database";
+import { database } from "./database.ts";
+
+export const databaseModule = DatabaseModule.register({ database });
+`,
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { databaseModule } from "./infrastructure.ts";
+
+@Module({ imports: [databaseModule] })
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.declined).toEqual([]);
+    expect(emitted.source).toContain('import { DatabaseModule } from "@aponiajs/database";');
+    expect(emitted.source).toContain('import { database } from "./database.ts";');
+    expect(emitted.source).toContain("DatabaseModule.register({ database })");
+    // The generated module replays the call, so it never imports the `const`.
+    expect(emitted.source).not.toContain("databaseModule");
+  });
+
+  test("replays a registration bound to a const in the same file, even when it is not exported", () => {
+    const emitted = emit({
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+
+const cacheModule = CacheModule.forRoot({ ttlMs: 1000 });
+
+@Module({ imports: [cacheModule] })
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.declined).toEqual([]);
+    expect(emitted.source).toContain("CacheModule.forRoot({ ttlMs: 1000 })");
+  });
+
+  test("replays forRootAsync with useFactory, useClass, and useExisting", () => {
+    const emitted = emit({
+      "cache-options.factory.ts": `import { Injectable } from "@aponiajs/common";
+
+@Injectable()
+export class CacheOptionsFactory {
+  create(): { ttlMs: number } {
+    return { ttlMs: 1000 };
+  }
+}
+`,
+      "existing-options.factory.ts": `import { Injectable } from "@aponiajs/common";
+
+@Injectable()
+export class ExistingOptionsFactory {
+  create(): { ttlMs: number } {
+    return { ttlMs: 2000 };
+  }
+}
+`,
+      "tokens.ts": `import { createToken } from "@aponiajs/common";
+
+export const CACHE_TTL = createToken<number>("cache.ttl");
+`,
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+import { ConfigModule } from "@aponiajs/config";
+import { CacheOptionsFactory } from "./cache-options.factory.ts";
+import { ExistingOptionsFactory } from "./existing-options.factory.ts";
+import { CACHE_TTL } from "./tokens.ts";
+
+@Module({
+  imports: [
+    CacheModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [CACHE_TTL],
+      useFactory: (ttl: number) => ({ ttlMs: ttl }),
+    }),
+    CacheModule.forRootAsync({ useClass: CacheOptionsFactory }),
+    CacheModule.forRootAsync({ useExisting: ExistingOptionsFactory }),
+  ],
+})
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.declined).toEqual([]);
+    expect(emitted.source).toContain(
+      "CacheModule.forRootAsync({\n          imports: [ConfigModule],\n          inject: [CACHE_TTL],\n          useFactory: (ttl: number) => ({ ttlMs: ttl }),\n        })",
+    );
+    expect(emitted.source).toContain("CacheModule.forRootAsync({ useClass: CacheOptionsFactory })");
+    expect(emitted.source).toContain(
+      "CacheModule.forRootAsync({ useExisting: ExistingOptionsFactory })",
+    );
+    expect(emitted.source).toContain(
+      'import { CacheOptionsFactory } from "./cache-options.factory.ts";',
+    );
+  });
+
+  test("replays a registration that reads an ambient global without importing it", () => {
+    const emitted = emit({
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { AuthModule } from "@aponiajs/auth";
+
+@Module({
+  imports: [
+    AuthModule.register({
+      jwt: { secret: Bun.env.JWT_SECRET ?? "dev-secret", issuer: "example" },
+    }),
+  ],
+})
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.declined).toEqual([]);
+    expect(emitted.source).toContain('Bun.env.JWT_SECRET ?? "dev-secret"');
+    // `Bun` is read as the runtime's global, so no import line names it.
+    expect(emitted.source?.split("\n").filter((line) => line.startsWith("import"))).toEqual([
+      'import { defineModule } from "@aponiajs/common";',
+      'import { AuthModule } from "@aponiajs/auth";',
+    ]);
+  });
+
+  test("declines a module whose registration options read a name the generated module cannot name", () => {
+    const emitted = emit({
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+
+const shared = { ttlMs: 1000 };
+
+@Module({ imports: [CacheModule.forRoot(shared)] })
+export class AppModule {}
+`,
+      "other.module.ts": `import { Module } from "@aponiajs/common";
+import { AppModule } from "./app.module.ts";
+
+@Module({ imports: [AppModule] })
+export class OtherModule {}
+`,
+    });
+
+    // AppModule declines, and OtherModule imports it, so no module is emitted.
+    expect(emitted.source).toBeUndefined();
+    expect(emitted.declined).toContainEqual({
+      kind: "module",
+      module: "AppModule",
+      reason:
+        "[DYNAMIC_OPTIONS_NOT_LITERAL] CacheModule.forRoot(...) in /project/src/app.module.ts declares options this analysis cannot read statically; write the object literal inline.",
+    });
+  });
+
+  test("declines a module whose registration options read a module-private name", () => {
+    const emitted = emit({
+      "infrastructure.ts": `import { CacheModule } from "@aponiajs/cache";
+
+const ttl = 1000;
+
+export const cacheModule = CacheModule.forRoot({ ttlMs: ttl });
+`,
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { cacheModule } from "./infrastructure.ts";
+
+@Module({ imports: [cacheModule] })
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.source).toBeUndefined();
+    expect(emitted.declined).toContainEqual({
+      kind: "module",
+      module: "AppModule",
+      reason: expect.stringContaining("[DYNAMIC_OPTIONS_UNREADABLE]"),
+    });
+    expect(emitted.declined[0]?.reason).toContain('"ttl"');
+  });
+
+  test("declines a module that names a registration its file never imports", () => {
+    const emitted = emit({
+      "infrastructure.ts": `import { CacheModule } from "@aponiajs/cache";
+
+export const cacheModule = CacheModule.forRoot({ ttlMs: 1000 });
+`,
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+
+@Module({ imports: [cacheModule] })
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.declined).toContainEqual({
+      kind: "module",
+      module: "AppModule",
+      reason: expect.stringContaining("[DYNAMIC_REGISTRATION_NOT_IMPORTABLE]"),
+    });
+  });
+
+  test("declines a module that names a registration two files bind under one name", () => {
+    const emitted = emit({
+      "first.ts": `import { CacheModule } from "@aponiajs/cache";
+
+export const cacheModule = CacheModule.forRoot({ ttlMs: 1000 });
+`,
+      "second.ts": `import { CacheModule } from "@aponiajs/cache";
+
+export const cacheModule = CacheModule.forRoot({ ttlMs: 2000 });
+`,
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { cacheModule } from "./first.ts";
+
+@Module({ imports: [cacheModule] })
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.declined).toContainEqual({
+      kind: "module",
+      module: "AppModule",
+      reason: expect.stringContaining("[DYNAMIC_REGISTRATION_AMBIGUOUS]"),
+    });
+  });
+
+  test("declines a module whose registration options read import.meta", () => {
+    const emitted = emit({
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { ViewModule } from "@aponiajs/view";
+
+@Module({
+  imports: [
+    ViewModule.register({
+      defaultEngine: "blade",
+      rootDir: new URL("./", import.meta.url).pathname,
+    }),
+  ],
+})
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.declined).toContainEqual({
+      kind: "module",
+      module: "AppModule",
+      reason: expect.stringContaining("[DYNAMIC_OPTIONS_UNREADABLE]"),
+    });
+    expect(emitted.declined[0]?.reason).toContain("import.meta");
+  });
+
+  test("still lowers a static import beside a replayed registration", () => {
+    const emitted = emit({
+      "audit.service.ts": serviceSource,
+      "audit.module.ts": moduleSource,
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+import { AuditModule } from "./audit.module.ts";
+
+@Module({ imports: [AuditModule, CacheModule.forRoot({ ttlMs: 1000 })] })
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.declined).toEqual([]);
+    expect(emitted.source).toContain("imports: [\n    AuditModuleDescriptor,");
+    expect(emitted.source).toContain("CacheModule.forRoot({ ttlMs: 1000 })");
+  });
+
+  test("declines an inline registration whose options read a module-private name", () => {
+    const emitted = emit({
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+
+const ttl = 1000;
+
+@Module({ imports: [CacheModule.forRoot({ ttlMs: ttl })] })
+export class AppModule {}
+`,
+    });
+
+    // The analysis records the literal, so the decline is the emitter's: the
+    // generated module cannot name the file-private `const`.
+    expect(emitted.source).toBeUndefined();
+    expect(emitted.declined).toContainEqual({
+      kind: "module",
+      module: "AppModule",
+      reason: expect.stringContaining("[DYNAMIC_OPTIONS_UNREADABLE]"),
+    });
+    expect(emitted.declined[0]?.reason).toContain('"ttl"');
+  });
+
+  test("replays a registration imported under an alias", () => {
+    const emitted = emit({
+      "infrastructure.ts": `import { CacheModule } from "@aponiajs/cache";
+
+export const cacheModule = CacheModule.forRoot({ ttlMs: 1000 });
+`,
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { cacheModule as cache } from "./infrastructure.ts";
+
+@Module({ imports: [cache] })
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.declined).toEqual([]);
+    expect(emitted.source).toContain("CacheModule.forRoot({ ttlMs: 1000 })");
+    // The generated module replays the call under its own name, never the alias.
+    expect(emitted.source).not.toContain(" as cache");
+  });
+
+  test("declines a registration imported under an alias when its name is ambiguous", () => {
+    const emitted = emit({
+      "first.ts": `import { CacheModule } from "@aponiajs/cache";
+
+export const cacheModule = CacheModule.forRoot({ ttlMs: 1000 });
+`,
+      "second.ts": `import { CacheModule } from "@aponiajs/cache";
+
+export const cacheModule = CacheModule.forRoot({ ttlMs: 2000 });
+`,
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { cacheModule as cache } from "./first.ts";
+
+@Module({ imports: [cache] })
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.declined).toContainEqual({
+      kind: "module",
+      module: "AppModule",
+      reason: expect.stringContaining("[DYNAMIC_REGISTRATION_AMBIGUOUS]"),
+    });
+  });
+
+  test("declines a binding whose own registration could not be recorded", () => {
+    const emitted = emit({
+      "infrastructure.ts": `import { CacheModule } from "@aponiajs/cache";
+
+const shared = { ttlMs: 1000 };
+
+export const badModule = CacheModule.forRoot(shared);
+`,
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { badModule } from "./infrastructure.ts";
+
+@Module({ imports: [badModule] })
+export class AppModule {}
+`,
+    });
+
+    // The decline lives on the binding, not on the importing module's entry,
+    // so the emitter reports the binding's own code when it replays it.
+    expect(emitted.declined).toContainEqual({
+      kind: "module",
+      module: "AppModule",
+      reason: expect.stringContaining("[DYNAMIC_OPTIONS_NOT_LITERAL]"),
+    });
+  });
+
+  test("imports a name the options read twice only once", () => {
+    const emitted = emit({
+      "tokens.ts": `import { createToken } from "@aponiajs/common";
+
+export const CACHE_TTL = createToken<number>("cache.ttl");
+`,
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+import { CACHE_TTL } from "./tokens.ts";
+
+@Module({
+  imports: [CacheModule.forRoot({ first: CACHE_TTL, second: CACHE_TTL })],
+})
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.declined).toEqual([]);
+    expect(emitted.source?.match(/import \{ CACHE_TTL \}/g)).toHaveLength(1);
+  });
+
+  test("declines options that read a name imported as a type only", () => {
+    const emitted = emit({
+      "cache-options.ts": `export interface CacheOptions {
+  ttlMs: number;
+}
+`,
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+import type { CacheOptions } from "./cache-options.ts";
+
+@Module({ imports: [CacheModule.forRoot({ options: CacheOptions })] })
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.declined).toContainEqual({
+      kind: "module",
+      module: "AppModule",
+      reason: expect.stringContaining("[DYNAMIC_OPTIONS_UNREADABLE]"),
+    });
+    expect(emitted.declined[0]?.reason).toContain("as a value, but the file imports it as a type");
+  });
+
+  test("replays a registration whose options read an aliased import", () => {
+    const emitted = emit({
+      "database.ts": `export const database = { url: ":memory:" };
+`,
+      "infrastructure.ts": `import { DatabaseModule } from "@aponiajs/database";
+import { database as db } from "./database.ts";
+
+export const databaseModule = DatabaseModule.register({ database: db });
+`,
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { databaseModule } from "./infrastructure.ts";
+
+@Module({ imports: [databaseModule] })
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.declined).toEqual([]);
+    expect(emitted.source).toContain('import { database as db } from "./database.ts";');
+    expect(emitted.source).toContain("DatabaseModule.register({ database: db })");
+  });
+
+  test("declines a name imported from a file that does not bind the registration", () => {
+    const emitted = emit({
+      "registrations.ts": `import { CacheModule } from "@aponiajs/cache";
+
+export const cacheModule = CacheModule.forRoot({ ttlMs: 1000 });
+`,
+      "values.ts": `export const cacheModule = { ttlMs: 2000 };
+`,
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { cacheModule } from "./values.ts";
+
+@Module({ imports: [cacheModule] })
+export class AppModule {}
+`,
+    });
+
+    // Only one file binds the registration, so the name is not ambiguous — it
+    // is the wrong file, and the generated module has no declaration to name.
+    expect(emitted.declined).toContainEqual({
+      kind: "module",
+      module: "AppModule",
+      reason: expect.stringContaining('no declaration named "cacheModule"'),
+    });
+  });
+});

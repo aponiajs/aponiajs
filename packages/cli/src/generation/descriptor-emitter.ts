@@ -8,6 +8,7 @@ import {
   substituteExpression,
 } from "./source-imports.ts";
 import type { SourceSubstitution } from "./source-imports.ts";
+import type { AnalyzedDynamicModuleRegistration } from "../interfaces/dynamic-module-descriptor.interface.ts";
 import type {
   AnalyzedController,
   AnalyzedEnhancers,
@@ -159,6 +160,21 @@ interface ValidationModelDeclaration {
 }
 
 /**
+ * A dynamic module registration a file binds to a `const`, with the names
+ * that file can read.
+ *
+ * The registration's option names resolve against this file, not against the
+ * module that imports the `const`: the options were written here, so this is
+ * where their imports live.
+ */
+interface DynamicBindingDeclaration {
+  readonly name: string;
+  readonly file: string;
+  readonly imports: SourceImports;
+  readonly registration: AnalyzedDynamicModuleRegistration;
+}
+
+/**
  * Every declaration this build read, keyed by class name.
  *
  * A name two declarations share is left out of the lookup maps and recorded in
@@ -171,6 +187,10 @@ interface ProjectCatalog {
   readonly controllerByName: ReadonlyMap<string, ControllerDeclaration>;
   readonly providerByName: ReadonlyMap<string, ProviderDeclaration>;
   readonly validationByName: ReadonlyMap<string, ValidationModelDeclaration>;
+  /** Recorded registrations, keyed by the `const` name an importing module writes. */
+  readonly dynamicByName: ReadonlyMap<string, DynamicBindingDeclaration>;
+  /** Registration names two bindings share, or a registration shares with a module class. */
+  readonly ambiguousDynamics: ReadonlySet<string>;
   readonly duplicates: ReadonlySet<string>;
 }
 
@@ -251,6 +271,15 @@ type EnhancerFields =
  * handler's answer with the platform's 404. A module left out of the generated
  * file keeps booting from its decorators, which is why a partial generated
  * module is a supported state rather than a broken one.
+ *
+ * A dynamic module registration is the exception to "imports name a lowered
+ * module": a recordable `forRoot()` / `forRootAsync()` / `register()` /
+ * `registerAsync()` / `forFeature()` / `forFeatureAsync()` call — inline in
+ * the `imports` array or through an exported `const` the array names — is
+ * replayed verbatim in the generated module's `imports`, with its options
+ * recorded as descriptor data. See the frozen contract in
+ * `../interfaces/dynamic-module-descriptor.interface.ts` for the exact shapes
+ * and the decline codes an unrecordable registration reports.
  *
  * Nothing here runs the application. Every decision comes from the source the
  * analysis already read, so a class that only exists after a side effect is
@@ -345,6 +374,7 @@ function readCatalog(files: readonly DescriptorSourceFile[]): ProjectCatalog {
   const controllerByName = new Map<string, ControllerDeclaration>();
   const providerByName = new Map<string, ProviderDeclaration>();
   const validationByName = new Map<string, ValidationModelDeclaration>();
+  const bindingDeclarations: DynamicBindingDeclaration[] = [];
   const duplicates = new Set<string>();
 
   const add = <T>(map: Map<string, T>, name: string, declaration: T): void => {
@@ -433,6 +463,36 @@ function readCatalog(files: readonly DescriptorSourceFile[]): ProjectCatalog {
         unreadable: model.unreadable,
       });
     }
+
+    for (const binding of file.descriptors.dynamicModules) {
+      bindingDeclarations.push({
+        name: binding.name,
+        file: file.file,
+        imports: file.imports,
+        registration: binding.registration,
+      });
+    }
+  }
+
+  // A registration name is resolved only after every file has been read,
+  // because a module class in a later file may claim the same name: two
+  // bindings sharing one name, or a binding sharing it with a module class,
+  // cannot both be imported into one generated file, so neither is resolved
+  // and the name is recorded as ambiguous instead.
+  const dynamicByName = new Map<string, DynamicBindingDeclaration>();
+  const ambiguousDynamics = new Set<string>();
+  for (const binding of bindingDeclarations) {
+    if (
+      binding.name.length === 0 ||
+      dynamicByName.has(binding.name) ||
+      moduleNames.has(binding.name) ||
+      duplicates.has(binding.name)
+    ) {
+      dynamicByName.delete(binding.name);
+      ambiguousDynamics.add(binding.name);
+      continue;
+    }
+    dynamicByName.set(binding.name, binding);
   }
 
   return {
@@ -440,6 +500,8 @@ function readCatalog(files: readonly DescriptorSourceFile[]): ProjectCatalog {
     controllerByName,
     providerByName,
     validationByName,
+    dynamicByName,
+    ambiguousDynamics,
     duplicates,
   };
 }
@@ -462,9 +524,77 @@ function planModule(
 
   const importedModules: string[] = [];
   for (const entry of declaration.module.imports) {
+    // A registration call written inline replays here, with the options the
+    // analysis recorded: the generated module imports the module class and
+    // the names the options read, and the runtime lowers the returned
+    // `DynamicModule` exactly as it lowers one the decorators produced.
+    // A declined registration never reaches this loop — its reason is already
+    // in the module's `collectionUnreadable` — but the renderer checks again,
+    // because a binding's decline lives on the binding, not on this entry.
+    if (entry.registration !== undefined) {
+      const rendered = renderDynamicRegistration(
+        entry.registration,
+        declaration,
+        generatedFile,
+        references,
+      );
+      if (rendered.kind === "declined") {
+        return rendered;
+      }
+      importedModules.push(rendered.source);
+      continue;
+    }
+
+    // A name that resolves to a recorded registration replays that
+    // registration instead of naming a descriptor constant: the
+    // registration's options were written in the file that binds the
+    // `const`, so their names resolve against that file, not this module's.
+    const named = readNamedRegistration(entry, declaration, catalog);
+    if (named.kind === "declined") {
+      return declinedResult(named.reason);
+    }
+    if (named.kind === "binding") {
+      const rendered = renderDynamicRegistration(
+        named.binding.registration,
+        named.binding,
+        generatedFile,
+        references,
+      );
+      if (rendered.kind === "declined") {
+        return rendered;
+      }
+      importedModules.push(rendered.source);
+      continue;
+    }
+
     const reading = readEntryReference(entry, declaration, "imports");
     if (reading.kind === "declined") {
       return reading;
+    }
+
+    // The same resolution for an alias: the entry names the local alias, so
+    // the binding is found by the exported name, and the alias must point at
+    // the file that binds the registration — otherwise the name means a
+    // different value in this file and the normal lookup below applies.
+    const bindingName = reading.reference.exportedName;
+    if (catalog.ambiguousDynamics.has(bindingName)) {
+      return declinedResult(
+        `[DYNAMIC_REGISTRATION_AMBIGUOUS] The "imports" entry "${bindingName}" in ${declaration.file} names a registration whose name more than one declaration claims, so a generated module cannot tell them apart.`,
+      );
+    }
+    const binding = catalog.dynamicByName.get(bindingName);
+    if (binding !== undefined && resolve(reading.reference.specifier) === resolve(binding.file)) {
+      const rendered = renderDynamicRegistration(
+        binding.registration,
+        binding,
+        generatedFile,
+        references,
+      );
+      if (rendered.kind === "declined") {
+        return rendered;
+      }
+      importedModules.push(rendered.source);
+      continue;
     }
 
     const imported = catalog.modules.find(
@@ -955,6 +1085,177 @@ function readsModel(
 
   const target = resolve(model.file);
   return resolve(reference.specifier) === target || resolve(`${reference.specifier}.ts`) === target;
+}
+
+/**
+ * The names a recorded registration may read without importing them.
+ *
+ * A registration's options are copied verbatim into the generated module, and
+ * the copy has to name everything the original read — except the runtime's own
+ * globals, which no file imports: `Bun` (the Bun namespace this repository
+ * runs on), `process`, and the ECMAScript and WinterCG globals (`URL`, `JSON`,
+ * `fetch`, and the rest). The reference application's auth registration reads
+ * `Bun.env.JWT_SECRET`; without this set it would decline for reading a name
+ * no import provides, even though the generated module reads the same global
+ * the application does.
+ *
+ * The set is closed and deliberately small. A name on it is read as the
+ * runtime's global — a file must not declare a module-private binding with
+ * one of these names and expect a recorded registration to read it, because
+ * the generated module cannot name that binding. A name the file itself
+ * imports or exports is never treated as ambient: the file's own binding wins,
+ * and the generated module imports it. Anything else still declines with
+ * `DYNAMIC_OPTIONS_UNREADABLE`.
+ *
+ * This allowance applies to dynamic registrations only. Provider calls and
+ * schema slots copied by `emitExpression` keep the strict rule — a name they
+ * read must resolve through the owning file — so this change cannot newly
+ * accept a provider or a route the build declined before.
+ */
+const ambientGlobalNames: ReadonlySet<string> = new Set([
+  "Array",
+  "ArrayBuffer",
+  "BigInt",
+  "Boolean",
+  "Buffer",
+  "Bun",
+  "Date",
+  "Error",
+  "Headers",
+  "Intl",
+  "JSON",
+  "Map",
+  "Math",
+  "Number",
+  "Object",
+  "Promise",
+  "Proxy",
+  "RangeError",
+  "Reflect",
+  "RegExp",
+  "Request",
+  "Response",
+  "Set",
+  "String",
+  "Symbol",
+  "TextDecoder",
+  "TextEncoder",
+  "TypeError",
+  "URL",
+  "URLSearchParams",
+  "WeakMap",
+  "WeakSet",
+  "clearInterval",
+  "clearTimeout",
+  "console",
+  "crypto",
+  "fetch",
+  "globalThis",
+  "performance",
+  "process",
+  "queueMicrotask",
+  "setInterval",
+  "setTimeout",
+  "structuredClone",
+]);
+
+/**
+ * Renders one recorded dynamic module registration as the call the generated
+ * module replays.
+ *
+ * The call is copied verbatim — module class, method, and options exactly as
+ * the application wrote them — so the generated module builds the same
+ * `DynamicModule` the decorators built, with the same providers, exports, and
+ * identity. The names the call reads resolve against the file that wrote it,
+ * which is the binding's file for a `const` registration and the module's own
+ * file for an inline one; a name neither file can name declines the module
+ * with `DYNAMIC_OPTIONS_UNREADABLE` rather than being guessed at.
+ *
+ * A declined registration is reported with its own code, which the analysis
+ * already prefixed to its reason. The async options' own `imports` are
+ * replayed as the class references the application wrote, not as descriptor
+ * constants: lowering them is later work for the codegen track, and the
+ * structured plan the analysis recorded is what that track reads instead.
+ */
+function renderDynamicRegistration(
+  registration: AnalyzedDynamicModuleRegistration,
+  owner: { readonly file: string; readonly imports: SourceImports },
+  generatedFile: string,
+  references: ModuleImport[],
+): Emission {
+  if (registration.declineCode !== undefined) {
+    return declinedResult(
+      registration.declineReason ??
+        `[${registration.declineCode}] The dynamic module registration "${registration.source}" in ${owner.file} could not be recorded.`,
+    );
+  }
+
+  const description = `The dynamic module registration "${registration.source}" in ${owner.file}`;
+  const reading = readRegistrationReferences(
+    registration.source,
+    owner,
+    generatedFile,
+    description,
+  );
+  if (reading.kind === "declined") {
+    return reading;
+  }
+
+  references.push(...reading.references);
+  return { kind: "source", source: registration.source };
+}
+
+/**
+ * Reads the names one recorded registration needs the generated module to
+ * import, or why it cannot be copied.
+ *
+ * This mirrors `emitExpression`'s rule — every value name the expression reads
+ * must resolve through the owning file — with the one difference the contract
+ * states: a name in `ambientGlobalNames` that the file itself does not bind
+ * needs no import, because the generated module reads the same runtime global
+ * the application did. It is a separate reader rather than a flag on
+ * `emitExpression` so the allowance cannot leak into provider calls and schema
+ * slots, which keep the strict rule.
+ */
+function readRegistrationReferences(
+  source: string,
+  owner: { readonly file: string; readonly imports: SourceImports },
+  generatedFile: string,
+  description: string,
+): ExpressionEmission {
+  const node = parseSourceExpression(source);
+  const references: ModuleImport[] = [];
+  const seen = new Set<string>();
+
+  for (const identifier of readExpressionValueNames(node)) {
+    const name = identifier.getText();
+    if (seen.has(name)) {
+      continue;
+    }
+    seen.add(name);
+
+    const sourceImport = owner.imports.get(name);
+    if (sourceImport === undefined) {
+      if (ambientGlobalNames.has(name)) {
+        continue;
+      }
+      return declinedResult(
+        `[DYNAMIC_OPTIONS_UNREADABLE] ${description} reads "${name}", which is not an import or an export of the file it was written in, so a generated module cannot name it.`,
+      );
+    }
+    if (sourceImport.kind === "type") {
+      return declinedResult(
+        `[DYNAMIC_OPTIONS_UNREADABLE] ${description} reads "${name}" as a value, but the file imports it as a type.`,
+      );
+    }
+    references.push(resolveReference(sourceImport, generatedFile));
+  }
+
+  return {
+    kind: "source",
+    source,
+    references: Object.freeze(references),
+  };
 }
 
 /**
@@ -1599,6 +1900,67 @@ function moduleDecline(module: string, reason: string): DeclinedDescriptor {
 
 function declinedResult(reason: string): { readonly kind: "declined"; readonly reason: string } {
   return { kind: "declined", reason };
+}
+
+/**
+ * What an `imports` entry that names a recorded registration resolves to.
+ *
+ * The entry writes a `const` name, and the generated module replays the call
+ * that `const` binds — it never imports the `const` itself. Resolution is
+ * therefore by file identity, not by the name alone: the binding counts only
+ * when the module's file is the file that binds it, or imports the name from
+ * that file. A name the file neither declares nor imports declines with
+ * `DYNAMIC_REGISTRATION_NOT_IMPORTABLE`; a name that means a different value
+ * in this file (imported from elsewhere under the same name) is not a
+ * registration here at all, and the normal lookup below answers for it.
+ */
+type NamedRegistration =
+  | { readonly kind: "binding"; readonly binding: DynamicBindingDeclaration }
+  | { readonly kind: "declined"; readonly reason: string }
+  | { readonly kind: "none" };
+
+function readNamedRegistration(
+  entry: AnalyzedModuleEntry,
+  declaration: ModuleDeclaration,
+  catalog: ProjectCatalog,
+): NamedRegistration {
+  const node = parseSourceExpression(entry.expression);
+  if (!Node.isIdentifier(node) || node.getText() !== entry.expression) {
+    return { kind: "none" };
+  }
+
+  const name = entry.expression;
+  if (catalog.ambiguousDynamics.has(name)) {
+    return {
+      kind: "declined",
+      reason:
+        `[DYNAMIC_REGISTRATION_AMBIGUOUS] The "imports" entry "${name}" in ${declaration.file} names a registration ` +
+        `whose name more than one declaration claims, so a generated module cannot tell them apart.`,
+    };
+  }
+
+  const binding = catalog.dynamicByName.get(name);
+  if (binding === undefined) {
+    return { kind: "none" };
+  }
+  if (binding.file === declaration.file) {
+    return { kind: "binding", binding };
+  }
+
+  const reference = declaration.imports.get(name);
+  if (reference === undefined) {
+    return {
+      kind: "declined",
+      reason:
+        `[DYNAMIC_REGISTRATION_NOT_IMPORTABLE] The "imports" entry "${name}" in ${declaration.file} names a recorded ` +
+        `registration the file does not import, so a generated module cannot replay it.`,
+    };
+  }
+  if (resolve(reference.specifier) === resolve(binding.file)) {
+    return { kind: "binding", binding };
+  }
+
+  return { kind: "none" };
 }
 
 /** Why a collection names a declaration this build cannot emit. */
