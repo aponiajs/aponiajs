@@ -8,13 +8,14 @@ specific to this package.
 The runtime that consumes descriptors: the module graph, visibility rules, and
 the dependency injection container. It depends on `@aponiajs/common` only.
 
-| Domain         | Owns                                                                   |
-| -------------- | ---------------------------------------------------------------------- |
-| `scanner/`     | `ModuleGraph`, graph compilation, dependency checks, and diagnostics   |
-| `injector/`    | `createContainer`, `AponiaContainer`, instance and controller caching  |
-| `hooks/`       | The request-context strategy the container and platforms share         |
-| `interfaces/`  | The type-only graph contract                                           |
-| `constants.ts` | The `APP_*` pseudo-provider tokens re-exported from `@aponiajs/common` |
+| Domain         | Owns                                                                                                                                                            |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `application/` | The shared HTTP bootstrap: route mounting, strict code generation, the generated-invoker handler that composes an emitted binding into the single-pass pipeline |
+| `scanner/`     | `ModuleGraph`, graph compilation, dependency checks, and diagnostics                                                                                            |
+| `injector/`    | `createContainer`, `AponiaContainer`, instance and controller caching                                                                                           |
+| `hooks/`       | The request-context strategy the container and platforms share                                                                                                  |
+| `interfaces/`  | The type-only graph contract                                                                                                                                    |
+| `constants.ts` | The `APP_*` pseudo-provider tokens re-exported from `@aponiajs/common`                                                                                          |
 
 `src/index.ts` is the only public barrel. Keep graph compilation separate from
 graph lookup so each can evolve without turning one file into a second

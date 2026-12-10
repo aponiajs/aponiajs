@@ -63,6 +63,7 @@ export const frameworkContract: FrameworkContract = Object.freeze({
     "@aponiajs/serverless",
     "@aponiajs/nitro",
     "@aponiajs/compiler",
+    "@aponiajs/lifetimes",
     "@aponiajs/client",
     "@aponiajs/config",
     "@aponiajs/cqrs",

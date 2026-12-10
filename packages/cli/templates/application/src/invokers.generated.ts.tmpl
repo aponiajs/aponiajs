@@ -5,6 +5,20 @@ import { AppController } from "./app.controller.ts";
 type RouteInvoker = (context: never) => unknown;
 
 /**
+ * The pipeline stages, in the order every invoker runs them: the host
+ * router matches, then the platform runs the guards, then the decode,
+ * then this module's invoker as the handler stage, then the serializer.
+ * A guard refusal answers before any decode runs.
+ */
+export const generatedInvokerStageOrder = Object.freeze([
+  "match",
+  "guard",
+  "decode",
+  "handler",
+  "serialize",
+]);
+
+/**
  * Route invokers the runtime uses instead of compiling its own. A handler
  * with no entry here is compiled as usual.
  */

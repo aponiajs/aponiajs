@@ -15,6 +15,7 @@ import {
   versionPathSegment,
   type ClassToken,
   type EnhancerMetadata,
+  type LoggerService,
   type RouteContext,
 } from "@aponiajs/common";
 import { type Elysia } from "elysia";
@@ -231,6 +232,8 @@ export function registerCompiledElysiaRoutes(
   instanceResolver?: (context: RouteContext) => unknown,
   prefix = "",
   recordMatchedRoutes = false,
+  allowDecoratedFallback = false,
+  logger?: LoggerService,
 ): ReadonlySet<string | symbol> {
   const generatedKeys = new Set<string | symbol>();
 
@@ -266,16 +269,27 @@ export function registerCompiledElysiaRoutes(
     if (suppliedInvoker !== undefined) {
       generatedKeys.add(route.propertyKey);
     } else if (strictCodegen) {
-      throw new AponiaError(
-        "UNSAFE_CODE_GENERATION",
-        `Route "${route.method} ${route.path}" has no generated invoker and strict code generation is enabled.`,
-        {
-          controller: controller.name,
-          handler: String(route.propertyKey),
-          method: route.method,
-          path: route.path,
-        },
-      );
+      if (allowDecoratedFallback) {
+        // The fallback is explicit in the options, and the boot names the
+        // route it applies to: a route must never fall back to the decorated
+        // lowering silently under strict code generation.
+        logger?.log(
+          `Route "${route.method} ${route.path}" has no generated invoker; ` +
+            `falling back to the decorated lowering because allowDecoratedFallback is enabled.`,
+          "RoutesResolver",
+        );
+      } else {
+        throw new AponiaError(
+          "UNSAFE_CODE_GENERATION",
+          `Route "${route.method} ${route.path}" has no generated invoker and strict code generation is enabled.`,
+          {
+            controller: controller.name,
+            handler: String(route.propertyKey),
+            method: route.method,
+            path: route.path,
+          },
+        );
+      }
     }
     const mountPath = prefix === "" ? route.path : joinPaths(prefix, route.path);
     // A route whose `@Roles`/`@Permissions` metadata no guard reads would

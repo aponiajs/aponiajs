@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { AponiaError, createToken, Injectable, registerAsyncContextExit } from "@aponiajs/common";
-import { LifetimeScope, type Scoped } from "@aponiajs/compiler";
+import { LifetimeScope, type Scoped } from "@aponiajs/lifetimes";
 import type { RequestContext, RequestContextRegistration } from "@aponiajs/common";
 
 /** The token a boot locates the request-context registration through. */

@@ -49,7 +49,7 @@
   },
   "dependencies": {
     "@aponiajs/common": "workspace:*",
-    "@aponiajs/compiler": "workspace:*"
+    "@aponiajs/lifetimes": "workspace:*"
   },
   "devDependencies": {
     "@aponiajs/core": "workspace:*",

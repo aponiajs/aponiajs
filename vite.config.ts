@@ -26,6 +26,7 @@ export default defineConfig({
       "@aponiajs/http": new URL("./packages/http/src/index.ts", import.meta.url).pathname,
       "@aponiajs/idempotency": new URL("./packages/idempotency/src/index.ts", import.meta.url)
         .pathname,
+      "@aponiajs/lifetimes": new URL("./packages/lifetimes/src/index.ts", import.meta.url).pathname,
       "@aponiajs/mapped-types": new URL("./packages/mapped-types/src/index.ts", import.meta.url)
         .pathname,
       "@aponiajs/mcp": new URL("./packages/mcp/src/index.ts", import.meta.url).pathname,

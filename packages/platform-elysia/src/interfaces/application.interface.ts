@@ -42,6 +42,14 @@ export interface AponiaApplicationOptions {
   /** Refuses to boot when a compiled route has no generated invoker. */
   readonly strictCodegen?: boolean;
   /**
+   * Lets `strictCodegen` fall back to the decorated lowering for a route
+   * with no generated invoker, instead of failing the boot.
+   *
+   * The fallback is never silent: the boot logs one line per route that
+   * falls back, naming the route. The default is `false`.
+   */
+  readonly allowDecoratedFallback?: boolean;
+  /**
    * Enables O(1) static route fast-dispatch when eligible (default `true`).
    * Set to `false` to route every request through Elysia's native pipeline.
    */

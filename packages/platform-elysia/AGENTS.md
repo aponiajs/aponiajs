@@ -74,6 +74,9 @@ owns it.
 - `strictCodegen: true` refuses a compiled route without a generated invoker
   with `UNSAFE_CODE_GENERATION`. The framework default stays `false` for
   descriptor-less applications; an application opts in explicitly.
+  `allowDecoratedFallback: true` beside it falls back to the decorated
+  lowering for such a route instead of failing, and the boot logs one line
+  naming the route — the fallback is never silent.
 - `LazyModuleLoader` compiles a module graph after boot, runs provider-only
   lifecycle hooks, and returns a `LazyModuleRef` with `get` and idempotent
   `close`. It does not mount controllers or inherit the parent's private

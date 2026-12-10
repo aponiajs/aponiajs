@@ -78,14 +78,16 @@ export async function listPublishablePackages(
  * package directory. The names encode the publish order: the publish steps
  * glob the release-artifacts and canary-artifacts trees for tarballs, and
  * the shell sorts that glob lexicographically, so a package's dependencies
- * must sort before it. `@aponiajs/core` depends on `@aponiajs/compiler`, so
- * the compiler packs as `01a-compiler`, before `02-core`; `01-common` stays
+ * must sort before it. `@aponiajs/core`, `@aponiajs/queue`, and
+ * `@aponiajs/database` depend on `@aponiajs/lifetimes`, so lifetimes packs
+ * as `01c-lifetimes`, before `02-core`; `01-common` stays
  * first because every other package depends on it.
  */
 export const publishArtifactDirectories = Object.freeze({
   common: "01-common",
   compiler: "01a-compiler",
   client: "01b-client",
+  lifetimes: "01c-lifetimes",
   core: "02-core",
   "platform-elysia": "04-platform-elysia",
   schematics: "04a-schematics",

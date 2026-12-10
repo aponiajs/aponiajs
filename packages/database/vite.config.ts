@@ -4,7 +4,7 @@ export default defineConfig({
   test: {
     alias: {
       "@aponiajs/common": new URL("../common/src/index.ts", import.meta.url).pathname,
-      "@aponiajs/compiler": new URL("../compiler/src/index.ts", import.meta.url).pathname,
+      "@aponiajs/lifetimes": new URL("../lifetimes/src/index.ts", import.meta.url).pathname,
       "@aponiajs/core": new URL("../core/src/index.ts", import.meta.url).pathname,
       "@aponiajs/platform-elysia": new URL("../platform-elysia/src/index.ts", import.meta.url)
         .pathname,
@@ -21,7 +21,7 @@ export default defineConfig({
       },
     },
     deps: {
-      neverBundle: ["@aponiajs/common", "@aponiajs/compiler", "drizzle-orm"],
+      neverBundle: ["@aponiajs/common", "@aponiajs/lifetimes", "drizzle-orm"],
     },
   },
   lint: {

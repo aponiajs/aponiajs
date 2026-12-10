@@ -31,7 +31,7 @@ A registration MUST satisfy all of these to be recorded:
 2. Every name the copied text reads MUST resolve through the declaring file's own imports or exports — the one rule in `generation/source-imports.ts`. A name it cannot resolve declines the importing module with `DYNAMIC_OPTIONS_UNREADABLE`; it is never guessed.
 3. The generated source replays the call — `<ModuleClass>.<method>(<options>)` — placed in the importing module's `imports` array. The runtime lowers the returned `DynamicModule` exactly as it lowers one the decorators produced.
 4. `import.meta` in recorded options declines the module with `DYNAMIC_OPTIONS_UNREADABLE`: it resolves against the generated file's location, not the file that wrote it, so copying it would change its meaning whenever the two files sit in different directories.
-5. Async `imports` inside the recorded options are replayed as the module class references the application wrote, not as descriptor constants. Lowering them to descriptors is later work for the codegen track; the structured plan below is what that track reads instead.
+5. Async `imports` inside the recorded options are replayed as the module class references the application wrote, not as descriptor constants. The dependency-injection plan lowers them: a bare identifier becomes a module import, and a registration call becomes the nested plan for the binding it matches by exact source text, resolved through the recorded bindings; an entry that matches no binding declines the whole plan. An inline registration call bound to no `const` is not lowered [open] — the emitter still replays it verbatim.
 6. A closed set of ambient globals MAY be read without an import, because the runtime itself provides them and no file imports them: `Bun`, `process`, `console`, `URL`, `URLSearchParams`, `JSON`, `Math`, `Object`, `Array`, `String`, `Number`, `Boolean`, `BigInt`, `Symbol`, `Date`, `RegExp`, `Error`, `TypeError`, `RangeError`, `Map`, `Set`, `WeakMap`, `WeakSet`, `Promise`, `TextEncoder`, `TextDecoder`, `Response`, `Request`, `Headers`, `fetch`, `setTimeout`, `clearTimeout`, `setInterval`, `clearInterval`, `queueMicrotask`, `structuredClone`, `crypto`, `Buffer`, `performance`, `globalThis`, `Intl`, `Reflect`, `Proxy`. A name the owning file itself imports or exports is never treated as ambient — the file's binding wins. One documented limitation: a module-private binding that shadows one of these names is not detected.
 7. Every record this contract describes is frozen, in declaration order, and every decline carries a code — never a bare reason, and never silence.
 
@@ -70,6 +70,24 @@ The generated source form is what the runtime consumes: replaying the call retur
 | Async, `arm: "useFactory"`                   | The options provider is a factory over `async.inject` (each an `AnalyzedToken`, in order) calling `async.factory`. A factory that returns a Promise is awaited before the options are validated, exactly as `moduleOptionsProviders` does in `@aponiajs/common`. |
 | Async, `arm: "useClass"`                     | The container constructs `async.factoryClass` and asks it through its factory method (`create` by default) for the options; the class is itself a provider.                                                                                                      |
 | Async, `arm: "useExisting"`                  | The container asks the existing provider `async.existing` through the same factory method, and registers no second instance.                                                                                                                                     |
+
+Async `imports` lower in the plan as well: a bare identifier becomes a
+module import, and a registration call becomes the nested plan for the
+binding whose `registration.source` matches the call's exact text, resolved
+through the recorded bindings with cycles declined. An entry that matches no
+binding declines the whole plan. An inline registration call bound to no
+`const` is not lowered [open] — the emitter still replays it verbatim.
+
+### Security: options are replayed verbatim
+
+A descriptor copies `forRoot` option source text verbatim, including any
+secret literal present in the source — for example, a JWT secret written
+inline in the options object. The generated module replays that text, and
+the DI plan carries it as data, exactly as the descriptor does. Never put a
+real secret in `forRoot` options: read it from the environment or a secret
+store and pass the reference instead. The framework makes this no worse: no
+builder, adapter, or log line in this track writes option text into any new
+surface — the plan builder and the CLI adapter log nothing.
 
 ## Example
 

@@ -1,27 +1,21 @@
 # @aponiajs/compiler
 
-> Compiler-grade invariants for an AponiaJS application: scoped lifetimes, exclusive mutation, typestate, and linear consumption.
+> The build-time compiler for an AponiaJS application: dynamic-module DI plans and the generated-invoker contract (the former borrow/lifetime runtime moved to `@aponiajs/lifetimes` in 2.0.0-alpha.0, D-13, no alias).
 
 ## What this package exports
 
-- `LifetimeScope`, `Scoped`, `withLifetime`, `LifetimeScopeOptions`, `LifetimeHandleController`.
-- `RwCell`, `RwCellOptions`, `AsyncRwLock`, `AsyncRwLockOptions`, `AsyncLocalStorageBorrowContext`, `BorrowContext`, `BorrowToken`.
-- `createStateMachine`, `StateMachine`, `StateMachineDefinition`, `StateMachineOptions`, `StateName`, `EventName`, `NextState`.
-- `Owned`, `once`.
-- `provideSharedState`, `SharedStateService`, `SharedStateOptions`, `SharedStateRegistration`.
-- `DeepReadonly`, `BorrowMode`, `BorrowFailureReason`, `BorrowOptions`.
+- `buildDynamicModuleDiPlan`, `dynamicModuleFactoryMethod`, `DynamicModuleDiPlan`, `DynamicModuleDiPlanProvider`, `DynamicModuleDiPlanImport`, `DynamicModuleDiPlanResult`, `DynamicModuleRegistrationPlanInput`, `DynamicModuleImportResolver`.
+- `checkGeneratedInvokerContract`, `GENERATED_INVOKER_STAGE_ORDER`, `GeneratedInvokerContractFinding`, `GeneratedInvokerContractFindingCode`, `GeneratedInvokerStage`.
 
 ## Behavior a consumer can rely on
 
-- `Scoped<T>` is not `T`; `get()` checks its scope and `moveOut()` transfers and revokes.
-- `scope.guard(object)` revokes every trap after exit, binds methods and getters to the target, and preserves `instanceof`; it does not preserve identity.
-- `RwCell` fails fast with `BORROW_CONFLICT`; read views throw `READONLY_VIEW` on writes; a captured view throws `STALE_LIFETIME` after release.
-- `AsyncRwLock` queues FIFO, runs readers concurrently, detects self-reentrancy immediately, and rejects with `reason: "timeout"` or `"aborted"`.
-- `createStateMachine` keeps states and events literal; invalid chains are `tsc` errors and dynamic invalid transitions throw `INVALID_STATE_TRANSITION`.
-- `Owned` and `once` throw `CONSUMED_STATE` on reuse and implement `using` support.
+- A DI plan mirrors `moduleOptionsProviders` in `@aponiajs/common`: sync literal as a value provider, `useFactory` as one factory provider over `inject`, `useClass` as an options provider over the factory class plus a class provider for it, `useExisting` as an options provider over the existing provider with no second instance.
+- An async `imports` entry that is a bare identifier lowers to that module class; a registration call lowers to that registration's own plan through the caller's resolver. An entry no resolver can lower declines the whole plan rather than being dropped.
+- A plan replays source text verbatim, including any secret literal in `forRoot` options: never put real secrets in `forRoot` options, and never write a plan to a log or a diagnostic.
+- The generated-invoker stage order is `match`, `guard`, `decode`, `handler`, `serialize`, stated frozen in every generated invoker module. The contract checker proves the stated order and that no invoker reads `Reflect.getMetadata`; guard-before-decode and the other runtime rules are proven by booting generated invokers, not by reading their text.
 
 ## Documentation
 
 - [Package README](./README.md)
-- [Invariants guide](../../docs/build/invariants.md)
-- [Agent surface](../../docs/agent/README.md)
+- [Single-pass pipeline](../../docs/build/single-pass-pipeline.md)
+- [Dynamic module descriptors](../../docs/tooling/dynamic-module-descriptors.md)

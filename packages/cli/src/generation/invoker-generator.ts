@@ -6,6 +6,7 @@ import {
   descriptorModuleFileName,
   emitEmptyModuleDescriptorArtifact,
 } from "./descriptor-emitter.ts";
+import { buildDiPlans } from "./di-plan.ts";
 import { routeMapModuleFileName } from "./route-map.ts";
 import { writePendingFiles } from "./file-writer.ts";
 import { formatGeneratedSource } from "./generated-source-formatter.ts";
@@ -132,5 +133,10 @@ export async function generateInvokers(
     type: "content",
   });
   const result = await writePendingFiles(projectRoot, pending, options.dryRun);
-  return { ...result, declined: descriptors.declined, routeMapDeclined: routeMap.declined };
+  return {
+    ...result,
+    declined: descriptors.declined,
+    routeMapDeclined: routeMap.declined,
+    diPlans: buildDiPlans(analysis.dynamicModules),
+  };
 }

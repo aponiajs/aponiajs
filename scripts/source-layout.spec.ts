@@ -112,6 +112,11 @@ const packageLayouts: readonly PackageLayout[] = [
   {
     sourceRoot: "packages/compiler/src",
     files: ["index.ts"],
+    directories: ["di-plan", "interfaces", "invoker"],
+  },
+  {
+    sourceRoot: "packages/lifetimes/src",
+    files: ["index.ts"],
     directories: ["borrow", "interfaces", "lifetime", "shared", "typestate"],
   },
   {

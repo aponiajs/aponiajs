@@ -1,3 +1,4 @@
+import type { DynamicModuleDiPlan } from "@aponiajs/compiler";
 import type { DeclinedDescriptor } from "./descriptor-emitter.interface.ts";
 import type { DeclinedRouteMapController } from "./route-map.interface.ts";
 import type { SchematicChange } from "./schematic.interface.ts";
@@ -42,4 +43,11 @@ export interface GenerateInvokersResult {
    * map simply cannot name it until its source changes.
    */
   readonly routeMapDeclined: readonly DeclinedRouteMapController[];
+  /**
+   * The dependency-injection plans for the dynamic module registrations the
+   * build recorded, in binding order: each registration read as the providers
+   * it contributes and the modules it resolves against. A declined
+   * registration has no plan; its decline is already reported in `declined`.
+   */
+  readonly diPlans: readonly DynamicModuleDiPlan[];
 }

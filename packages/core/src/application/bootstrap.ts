@@ -7,16 +7,19 @@ import {
   Logger,
   NOOP_LOGGER,
   Reflector,
+  frameworkVersion,
   getControllerMetadata,
   getWebSocketServerProperties,
   notifySystemLogger,
   provideClass,
   provideValue,
+  selectInvokerArtifact,
   type CanActivate,
   type ClassToken,
   type LoggerService,
   type ModuleDefinition,
   type PipeType,
+  type RouteHandler,
   type Token,
 } from "@aponiajs/common";
 import { createContainer, type AponiaContainer } from "../injector/container.ts";
@@ -34,6 +37,7 @@ import {
 } from "../routing/static-dispatch.ts";
 import { createRouteExecutionRuntime, createRouteHandler } from "../routing/route-handler.ts";
 import { createSinglePassRouteHandler } from "../routing/single-pass-pipeline.ts";
+import { createGeneratedInvokerHandler } from "./generated-invoker-handler.ts";
 import {
   resolveApplicationPipe,
   resolveApplicationPipes,
@@ -764,6 +768,14 @@ export function createBootstrapFactory<TNative>(host: PlatformHost<TNative, unkn
     ]);
 
     const routes: MountedRoute[] = [];
+    // The generated invoker artifact is adopted once, before any controller
+    // mounts: a route the artifact does not cover falls back to the
+    // platform's own compilation, or fails the boot under `strictCodegen`.
+    // A stale artifact is refused here and costs a cold start, never a
+    // request. The map keys each mount to the generated binding that serves
+    // it, so the mount loop below needs no second lookup.
+    const invokerSelection = selectInvokerArtifact(options.invokers, frameworkVersion, logger);
+    const generatedInvokers = new Map<MountedRoute, RouteHandler>();
     const authorizationChecks: RouteAuthorizationInput[] = [];
     const diagnosticRoutes: AponiaRouteDiagnostics[] = [];
     const versionRoutes: VersionNegotiationRoute[] = [];
@@ -794,14 +806,34 @@ export function createBootstrapFactory<TNative>(host: PlatformHost<TNative, unkn
         const instance = requestScoped
           ? undefined
           : container.instantiateController(module, definition);
+        // A generated invoker closes over one controller instance, so a
+        // request-scoped controller mounts from the platform's own
+        // compilation instead — the strict check above already refused it
+        // under `strictCodegen`.
+        const controllerInvokers =
+          instance === undefined
+            ? undefined
+            : invokerSelection.invokers?.get(token)?.(instance as never);
 
         for (const route of compiled) {
-          if (options.strictCodegen === true) {
-            throw new AponiaError(
-              "UNSAFE_CODE_GENERATION",
-              `Route "${route.method} ${route.path}" has no generated invoker on the ${host.name} platform and strict code generation is enabled.`,
-              { module: module.id, controller: token.name, handler: String(route.propertyKey) },
-            );
+          const generated = controllerInvokers?.get(route.propertyKey);
+          if (options.strictCodegen === true && generated === undefined) {
+            if (options.allowDecoratedFallback === true) {
+              // The fallback is explicit in the options, and the boot names
+              // the route it applies to: a route must never fall back to the
+              // decorated lowering silently under strict code generation.
+              logger?.log(
+                `Route "${route.method} ${route.path}" has no generated invoker; ` +
+                  `falling back to the decorated lowering because allowDecoratedFallback is enabled.`,
+                "RoutesResolver",
+              );
+            } else {
+              throw new AponiaError(
+                "UNSAFE_CODE_GENERATION",
+                `Route "${route.method} ${route.path}" has no generated invoker on the ${host.name} platform and strict code generation is enabled.`,
+                { module: module.id, controller: token.name, handler: String(route.propertyKey) },
+              );
+            }
           }
           authorizationChecks.push({
             method: route.method,
@@ -816,48 +848,50 @@ export function createBootstrapFactory<TNative>(host: PlatformHost<TNative, unkn
               module: module.id,
               controller: token.name,
               route,
-              source: "compiled" as const,
+              source: generated === undefined ? ("compiled" as const) : ("generated" as const),
             }),
           );
-          routes.push(
-            Object.freeze({
-              route: Object.freeze({
-                ...route,
-                path: prefix === "" ? route.path : joinPaths(prefix, route.path),
-              }),
-              controller: token,
-              instance,
-              ...(requestScoped
-                ? {
-                    resolveInstance: (context: PlatformRouteContext) =>
-                      container.instantiateController(
-                        module,
-                        definition,
-                        container.httpRequestScope(context),
-                      ),
-                  }
-                : {}),
-              guards: Object.freeze([
-                ...globalGuards,
-                ...route.enhancers.guards.map((entry) =>
-                  httpEnhancerResolver.guard(container, module, entry),
-                ),
-              ]),
-              interceptors: Object.freeze([
-                ...globalInterceptors,
-                ...route.enhancers.interceptors.map((entry) =>
-                  httpEnhancerResolver.interceptor(container, module, entry),
-                ),
-              ]),
-              filters: Object.freeze([
-                ...route.enhancers.filters.map((entry) =>
-                  toKernelFilter(httpEnhancerResolver.filter(container, module, entry)),
-                ),
-                ...globalFilters,
-              ]),
-              pipes: Object.freeze(route.pipes.map((pipe) => resolvePipe(pipe, container))),
+          const mount = Object.freeze({
+            route: Object.freeze({
+              ...route,
+              path: prefix === "" ? route.path : joinPaths(prefix, route.path),
             }),
-          );
+            controller: token,
+            instance,
+            ...(requestScoped
+              ? {
+                  resolveInstance: (context: PlatformRouteContext) =>
+                    container.instantiateController(
+                      module,
+                      definition,
+                      container.httpRequestScope(context),
+                    ),
+                }
+              : {}),
+            guards: Object.freeze([
+              ...globalGuards,
+              ...route.enhancers.guards.map((entry) =>
+                httpEnhancerResolver.guard(container, module, entry),
+              ),
+            ]),
+            interceptors: Object.freeze([
+              ...globalInterceptors,
+              ...route.enhancers.interceptors.map((entry) =>
+                httpEnhancerResolver.interceptor(container, module, entry),
+              ),
+            ]),
+            filters: Object.freeze([
+              ...route.enhancers.filters.map((entry) =>
+                toKernelFilter(httpEnhancerResolver.filter(container, module, entry)),
+              ),
+              ...globalFilters,
+            ]),
+            pipes: Object.freeze(route.pipes.map((pipe) => resolvePipe(pipe, container))),
+          });
+          if (generated !== undefined) {
+            generatedInvokers.set(mount, generated);
+          }
+          routes.push(mount);
         }
       }
     }
@@ -912,10 +946,17 @@ export function createBootstrapFactory<TNative>(host: PlatformHost<TNative, unkn
       // The option flows through the platform factories untouched, so Hono,
       // H3, and Node honor it with no platform change; Elysia mounts through
       // its own compiler and ignores it until its adapter wires the pipeline.
+      // A route with a generated invoker runs the pipeline with that binding
+      // as the handler stage; without the pipeline, or without a binding,
+      // the route runs the platform's own compilation, and the binding only
+      // proves the route is covered for `strictCodegen`.
+      const generated = generatedInvokers.get(mount);
       const base =
-        options.singlePassPipeline === true
-          ? createSinglePassRouteHandler(mount, kernelOptions)
-          : createRouteHandler(mount, kernelOptions);
+        generated !== undefined && options.singlePassPipeline === true
+          ? createGeneratedInvokerHandler(mount, kernelOptions, generated)
+          : options.singlePassPipeline === true
+            ? createSinglePassRouteHandler(mount, kernelOptions)
+            : createRouteHandler(mount, kernelOptions);
       const handler =
         requestContext === undefined
           ? base

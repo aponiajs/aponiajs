@@ -1,6 +1,6 @@
 # Packages
 
-Use this catalog to select the packages an application needs and find their install commands. The workspace contains 41 publishable packages and 1 private facade (`aponiajs`). All 41 publishable packages ship together on npm under the `latest` tag (`1.0.0`). The changelog records unreleased workspace changes. [Changelog](../../CHANGELOG.md)
+Use this catalog to select the packages an application needs and find their install commands. The workspace contains 42 publishable packages and 1 private facade (`aponiajs`). All 42 publishable packages ship together on npm under the `latest` tag (`1.0.0`). The changelog records unreleased workspace changes. [Changelog](../../CHANGELOG.md)
 
 <a id="on-npm-today"></a>
 
@@ -11,7 +11,8 @@ Use the install column for the package you need. The CLI installs globally. `cre
 | Package                     | What it adds                                                                                                            | Install                                               |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | `@aponiajs/common`          | Decorators and contracts for modules, routes, dependency injection, and WebSockets                                      | `bun add @aponiajs/common`                            |
-| `@aponiajs/compiler`        | Scoped lifetimes, borrow views, typestate, and linear consumption                                                       | `bun add @aponiajs/compiler`                          |
+| `@aponiajs/compiler`        | Build-time compiler: dynamic-module DI plans and the generated-invoker contract                                         | `bun add @aponiajs/compiler`                          |
+| `@aponiajs/lifetimes`       | Scoped lifetimes, borrow views, typestate, and linear consumption                                                       | `bun add @aponiajs/lifetimes`                         |
 | `@aponiajs/client`          | Eden-style typed client from the generated route map, identical on Elysia, Hono, and H3                                 | `bun add @aponiajs/client`                            |
 | `@aponiajs/core`            | Module graph, provider visibility, container, and dependency scopes                                                     | `bun add @aponiajs/core`                              |
 | `@aponiajs/platform-elysia` | Default HTTP platform with Elysia routes, plugins, and WebSockets                                                       | `bun add @aponiajs/platform-elysia elysia@2.0.0-rc.4` |
@@ -97,7 +98,8 @@ holds nothing closable.
 | @aponiajs/view            | Yes                          | Yes                  | Global             | None                                                  |                                                                                                                                      |
 | @aponiajs/platform-elysia | Yes (`PluginModule`)         | Yes (`PluginModule`) | —                  | None                                                  | Native plugins register through `PluginModule.forRoot` / `forRootAsync` and `wrapElysiaPlugin`, which returns a full `AponiaPlugin`. |
 | @aponiajs/common          | —                            | —                    | —                  | —                                                     | Contracts only; no module registration.                                                                                              |
-| @aponiajs/compiler        | —                            | —                    | —                  | —                                                     | Lifetimes only; no module registration.                                                                                              |
+| @aponiajs/compiler        | —                            | —                    | —                  | —                                                     | Build-time compiler only; no module registration.                                                                                    |
+| @aponiajs/lifetimes       | —                            | —                    | —                  | —                                                     | Lifetimes only; no module registration.                                                                                              |
 | @aponiajs/client          | —                            | —                    | —                  | None                                                  | Typed client only; no module registration.                                                                                           |
 | @aponiajs/platform-h3     | —                            | —                    | —                  | —                                                     | Host binding only; no module registration.                                                                                           |
 | @aponiajs/platform-hono   | —                            | —                    | —                  | —                                                     | Host binding only; no module registration.                                                                                           |
@@ -167,7 +169,11 @@ Use a bounded cache for reusable application data with a time to live (TTL) and 
 
 ### `@aponiajs/compiler`
 
-Use lifetimes and explicit state transitions to constrain runtime use of shared resources. The package provides revocable scopes, deep readonly and exclusive borrow views, a first-in, first-out async reader-writer lock, immutable typestate machines, and linear consumption. `scope.guard` binds methods and getters to their target so that class instances with `#private` fields work during the lifetime. Access after revocation throws `STALE_LIFETIME`. Runtime borrow views cover plain objects and arrays. Readonly protection for `Map`, `Set`, `Date`, and class instances is type-level only. [Package README](../../packages/compiler/README.md) · [Safety invariants](../build/invariants.md)
+Use the build-time compiler to read a dynamic module registration as its DI plan and to check a generated invoker module against its contract. `buildDynamicModuleDiPlan` lowers a `forRoot` / `forRootAsync` registration to the providers `moduleOptionsProviders` contributes, with async `imports` lowered to module classes or nested plans. `checkGeneratedInvokerContract` proves the frozen stage order a generated module states and that no invoker reads `Reflect.getMetadata`. The package has no runtime dependency. [Package README](../../packages/compiler/README.md)
+
+### `@aponiajs/lifetimes`
+
+Use lifetimes and explicit state transitions to constrain runtime use of shared resources. The package provides revocable scopes, deep readonly and exclusive borrow views, a first-in, first-out async reader-writer lock, immutable typestate machines, and linear consumption. `scope.guard` binds methods and getters to their target so that class instances with `#private` fields work during the lifetime. Access after revocation throws `STALE_LIFETIME`. Runtime borrow views cover plain objects and arrays. Readonly protection for `Map`, `Set`, `Date`, and class instances is type-level only. This is the former `@aponiajs/compiler` runtime, renamed in 2.0.0-alpha.0 (D-13). [Package README](../../packages/lifetimes/README.md) · [Safety invariants](../build/invariants.md)
 
 ### `@aponiajs/client`
 

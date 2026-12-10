@@ -1,0 +1,64 @@
+{
+  "name": "@aponiajs/lifetimes",
+  "version": "1.0.3",
+  "description": "Scoped lifetimes, exclusive mutation views, typestate, and linear consumption for an AponiaJS application.",
+  "keywords": [
+    "aponia",
+    "aponiajs",
+    "borrow",
+    "bun",
+    "lifetime",
+    "lifetimes",
+    "typestate"
+  ],
+  "homepage": "https://github.com/aponiajs/aponiajs#readme",
+  "bugs": {
+    "url": "https://github.com/aponiajs/aponiajs/issues"
+  },
+  "license": "MIT",
+  "author": "AponiaJS contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aponiajs/aponiajs.git",
+    "directory": "packages/lifetimes"
+  },
+  "files": [
+    "dist",
+    "llms.txt"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "bunx --bun vp pack",
+    "dev": "bunx --bun vp pack --watch",
+    "test": "bun test",
+    "test:vite-plus": "vp test",
+    "check": "bunx --bun vp check",
+    "prepublishOnly": "bun run build"
+  },
+  "dependencies": {
+    "@aponiajs/common": "workspace:*"
+  },
+  "devDependencies": {
+    "@aponiajs/core": "workspace:*",
+    "@aponiajs/platform-elysia": "workspace:*",
+    "@aponiajs/platform-h3": "workspace:*",
+    "@aponiajs/platform-hono": "workspace:*",
+    "elysia": "2.0.0-rc.4",
+    "h3": "^2.0.8",
+    "hono": "^4.13.17"
+  },
+  "engines": {
+    "bun": ">=1.4.4"
+  }
+}

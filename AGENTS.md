@@ -25,7 +25,8 @@ Bun workspace. Framework packages live in `packages/`:
 | Package                     | Owns                                                                                  | Runtime dependencies                                                                             |
 | --------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `@aponiajs/common`          | Decorators, contracts, tokens, providers, errors, WebSockets                          | `reflect-metadata`, `@standard-schema/spec`, `semver`; `typebox` type-only                       |
-| `@aponiajs/compiler`        | Scoped lifetimes, borrow views, typestate, linear consumption                         | `common`                                                                                         |
+| `@aponiajs/compiler`        | Build-time compiler: DI plans, generated-invoker contract                             | — (no runtime dependency)                                                                        |
+| `@aponiajs/lifetimes`       | Scoped lifetimes, borrow views, typestate, linear consumption                         | `common`                                                                                         |
 | `@aponiajs/client`          | Eden-style typed client from a generated route map, identical on Elysia, Hono, and H3 | `common`                                                                                         |
 | `@aponiajs/core`            | Module graph, visibility rules, dependency injection                                  | `@aponiajs/common`                                                                               |
 | `@aponiajs/cache`           | Bounded application cache, TTL, pluggable store                                       | `common`                                                                                         |
@@ -36,8 +37,8 @@ Bun workspace. Framework packages live in `packages/`:
 | `@aponiajs/security`        | Security headers and signed double-submit CSRF                                        | `common`                                                                                         |
 | `@aponiajs/session`         | Signed session cookies, session service, bounded store                                | `common`                                                                                         |
 | `@aponiajs/auth`            | JWT authentication, guards, refresh rotation, revocation                              | `common`, `jose`                                                                                 |
-| `@aponiajs/queue`           | In-process job queue, retries, dead letters, outbox                                   | `common`, `compiler`                                                                             |
-| `@aponiajs/database`        | Drizzle boundary, repositories, SQL migrations                                        | `common`, `compiler`, `drizzle-orm`                                                              |
+| `@aponiajs/queue`           | In-process job queue, retries, dead letters, outbox                                   | `common`, `lifetimes`                                                                            |
+| `@aponiajs/database`        | Drizzle boundary, repositories, SQL migrations                                        | `common`, `lifetimes`, `drizzle-orm`                                                             |
 | `@aponiajs/microservices`   | Message patterns, CBOR client/server, optional broker adapters                        | `common`, `cborg`; optional broker SDK peers                                                     |
 | `@aponiajs/view`            | Blade views, components, props, slots, and shared data                                | `common`                                                                                         |
 | `@aponiajs/serverless`      | AWS Lambda and Web Fetch adapters for an application                                  | —                                                                                                |
@@ -110,7 +111,8 @@ being changed:
 | Guide                                                              | Covers                                                         |
 | ------------------------------------------------------------------ | -------------------------------------------------------------- |
 | [`packages/common`](./packages/common/AGENTS.md)                   | Decorators, descriptors, tokens, errors, logging               |
-| [`packages/compiler`](./packages/compiler/AGENTS.md)               | Scoped lifetimes, borrow views, typestate, linear consumption  |
+| [`packages/compiler`](./packages/compiler/AGENTS.md)               | Build-time compiler: DI plans, generated-invoker contract      |
+| [`packages/lifetimes`](./packages/lifetimes/AGENTS.md)             | Scoped lifetimes, borrow views, typestate, linear consumption  |
 | [`packages/core`](./packages/core/AGENTS.md)                       | Module graph, visibility, container                            |
 | [`packages/cache`](./packages/cache/AGENTS.md)                     | The bounded application-cache package                          |
 | [`packages/compression`](./packages/compression/AGENTS.md)         | The Brotli/gzip response-compression package                   |
@@ -217,8 +219,9 @@ Applications can hand-write descriptors instead (`defineModule`,
 ### Dependency direction
 
 `common` ← `core` ← `platform-elysia` / `platform-hono` / `platform-h3`,
-one-way; `compiler` also depends only on `common`, and `core` depends on
-`common` and `compiler`. Never add Elysia, HTTP, or Bun runtime APIs to
+one-way; `lifetimes` also depends only on `common`, and `core` depends on
+`common` and `lifetimes`. The build-time `compiler` package has no runtime
+dependency. Never add Elysia, HTTP, or Bun runtime APIs to
 `common`. Never import another package's private source path; cross-package
 imports use the package name, resolved through workspace links (Bun) and the
 aliases in the root `vite.config.ts` (Vite+). Each platform is standalone and
@@ -522,7 +525,9 @@ parameter and route pipes, response serialization (`@Serialize()`), request
 context, API versioning (`@Version()` with URI, header, and media-type
 negotiation), route deprecation headers
 (`@Deprecated()`), Server-Sent Events (`@Sse()`),
-opt-in strict code generation (`strictCodegen`), bearer JWT authentication with
+opt-in strict code generation (`strictCodegen`, on every platform, with the
+explicit `allowDecoratedFallback` opt-in for the decorated lowering), bearer
+JWT authentication with
 OIDC discovery, refresh-token rotation, and access-token revocation
 (`@aponiajs/auth`), health probes, lazy
 module loading (`LazyModuleLoader`),
@@ -536,8 +541,8 @@ names),
 `@aponiajs/compression`, `@aponiajs/queue` (in-process jobs and a bundled
 SQLite outbox),
 `@aponiajs/database` (Drizzle transactions, repositories, and SQL migrations),
-`@aponiajs/compiler` (scoped lifetimes, borrow views, typestate, and linear
-consumption), and message-pattern microservices (`@aponiajs/microservices`: the transport
+`@aponiajs/lifetimes` (scoped lifetimes, borrow views, typestate, and linear
+consumption), `@aponiajs/compiler` (the build-time compiler), and message-pattern microservices (`@aponiajs/microservices`: the transport
 contract, CBOR request/reply envelopes, a client and server runtime, an
 in-memory reference transport, adapter factories for NATS, MQTT, RabbitMQ,
 Kafka, Redis Streams, SQS, Pub/Sub, and Service Bus, and `@MessagePattern()` /

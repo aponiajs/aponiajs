@@ -600,6 +600,8 @@ export async function bootstrapAponiaApplication(
           resolveInstance,
           prefix,
           recordMatchedRoutes,
+          options.allowDecoratedFallback === true,
+          logger,
         );
         // The table grew by exactly the routes this controller mounted, which is
         // the slice the boot reports on `RoutesResolver` and the only observation
@@ -986,6 +988,8 @@ function registerControllerRoutes(
   instanceResolver?: (context: RouteContext) => unknown,
   prefix = "",
   recordMatchedRoutes = false,
+  allowDecoratedFallback = false,
+  logger?: LoggerService,
 ): ReadonlySet<string | symbol> | undefined {
   const compiledRoutes = controller.compiledRoutes;
   if (!compiledRoutes) {
@@ -1013,6 +1017,8 @@ function registerControllerRoutes(
     instanceResolver,
     prefix,
     recordMatchedRoutes,
+    allowDecoratedFallback,
+    logger,
   );
 }
 

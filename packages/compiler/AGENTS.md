@@ -5,67 +5,82 @@ specific to this package.
 
 ## What this package owns
 
-The runtime half of compiler-grade invariants: revocable lifetimes, exclusive
-mutation views, typestate, and linear consumption. It is runtime-neutral except
-for `node:async_hooks`, which is used only for borrow identity.
+The build-time compiler: the dependency-injection plan for a dynamic module
+registration, and the contract a generated route invoker must satisfy. It is
+pure TypeScript with no runtime dependency: it reads descriptor data and
+emitted source text, and it never runs an application, reads a request, or
+imports a platform.
 
-| Domain        | Owns                                                          |
-| ------------- | ------------------------------------------------------------- |
-| `lifetime/`   | `LifetimeScope`, `Scoped<T>`, `withLifetime`, `scope.guard`   |
-| `borrow/`     | `RwCell<T>`, `AsyncRwLock`, deep readonly and exclusive views |
-| `typestate/`  | `createStateMachine`, `Owned<T>`, `once`, and `using` support |
-| `shared/`     | `provideSharedState`, `SharedStateService`                    |
-| `interfaces/` | the lifetime, borrow, and typestate contracts                 |
+| Domain        | Owns                                                                                    |
+| ------------- | --------------------------------------------------------------------------------------- |
+| `di-plan/`    | `buildDynamicModuleDiPlan`: a registration read as its providers and lowered imports    |
+| `invoker/`    | `GENERATED_INVOKER_STAGE_ORDER` and `checkGeneratedInvokerContract` over emitted source |
+| `interfaces/` | the DI-plan contracts                                                                   |
 
 `src/index.ts` is the only public barrel. Type-only contracts live in
 `interfaces/<name>.interface.ts`.
 
+## The D-13 split (decided, 2.0.0-alpha.0, no alias)
+
+Before this split the package named `compiler` held a borrow/lifetime/
+typestate runtime and no compiler. D-13 breaks the name in `2.0.0-alpha.0`
+with no alias period, so the rename lands as a clean break:
+
+- The borrow/lifetime/typestate/shared runtime moved verbatim to
+  `@aponiajs/lifetimes`, with the same public API. `core`, `database`, and
+  `queue` import it from there now. External imports of the borrow API from
+  `@aponiajs/compiler` break — that is the point of the major — and the
+  `aponia upgrade` codemod rewrites them to `@aponiajs/lifetimes` (out of
+  scope for this track).
+- This package now holds the build-time compiler's own surfaces: the DI plan
+  (`di-plan/`) and the generated-invoker contract (`invoker/`).
+
+Why the engine did not move with it. The real compiler engine — one engine,
+three entry points (`aponia dev`, `aponia build`, `aponia check`) — lives in
+`packages/cli/src/compiler/compiler-engine.ts`, and its closure reaches the
+whole analysis (`check/safety-rules.ts` reads `generation/controller-routes.ts`
+and `generation/module-descriptors.ts`, which the descriptor track owns).
+Moving the engine here would mean moving that analysis too, in the same
+change that splits the package. That move is the follow-up, not this one:
+`scan/`, `descriptor/`, and `diagnostics/` are the engine's home when it
+moves, and the CLI keeps owning the engine until then — `aponia check` must
+keep working, and it does, through the CLI's engine, unchanged by this
+split. Do not move the engine in a drive-by change; move it whole, with its
+analysis and its tests, or not at all.
+
 ## Invariants
 
-- **A scoped handle is not its value.** `Scoped<T>` is not assignable to `T`;
-  `get()` checks the scope, `moveOut()` transfers and revokes. Never expose a
-  raw value through a handle.
-- **`scope.guard` binds methods to the target.** The `get` trap forwards with
-  `Reflect.get(target, property, target)` and wraps a function result as
-  `Reflect.apply(method, target, args)`, so getters, methods, `#private` fields,
-  and `WeakMap`-backed state work. Identity is not preserved and nested values
-  are not guarded; both are documented and tested. A non-configurable,
-  non-writable data property is returned unwrapped because the proxy invariant
-  requires its exact value; that one method stays callable after exit. The guard
-  accepts plain objects, not arrays or functions.
-- **A parent revokes its children.** `exit()` is idempotent, revokes every child,
-  and keeps the first reason. Tracking after exit throws `STALE_LIFETIME`.
-- **`RwCell` fails fast; `AsyncRwLock` queues.** Do not make `RwCell` wait on
-  ordinary contention. The async lock runs readers concurrently, makes writers
-  wait, and keeps later readers behind a queued writer so a writer cannot
-  starve. A nested conflicting acquisition fails immediately through the
-  `AsyncLocalStorage`-backed `BorrowContext`.
-- **A released view is stale.** Every captured proxy shares one revocation state;
-  reads and writes through a released view throw `STALE_LIFETIME`. A write
-  through a read view throws `READONLY_VIEW`. Views cover plain objects and
-  arrays; `Map`, `Set`, `Date`, and class instances are passed by reference and
-  are readonly at the type level only. Never describe them as runtime-guarded.
-- **A machine is immutable.** `transition()` returns a new machine; it never
-  mutates the one it was called on. Invalid chains are `tsc` errors. Dynamic
-  events, unknown hydrated states, and invalid definitions throw
-  `INVALID_STATE_TRANSITION` with the from-state, event, and allowed list where
-  they apply.
-- **Consumption is linear at runtime.** `Owned.consume()` and `once()` throw
-  `CONSUMED_STATE` on reuse. TypeScript has no linear types, so the runtime check
-  is the guarantee. `Owned` implements both dispose symbols.
-- **Failures are `AponiaError`.** Use one of `STALE_LIFETIME`,
-  `BORROW_CONFLICT`, `READONLY_VIEW`, `CONSUMED_STATE`, or
-  `INVALID_STATE_TRANSITION` from the closed union, with frozen details. The only
-  plain failure is a `TypeError` for a non-object passed to `scope.guard`.
-- **No HTTP or Elysia import.** Framework integrations belong to
-  `platform-core`, `core`, `queue`, `database`, and `idempotency`, which import
-  this package's public barrel.
-- **`node:async_hooks` stays scoped to identity.** Do not add a second runtime
-  edge; the package is otherwise pure TypeScript.
+- **A plan replays source text.** A DI plan copies `forRoot` option and
+  factory text verbatim, including any secret literal present in source.
+  Never put real secrets in `forRoot` options, and never write a plan — or
+  the option text inside it — to a log, a diagnostic, or any new surface.
+  This package logs nothing.
+- **A plan mirrors `moduleOptionsProviders`.** The providers a plan states
+  are the providers that function in `@aponiajs/common` contributes for the
+  same registration: sync literal as a value provider, `useFactory` as one
+  factory provider over `inject` (a Promise-returning factory is awaited
+  before validation), `useClass` as an options provider over the factory
+  class plus a class provider for it, `useExisting` as an options provider
+  over the existing provider with no second instance. Never reintroduce a
+  second async-options switch; if the runtime lowering changes, this plan
+  changes with it.
+- **An unlowerable import declines the plan.** An async `imports` entry the
+  resolver cannot lower returns no plan rather than a plan that drops the
+  import: a module that resolves against a module the generated code cannot
+  name would boot a different graph than the one the application declared.
+- **The invoker contract is checked, not claimed.** `checkGeneratedInvokerContract`
+  proves only what emitted source text can prove: the frozen stage order and
+  no `Reflect.getMetadata` in the hot path. Guard-before-decode, the
+  `interceptBefore` short-circuit, and the synchronous return are proven by
+  booting generated invokers, never by reading their text.
+- **No runtime dependency.** This package imports nothing at runtime. Do not
+  add a platform, container, or `ts-morph` edge: the engine that parses
+  source stays in the CLI until the follow-up move.
 
 ## Tests
 
 `src/**/*.spec.ts` under Bun, `test/*.conformance.ts` under Vite+. Unit cases
-cover success, failure, reuse, release, timeout, abort, and hydration. Integration
-cases boot Elysia, Hono, and H3 through `application.handle` and prove each
-request's scope is independent and revoked at the response boundary.
+cover every registration form (sync empty/literal/function, async
+`useFactory`/`useClass`/`useExisting`, a Promise-returning factory, a
+registration-call import lowered recursively, and every decline), the
+invoker stage order, and the contract findings.

@@ -117,7 +117,7 @@ test("formats a finding as a rustc-style diagnostic", () => {
     column: 5,
     length: 16,
     snippet: "    this.count += 1;",
-    help: 'guard "count" with RwCell or SharedStateService from @aponiajs/compiler, or move the state into a request-scoped provider.',
+    help: 'guard "count" with RwCell or SharedStateService from @aponiajs/lifetimes, or move the state into a request-scoped provider.',
   });
 
   expect(formatted).toBe(
@@ -128,7 +128,7 @@ test("formats a finding as a rustc-style diagnostic", () => {
       "8 |     this.count += 1;",
       "  |     ^^^^^^^^^^^^^^^^",
       "  |",
-      '  = help: guard "count" with RwCell or SharedStateService from @aponiajs/compiler, or move the state into a request-scoped provider.',
+      '  = help: guard "count" with RwCell or SharedStateService from @aponiajs/lifetimes, or move the state into a request-scoped provider.',
     ].join("\n"),
   );
 });
