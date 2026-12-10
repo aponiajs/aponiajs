@@ -16,7 +16,7 @@ on it.
 | Domain              | Owns                                                                                                  |
 | ------------------- | ----------------------------------------------------------------------------------------------------- |
 | `openapi.module.ts` | `OpenApiModule.forRoot`, `OpenApiModuleOptions`, and the `DynamicModule` one registration lowers into |
-| `document/`         | the lifecycle hook and document builder the registration mounts, plus the configuration guard          |
+| `document/`         | the lifecycle hook and document builder the registration mounts, plus the configuration guard         |
 | `interfaces/`       | the module and document contracts                                                                     |
 
 `src/index.ts` is the only public barrel. Type-only contracts live in

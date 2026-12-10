@@ -35,17 +35,28 @@ async function fixtureRoot(names: readonly string[], breakPackage?: string): Pro
 
 describe("packCommand", () => {
   test("packs one package with bun pm pack --dry-run", () => {
-    expect(packCommand({ directory: "core" })).toEqual([
+    expect(packCommand("/workspace", { directory: "core" })).toEqual([
       "pm",
       "pack",
       "--cwd",
-      join("packages", "core"),
+      join("/workspace", "packages", "core"),
       "--dry-run",
     ]);
   });
 });
 
 describe("packPackages", () => {
+  test("packs every publishable package with the default runner", async () => {
+    const root = await fixtureRoot(["alpha", "beta"]);
+    try {
+      const result = await packPackages({ root });
+      expect(result.packed).toEqual(["probe-alpha", "probe-beta"]);
+      expect(result.failures).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   test("packs every publishable package and skips the private one", async () => {
     const root = await fixtureRoot(["alpha", "beta"]);
     await mkdir(join(root, "packages", "facade"), { recursive: true });
@@ -65,8 +76,8 @@ describe("packPackages", () => {
       expect(result.packed).toEqual(["probe-alpha", "probe-beta"]);
       expect(result.failures).toEqual([]);
       expect(seen.map((args) => args.at(3))).toEqual([
-        join("packages", "alpha"),
-        join("packages", "beta"),
+        join(root, "packages", "alpha"),
+        join(root, "packages", "beta"),
       ]);
     } finally {
       await rm(root, { recursive: true, force: true });
@@ -111,6 +122,20 @@ describe("runPackEntry", () => {
       });
       expect(result.packed).toEqual(["probe-alpha"]);
       expect(result.failures.map((failure) => failure.packageName)).toEqual(["probe-beta"]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("reports the packed count when nothing fails", async () => {
+    const root = await fixtureRoot(["alpha"]);
+    try {
+      const result = await runPackEntry({
+        root,
+        run: async () => ({ exitCode: 0, stdout: "packed", stderr: "" }),
+      });
+      expect(result.packed).toEqual(["probe-alpha"]);
+      expect(result.failures).toEqual([]);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
