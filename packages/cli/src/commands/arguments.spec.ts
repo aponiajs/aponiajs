@@ -53,6 +53,18 @@ test("parses the upgrade alias into the generate command it shares", () => {
   expect(command).toMatchObject({ command: "generate", schematic: "upgrade" });
 });
 
+test("parses the upgrade target version", () => {
+  const command = parseArguments(["upgrade", "--to", "2"]);
+
+  expect(command).toMatchObject({ command: "generate", schematic: "upgrade", to: "2" });
+});
+
+test("parses the upgrade target version through the generate alias", () => {
+  const command = parseArguments(["g", "upgrade", "--to", "2", "--dry-run"]);
+
+  expect(command).toMatchObject({ command: "generate", schematic: "upgrade", to: "2", dryRun: true });
+});
+
 test("refuses each command shape the parser cannot accept", () => {
   const cases: readonly [readonly string[], string][] = [
     [["build", "--all", "app"], 'Option "--all" cannot be combined with a project name.'],

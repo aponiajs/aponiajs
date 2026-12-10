@@ -61,7 +61,7 @@ On a prerelease branch, run its matching command to advance the counter. To prom
 bun run version:alpha    # 1.0.0-alpha.N -> 1.0.0-alpha.N+1
 bun run version:beta     # 1.0.0-alpha.N -> 1.0.0-beta.0
 bun run version:rc       # 1.0.0-beta.N  -> 1.0.0-rc.0
-bun run version:promote  # 1.0.0-rc.N    -> 1.0.0
+bun run version:patch    # 1.0.0-rc.N    -> 1.0.0
 ```
 
 To open a prerelease line on another increment, run `bun run version:bump -- --release preminor --preid alpha --yes`. The version commands update the workspace manifests, synchronize the internal version references used when packing, refresh `bun.lock`, and verify the result. Commit their output with the change. CI alone stamps canary versions with `bun run release:canary`.

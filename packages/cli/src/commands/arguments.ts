@@ -257,6 +257,7 @@ function parseGenerateCommand(arguments_: readonly string[]): GenerateCommandOpt
     "spec-file-suffix",
     "strict",
     "tag",
+    "to",
     "type",
   ]);
 
@@ -287,6 +288,7 @@ function parseGenerateCommand(arguments_: readonly string[]): GenerateCommandOpt
     collection: readStringOption(parsed, "collection"),
     interactive: readBooleanOption(parsed, "interactive", true),
     tag: readStringOption(parsed, "tag"),
+    to: readStringOption(parsed, "to"),
   };
 }
 

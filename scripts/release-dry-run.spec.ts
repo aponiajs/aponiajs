@@ -1,88 +1,157 @@
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
+import { packCommand, packPackages } from "./pack.ts";
 
 /**
- * `release:dry-run` packs every publishable workspace and must fail when any one
- * of them fails. The script is the shell loop the root manifest states, so the
- * guard reads that exact command and runs it against a fixture workspace: a
- * temporary root with one minimal package per name the command packs, and one
- * package whose manifest cannot be parsed when a case needs a failure.
+ * `release:dry-run` is `bun run scripts/pack.ts`: one script that dry-run
+ * packs every publishable workspace package, from the single package list
+ * `scripts/packages.ts` owns. The cases below drive `packPackages`
+ * directly with a stub runner — which is what the coverage lane records —
+ * and keep a subprocess case only for what the process itself proves: the
+ * exit code and the output that reaches the terminal.
  */
 const repositoryRoot = resolve(import.meta.dir, "..");
-const manifest = (await Bun.file(join(repositoryRoot, "package.json")).json()) as {
-  readonly scripts: Readonly<Record<string, string>>;
-};
-const script = manifest.scripts["release:dry-run"] ?? "";
-const packages = script
-  .replace(/^.*for package in /, "")
-  .replace(/; do[\s\S]*$/, "")
-  .trim()
-  .split(/\s+/);
 
 interface DryRunResult {
   readonly exitCode: number;
   readonly output: string;
 }
 
-async function runDryRun(breakPackage: string | undefined): Promise<DryRunResult> {
+async function fixtureRoot(names: readonly string[], breakPackage?: string): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "aponia-release-dry-run-"));
-  try {
-    for (const name of packages) {
-      await mkdir(join(root, "packages", name), { recursive: true });
-      await Bun.write(
-        join(root, "packages", name, "package.json"),
-        name === breakPackage
-          ? "{not json"
-          : `${JSON.stringify({ name: `probe-${name}`, version: "1.0.0" })}\n`,
-      );
-    }
+  for (const name of names) {
+    await mkdir(join(root, "packages", name), { recursive: true });
     await Bun.write(
-      join(root, "package.json"),
-      `${JSON.stringify(
-        { name: "probe", private: true, scripts: { "release:dry-run": script } },
-        undefined,
-        2,
-      )}\n`,
+      join(root, "packages", name, "package.json"),
+      name === breakPackage
+        ? `${JSON.stringify({ name: `probe-${name}` })}\n`
+        : `${JSON.stringify({ name: `probe-${name}`, version: "1.0.0" })}\n`,
     );
-
-    const child = Bun.spawn(["bun", "run", "release:dry-run"], {
-      cwd: root,
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    const [exitCode, stdout, stderr] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
-    return { exitCode, output: `${stdout}\n${stderr}` };
-  } finally {
-    await rm(root, { recursive: true, force: true });
   }
+  return root;
 }
 
-test("release:dry-run succeeds when every package packs", async () => {
-  const result = await runDryRun(undefined);
-
-  expect(result.exitCode).toBe(0);
-  expect(result.output).toContain(`probe-${packages.at(-1)}`);
+describe("packCommand", () => {
+  test("packs one package with bun pm pack --dry-run", () => {
+    expect(packCommand({ directory: "core" })).toEqual([
+      "pm",
+      "pack",
+      "--cwd",
+      join("packages", "core"),
+      "--dry-run",
+    ]);
+  });
 });
 
-test("release:dry-run fails when a package fails, and keeps packing the rest", async () => {
-  const failingPackage = "platform-hono";
-  const result = await runDryRun(failingPackage);
+describe("packPackages", () => {
+  test("packs every publishable package and skips the private one", async () => {
+    const root = await fixtureRoot(["alpha", "beta"]);
+    await mkdir(join(root, "packages", "facade"), { recursive: true });
+    await Bun.write(
+      join(root, "packages", "facade", "package.json"),
+      `${JSON.stringify({ name: "probe-facade", version: "1.0.0", private: true })}\n`,
+    );
+    try {
+      const seen: string[][] = [];
+      const result = await packPackages({
+        root,
+        run: async (args) => {
+          seen.push([...args]);
+          return { exitCode: 0, stdout: "packed", stderr: "" };
+        },
+      });
+      expect(result.packed).toEqual(["probe-alpha", "probe-beta"]);
+      expect(result.failures).toEqual([]);
+      expect(seen.map((args) => args.at(3))).toEqual([
+        join("packages", "alpha"),
+        join("packages", "beta"),
+      ]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 
-  expect(result.exitCode).not.toBe(0);
-  expect(result.output).toContain(`packages/${failingPackage}`);
-  // A failure in the middle must not stop the loop: the last package still packs.
-  expect(result.output).toContain(`probe-${packages.at(-1)}`);
+  test("keeps packing after a failure and reports every failure", async () => {
+    const root = await fixtureRoot(["alpha", "beta", "gamma"]);
+    try {
+      const result = await packPackages({
+        root,
+        run: async (args) => {
+          const directory = args.at(3) ?? "";
+          if (directory.endsWith("beta")) {
+            return { exitCode: 1, stdout: "", stderr: "pack failed" };
+          }
+          return { exitCode: 0, stdout: "packed", stderr: "" };
+        },
+      });
+      expect(result.packed).toEqual(["probe-alpha", "probe-gamma"]);
+      expect(result.failures.map((failure) => failure.packageName)).toEqual(["probe-beta"]);
+      expect(result.failures[0]?.output).toBe("pack failed");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });
 
-test("release:dry-run fails when the last package fails", async () => {
-  const result = await runDryRun(packages.at(-1));
+describe("release:dry-run subprocess", () => {
+  async function runDryRun(breakPackage: string | undefined): Promise<DryRunResult> {
+    const root = await fixtureRoot(["alpha", "beta", "gamma"], breakPackage);
+    try {
+      await mkdir(join(root, "scripts"), { recursive: true });
+      await copyFile(join(repositoryRoot, "scripts", "pack.ts"), join(root, "scripts", "pack.ts"));
+      await copyFile(
+        join(repositoryRoot, "scripts", "packages.ts"),
+        join(root, "scripts", "packages.ts"),
+      );
+      await Bun.write(
+        join(root, "package.json"),
+        `${JSON.stringify(
+          { name: "probe", private: true, scripts: { "release:dry-run": "bun run scripts/pack.ts" } },
+          undefined,
+          2,
+        )}\n`,
+      );
 
-  expect(result.exitCode).not.toBe(0);
-  expect(result.output).toContain(`packages/${packages.at(-1)}`);
+      const child = Bun.spawn(["bun", "run", "release:dry-run"], {
+        cwd: root,
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      const [exitCode, stdout, stderr] = await Promise.all([
+        child.exited,
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+      ]);
+      return { exitCode, output: `${stdout}\n${stderr}` };
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }
+
+  test("succeeds when every package packs", async () => {
+    const result = await runDryRun(undefined);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.output).toContain("probe-gamma");
+    expect(result.output).toContain("3 package(s) packed.");
+  });
+
+  test("fails when a package fails, and keeps packing the rest", async () => {
+    const result = await runDryRun("beta");
+
+    expect(result.exitCode).not.toBe(0);
+    expect(result.output).toContain("probe-beta");
+    // A failure in the middle must not stop the loop: the last package still packs.
+    expect(result.output).toContain("probe-gamma");
+    expect(result.output).toContain("1 package(s) failed to pack.");
+  });
+
+  test("fails when the last package fails", async () => {
+    const result = await runDryRun("gamma");
+
+    expect(result.exitCode).not.toBe(0);
+    expect(result.output).toContain("probe-gamma");
+  });
 });

@@ -63,7 +63,6 @@
     "version:alpha": "bun run version:bump -- --release prerelease --preid alpha --yes",
     "version:beta": "bun run version:bump -- --release prerelease --preid beta --yes",
     "version:rc": "bun run version:bump -- --release prerelease --preid rc --yes",
-    "version:promote": "bun run version:bump -- --release patch --yes",
     "version:sync": "bun scripts/sync-version-references.ts && bun install --lockfile-only && bun run release:verify",
     "version:elysia": "bun scripts/update-elysia-version.ts",
     "release:verify": "bun scripts/verify-release.ts",
@@ -73,7 +72,7 @@
     "release:sbom": "bun run scripts/sbom.ts",
     "prepare": "bunx --bun vp config",
     "version:bump": "bumpp package.json packages/aponiajs/package.json packages/auth/package.json packages/cache/package.json packages/cli/package.json packages/client/package.json packages/common/package.json packages/compiler/package.json packages/compression/package.json packages/config/package.json packages/core/package.json packages/cors/package.json packages/cqrs/package.json packages/create-aponia/package.json packages/cron/package.json packages/database/package.json packages/devtools/package.json packages/events/package.json packages/graphql/package.json packages/http/package.json packages/idempotency/package.json packages/lifetimes/package.json packages/mapped-types/package.json packages/mcp/package.json packages/metrics/package.json packages/microservices/package.json packages/nitro/package.json packages/opentelemetry/package.json packages/serverless/package.json packages/openapi/package.json packages/platform-elysia/package.json packages/platform-h3/package.json packages/platform-hono/package.json packages/platform-node/package.json packages/queue/package.json packages/rate-limit/package.json packages/redis/package.json packages/security/package.json packages/schematics/package.json packages/serve-static/package.json packages/session/package.json packages/terminus/package.json packages/view/package.json packages/testing/package.json --all --no-commit --no-tag --no-push --execute \"bun run version:sync\"",
-    "release:dry-run": "status=0; for package in auth cache compression config cqrs events http idempotency common compiler core lifetimes platform-elysia platform-h3 platform-hono platform-node queue schematics cli client create-aponia devtools cron database cors graphql mapped-types mcp metrics microservices opentelemetry serverless nitro testing openapi rate-limit redis security serve-static session terminus view; do bun pm pack --cwd packages/$package --dry-run || status=1; done; exit $status",
+    "release:dry-run": "bun run scripts/pack.ts",
     "verify:packaging": "bun run scripts/verify-packaging.ts"
   },
   "devDependencies": {

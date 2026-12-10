@@ -25,6 +25,8 @@ import { generateLibrary, generatePlugin } from "./workspace-generators.ts";
 import { generateMcpFeature } from "./mcp-generator.ts";
 import { generateProject } from "./project-generator.ts";
 import { upgradeAponiaPackages } from "./upgrade-generator.ts";
+import { renderManualSteps } from "../upgrade/manual-steps.ts";
+import { runV2Codemod } from "../upgrade/v2-codemod.ts";
 import {
   applySchematicSchema,
   findSchematic,
@@ -55,7 +57,29 @@ export async function generateSchematic(
   const projectRoot = resolve(options.cwd ?? process.cwd());
 
   if (options.schematic === "upgrade") {
-    return upgradeAponiaPackages(projectRoot, options);
+    const upgraded = await upgradeAponiaPackages(projectRoot, options);
+    if (options.to === undefined) {
+      return upgraded;
+    }
+    if (options.to !== "2") {
+      throw new Error(`Option "--to" must be "2"; received "${options.to}".`);
+    }
+    const codemod = await runV2Codemod(projectRoot, { dryRun: options.dryRun });
+    // The bump and the codemod both rewrite package.json; one UPDATE line
+    // per path is what the change report prints.
+    const seen = new Set<string>();
+    const changes = [...upgraded.changes, ...codemod.changes].filter((change) => {
+      if (seen.has(change.path)) {
+        return false;
+      }
+      seen.add(change.path);
+      return true;
+    });
+    return {
+      changes,
+      dryRun: upgraded.dryRun,
+      notes: [renderManualSteps()],
+    };
   }
 
   const loaded =

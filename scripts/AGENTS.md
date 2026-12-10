@@ -9,6 +9,7 @@ and documentation guards that CI enforces.
 | `update-elysia-version.ts`       | Synchronize the pinned Elysia version across manifests, templates, and docs |
 | `release-branch.ts`              | The enforced mapping from persistent release branches to primary tags       |
 | `packages.ts`                    | The single source of truth for the workspace package list and publish order |
+| `pack.ts`                        | The single pack script behind `release:dry-run`: dry-run packs every publishable package from that list |
 | `verify-packaging.ts`            | publint and attw over every publishable package's packed tarball            |
 | `verify-release.ts`              | The release gate: synchronized version, valid SemVer, allowed tag           |
 | `sync-version-references.ts`     | Version references in the Bun lockfile                                      |

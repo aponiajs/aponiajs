@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -9,6 +9,7 @@ import {
   resetConfigurationWarnings,
   resolveBuilder,
 } from "./cli-configuration.ts";
+import { generateSchematic } from "./schematic-generator.ts";
 import { upgradeAponiaPackages } from "./upgrade-generator.ts";
 
 const temporaryDirectories: string[] = [];
@@ -126,5 +127,48 @@ describe("the upgrade generator", () => {
     } finally {
       failure.mockRestore();
     }
+  });
+
+  test("runs the v2 codemods after the bump with --to 2, and refuses other targets", async () => {
+    const root = await project();
+    await mkdir(join(root, "src"), { recursive: true });
+    await Bun.write(
+      join(root, "src", "app.module.ts"),
+      `import { LifetimeScope } from "@aponiajs/compiler";\nconst m = CacheModule.register({});\n`,
+    );
+    await Bun.write(
+      join(root, "package.json"),
+      JSON.stringify({
+        name: "sample",
+        dependencies: { "@aponiajs/common": "0.0.1" },
+        scripts: { "version:promote": "bun run version:bump" },
+      }),
+    );
+    const options = {
+      command: "generate" as const,
+      schematic: "upgrade" as const,
+      dryRun: false,
+      skipImport: false,
+      crud: false,
+      type: "rest" as const,
+      cwd: root,
+      skipInstall: true,
+      to: "2",
+    };
+
+    const result = await generateSchematic(options);
+
+    expect(result.changes.map((change) => change.path).sort()).toEqual([
+      "package.json",
+      "src/app.module.ts",
+    ]);
+    expect(result.notes?.join("\n")).toContain("Manual steps");
+    expect(await Bun.file(join(root, "src", "app.module.ts")).text()).toContain(
+      "CacheModule.forRoot",
+    );
+    expect(await Bun.file(join(root, "package.json")).text()).toContain("version:patch");
+    expect(generateSchematic({ ...options, to: "3" })).rejects.toThrow(
+      'Option "--to" must be "2"',
+    );
   });
 });

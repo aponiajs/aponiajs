@@ -8,6 +8,7 @@ Use this section when moving an AponiaJS application into service, planning a fr
 | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
 | Choose a listening server or a hosted handler. Configure probes, shutdown, and shared stores before sending traffic. | [Deploying an application](./deployment.md) |
 | Prepare a version bump, promote a release, or recover a failed npm publication.                                      | [Releasing npm packages](./releasing.md)    |
+| Migrate an application from v1 to v2, or check whether v2.0.0 is ready to cut.                                       | [Migrating to v2](./migrating-to-v2.md) · [v2.0.0 cut checklist](./v2-cut-checklist.md) |
 | Give an agent the project rules, verify a framework capability, or review the evidence for a change.                 | [Working with AI agents](./ai-agents.md)    |
 
 ## Start here
