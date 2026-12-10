@@ -1,4 +1,4 @@
-import { cp, mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { AponiaRootModule, LoggerService } from "@aponiajs/common";
 import { generateInvokers } from "../packages/cli/src/index.ts";
@@ -19,6 +19,12 @@ import { AponiaFactory as NodeAponiaFactory } from "../packages/platform-node/sr
  * and artifact are booted together. A target that cannot be prepared — the
  * test fixture, which is not an example directory — boots strictly without
  * invokers instead, so the refusal is reported as the mechanism working.
+ * An example with no HTTP route at all — no controller method carries an HTTP
+ * method decorator — likewise boots strictly without invokers: there is no
+ * route an invoker could cover, so the example passes vacuously. That skip is
+ * fail-closed: the strict boot refuses any real HTTP route that has no
+ * invoker, so a decorator the scan missed can only fail the check, never
+ * pass it falsely.
  * The check first boots the same module *without* strict mode, so a failure
  * there is reported as a plain boot failure instead of being mistaken for
  * a codegen refusal.
@@ -81,9 +87,7 @@ async function loadExampleModule(modulePath: string): Promise<AponiaRootModule> 
  * options: every platform takes the same `invokers` shape through the
  * shared application options.
  */
-type GeneratedInvokers = NonNullable<
-  Parameters<typeof AponiaFactory.create>[1]
->["invokers"];
+type GeneratedInvokers = NonNullable<Parameters<typeof AponiaFactory.create>[1]>["invokers"];
 
 /** A strict boot prepared from generated invokers, with its cleanup. */
 interface PreparedStrictBoot {
@@ -91,6 +95,54 @@ interface PreparedStrictBoot {
   readonly invokers: GeneratedInvokers;
   /** Removes the temporary copy the invokers were generated from. */
   readonly cleanup: () => Promise<void>;
+}
+
+/**
+ * The example name a module path names, or `undefined` when the path is not
+ * an example's `app.module.ts` — the test fixture.
+ */
+function exampleNameFromModulePath(modulePath: string): string | undefined {
+  const match = /examples\/([^/]+)\/src\/app\.module\.ts$/.exec(modulePath);
+  return match?.[1];
+}
+
+/**
+ * The HTTP method decorators: the eight `createRouteDecorator` factories in
+ * `packages/common/src/decorators/decorators.ts`. A use names the decorator
+ * followed by its argument list.
+ */
+const httpRouteDecoratorPattern = /@(?:Get|Post|Put|Patch|Delete|Head|Options|All)\s*\(/;
+
+/** The sources generation reads: TypeScript files other than generated modules and specs. */
+function isScannedSource(entry: string): boolean {
+  return entry.endsWith(".ts") && !entry.endsWith(".generated.ts") && !entry.endsWith(".spec.ts");
+}
+
+/**
+ * Whether one example's `src/` carries an HTTP route.
+ *
+ * The scan reads the same files generation runs over, so a file generation
+ * never sees cannot keep an example out of the vacuous path. A match only
+ * decides that generation runs; a decorator the scan misses is still caught
+ * by the strict boot, which refuses the route without an invoker.
+ */
+export async function exampleHasHttpRoutes(exampleName: string): Promise<boolean> {
+  const sourceRoot = join(import.meta.dir, "..", "examples", exampleName, "src");
+  const pending: string[] = [sourceRoot];
+  while (pending.length > 0) {
+    const directory = pending.pop() as string;
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        pending.push(path);
+      } else if (isScannedSource(entry.name)) {
+        if (httpRouteDecoratorPattern.test(await readFile(path, "utf8"))) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
 }
 
 /**
@@ -106,13 +158,20 @@ interface PreparedStrictBoot {
  * declines a declaration or fails, so the decline is reported instead of
  * being masked by a boot refusal.
  */
-async function prepareStrictBoot(
+/**
+ * Copies one example beside the workspace, generates its invokers, and loads
+ * the copy's module beside the generated artifact.
+ *
+ * Exported for the spec: the decline and load-failure paths below are the
+ * checker's own failure modes, and only a direct call can exercise them — no
+ * example that passes the check declines generation.
+ */
+export async function prepareStrictBoot(
   name: string,
   modulePath: string,
   loadFromCopy: (directory: string) => Promise<AponiaRootModule>,
 ): Promise<PreparedStrictBoot | undefined> {
-  const match = /examples\/([^/]+)\/src\/app\.module\.ts$/.exec(modulePath);
-  const exampleName = match?.[1];
+  const exampleName = exampleNameFromModulePath(modulePath);
   if (exampleName === undefined) {
     return undefined;
   }
@@ -136,9 +195,7 @@ async function prepareStrictBoot(
     if (result.declined.length > 0 || result.routeMapDeclined.length > 0) {
       const declines = [
         ...result.declined.map((decline) => `${decline.module}: ${decline.reason}`),
-        ...result.routeMapDeclined.map(
-          (decline) => `${decline.controller}: ${decline.reason}`,
-        ),
+        ...result.routeMapDeclined.map((decline) => `${decline.controller}: ${decline.reason}`),
       ];
       throw new Error(
         `${name}: generateInvokers declined ${declines.length} declaration(s): ${declines.join("; ")}`,
@@ -165,7 +222,7 @@ function withCleanup(
   cleanup: () => Promise<void>,
 ): BootableApplication {
   return Object.freeze({
-    handle: (request) => application.handle(request),
+    handle: (request: Request) => application.handle(request),
     close: async () => {
       try {
         await application.close();
@@ -179,7 +236,8 @@ function withCleanup(
 /**
  * Boots one example strictly: with generated invokers when they can be
  * prepared, without them when the target is not an example directory (the
- * test fixture), so the refusal is reported as today.
+ * test fixture), so the refusal is reported as today — and without them
+ * when the example has no HTTP route at all, so it passes vacuously.
  */
 async function strictBoot(
   name: string,
@@ -191,6 +249,13 @@ async function strictBoot(
     invokers: GeneratedInvokers | undefined,
   ) => Promise<BootableApplication>,
 ): Promise<BootableApplication> {
+  const exampleName = exampleNameFromModulePath(modulePath);
+  if (exampleName !== undefined && !(await exampleHasHttpRoutes(exampleName))) {
+    // No HTTP route exists for an invoker to cover, so there is nothing to
+    // generate. The strict boot still refuses any route the scan missed:
+    // a route without an invoker fails the boot rather than passing it.
+    return create(await loadOriginal(), undefined);
+  }
   const prepared = await prepareStrictBoot(name, modulePath, loadFromCopy);
   if (prepared === undefined) {
     return create(await loadOriginal(), undefined);
@@ -204,7 +269,11 @@ async function strictBoot(
   }
 }
 
-export function elysiaTarget(name: string, modulePath: string): StrictCodegenTarget {
+export function elysiaTarget(
+  name: string,
+  modulePath: string,
+  options: { readonly allowDecoratedFallback?: boolean } = {},
+): StrictCodegenTarget {
   return Object.freeze({
     name,
     platform: "elysia",
@@ -221,6 +290,7 @@ export function elysiaTarget(name: string, modulePath: string): StrictCodegenTar
           AponiaFactory.create(module, {
             logger: false,
             strictCodegen: true,
+            ...(options.allowDecoratedFallback === true ? { allowDecoratedFallback: true } : {}),
             ...(invokers === undefined ? {} : { invokers }),
           }),
       );
@@ -311,10 +381,7 @@ export function devtoolsTarget(
   modulePath = "../examples/devtools/src/app.module.ts",
   loggerPath = "../examples/devtools/src/logger.ts",
 ): StrictCodegenTarget {
-  const loadModule = async (
-    moduleFile: string,
-    loggerFile: string,
-  ): Promise<AponiaRootModule> => {
+  const loadModule = async (moduleFile: string, loggerFile: string): Promise<AponiaRootModule> => {
     const { createAppModule } = (await import(moduleFile)) as unknown as DevtoolsModuleFile;
     const { appLogger } = (await import(loggerFile)) as unknown as DevtoolsLoggerFile;
     return createAppModule({ devtools: { enabled: false, logger: appLogger } });
@@ -332,10 +399,7 @@ export function devtoolsTarget(
         "devtools",
         modulePath,
         (directory) =>
-          loadModule(
-            join(directory, "src", "app.module.ts"),
-            join(directory, "src", "logger.ts"),
-          ),
+          loadModule(join(directory, "src", "app.module.ts"), join(directory, "src", "logger.ts")),
         () => loadModule(modulePath, loggerPath),
         (module, invokers) =>
           AponiaFactory.create(module, {
@@ -362,7 +426,17 @@ export const EXAMPLE_STRICT_CODEGEN_TARGETS: readonly StrictCodegenTarget[] = Ob
   h3Target("h3", "../examples/h3/src/app.module.ts"),
   honoTarget("hono", "../examples/hono/src/app.module.ts"),
   elysiaTarget("lifecycle", "../examples/lifecycle/src/app.module.ts"),
-  elysiaTarget("mcp", "../examples/mcp/src/app.module.ts"),
+  // The MCP endpoint's controller is created at runtime inside `@aponiajs/mcp`
+  // (`createMcpController`), so no application source exists for the build to
+  // generate an invoker for its `ALL /mcp` route — a generated invoker needs a
+  // decorated handler in the project's own source. The check boots this target
+  // with the contract's own explicit fallback, so the endpoint route falls back
+  // to the decorated lowering (and the boot logs it), while every
+  // application-authored route in the example still has to be generated. A
+  // framework-owned invoker for the endpoint — a module-contributed invoker, or
+  // a static endpoint controller — is the open fix; until one lands, a strict
+  // boot without the fallback still refuses this example.
+  elysiaTarget("mcp", "../examples/mcp/src/app.module.ts", { allowDecoratedFallback: true }),
   elysiaTarget("microservices", "../examples/microservices/src/app.module.ts"),
   elysiaTarget("multiple-routers", "../examples/multiple-routers/src/app.module.ts"),
   elysiaTarget("mvc", "../examples/mvc/src/app.module.ts"),
