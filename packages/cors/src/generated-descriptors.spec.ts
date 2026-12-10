@@ -223,8 +223,9 @@ test("carries only the modules a build can lower into the generated artifact", a
   expect(Object.keys(fixture.moduleDescriptorArtifact.modules)).toEqual(["PingModule"]);
   expect(fixture.declined).toHaveLength(1);
   expect(fixture.declined[0]?.module).toBe("AppModule");
-  expect(fixture.declined[0]?.reason).toContain('"policy"');
-  expect(fixture.declined[0]?.reason).toContain('"imports"');
+  expect(fixture.declined[0]?.reason).toContain("[DYNAMIC_OPTIONS_UNREADABLE]");
+  expect(fixture.declined[0]?.reason).toContain("CorsModule.register");
+  expect(fixture.declined[0]?.reason).toContain('"CorsConfig"');
 });
 
 test("answers with the policy of a module the build declined, by lowering it from its decorators", async (): Promise<void> => {

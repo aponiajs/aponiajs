@@ -171,7 +171,7 @@ If your module creates work that outlives a request, give an owning provider res
 
 ## What a build can read
 
-If a consumer imports a plugin registration, set expectations about generated module descriptors. `aponia build` can read named declarations from the configured source root. A call to `WidgetsModule.forRoot({ ... })` creates a `DynamicModule` at runtime. The build reports `DECLINED module <Name>: …` for the importing module whether the call is inline, held in a constant, or spread into `imports`. A class imported from an installed package is also outside the build's source boundary.
+If a consumer imports a plugin registration, set expectations about generated module descriptors. `aponia build` can read named declarations from the configured source root. A call to `WidgetsModule.forRoot({ ... })` creates a `DynamicModule` at runtime, and the build records it when its options are a literal: the generated module replays the call, whether it appears inline or held in an exported `const`. The build reports `DECLINED module <Name>: …` with a `DYNAMIC_*` reason code when it cannot record the registration — options built from a variable, or an async registration with no arm — or when the call is spread into `imports`. A class imported from an installed package is also outside the build's source boundary. See [Dynamic module descriptors](./dynamic-module-descriptors.md).
 
 If the artifact lacks the application root, bootstrap lowers the full graph from decorator metadata and mounts the plugin. The CLI reference explains how the build writes the remaining records or clears an old artifact. [Module descriptors](./cli.md#module-descriptors)
 
