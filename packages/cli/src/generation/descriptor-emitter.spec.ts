@@ -801,9 +801,21 @@ import { defineModule } from "./define.controller.ts";
 @Module({ controllers: [defineModule] })
 export class UsersModule {}
 `,
+      // A module with no conflicting reference stays in the plan beside the
+      // declined one: the conflict check keeps it rather than declining it.
+      "audit.service.ts": serviceSource,
+      "clean.module.ts": `import { Module } from "@aponiajs/common";
+import { AuditService } from "./audit.service.ts";
+
+@Module({ providers: [AuditService], exports: [AuditService] })
+export class CleanModule {}
+`,
     });
 
-    expect(emitted.source).toBeUndefined();
+    // The surviving module is still emitted; only the module needing the
+    // conflicting name is declined.
+    expect(emitted.source).toContain("CleanModuleDescriptor");
+    expect(emitted.source).not.toContain("UsersModule");
     expect(emitted.declined).toContainEqual({
       kind: "module",
       module: "UsersModule",
@@ -2186,6 +2198,350 @@ export class AppModule {}
       kind: "module",
       module: "AppModule",
       reason: expect.stringContaining('no declaration named "cacheModule"'),
+    });
+  });
+});
+
+describe("native plugin imports", () => {
+  const clockSource = `import { definePlugin } from "@aponiajs/platform-elysia";
+import { Elysia } from "elysia";
+
+export const clock = definePlugin(new Elysia({ name: "clock" }), { key: "clock" });
+`;
+
+  test("imports a plugin value by name and mounts it in imports", () => {
+    const emitted = emit({
+      "clock.plugin.ts": clockSource,
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { clock } from "./clock.plugin.ts";
+
+@Module({ imports: [clock] })
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.declined).toEqual([]);
+    expect(emitted.source).toContain('import { clock } from "./clock.plugin.ts";');
+    // The value is a frozen module import already, so the generated module
+    // names it rather than replaying the definePlugin call.
+    expect(emitted.source).toContain("imports: [\n    clock,\n  ],");
+    expect(emitted.source).not.toContain("definePlugin");
+  });
+
+  test("imports a plugin value under the alias the module writes", () => {
+    const emitted = emit({
+      "clock.plugin.ts": clockSource,
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { clock as time } from "./clock.plugin.ts";
+
+@Module({ imports: [time] })
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.declined).toEqual([]);
+    expect(emitted.source).toContain('import { clock as time } from "./clock.plugin.ts";');
+    expect(emitted.source).toContain("imports: [\n    time,\n  ],");
+  });
+
+  test("declines a plugin import the module file does not import", () => {
+    const emitted = emit({
+      "clock.plugin.ts": clockSource,
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+
+@Module({ imports: [clock] })
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.declined).toContainEqual({
+      kind: "module",
+      module: "AppModule",
+      reason: expect.stringContaining("[PLUGIN_IMPORT_NOT_IMPORTABLE]"),
+    });
+  });
+
+  test("declines a plugin binding the module file keeps private", () => {
+    const emitted = emit({
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { definePlugin } from "@aponiajs/platform-elysia";
+import { Elysia } from "elysia";
+
+const clock = definePlugin(new Elysia({ name: "clock" }), { key: "clock" });
+
+@Module({ imports: [clock] })
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.declined).toContainEqual({
+      kind: "module",
+      module: "AppModule",
+      reason: expect.stringContaining("[PLUGIN_IMPORT_NOT_IMPORTABLE]"),
+    });
+    expect(emitted.declined[0]?.reason).toContain("does not export");
+  });
+
+  test("declines a plugin import name two files both bind", () => {
+    const emitted = emit({
+      "first.plugin.ts": clockSource,
+      "second.plugin.ts": clockSource,
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { clock } from "./first.plugin.ts";
+
+@Module({ imports: [clock] })
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.declined).toContainEqual({
+      kind: "module",
+      module: "AppModule",
+      reason: expect.stringContaining("[PLUGIN_IMPORT_AMBIGUOUS]"),
+    });
+  });
+});
+
+describe("plugin import alias and same-file edge cases", () => {
+  const clockPluginSource = `import { definePlugin } from "@aponiajs/platform-elysia";
+import { Elysia } from "elysia";
+
+export const clock = definePlugin(new Elysia({ name: "clock" }), { key: "clock" });
+`;
+
+  test("declines a plugin import under an alias when its name is ambiguous", () => {
+    const emitted = emit({
+      "first.plugin.ts": clockPluginSource,
+      "second.plugin.ts": clockPluginSource,
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { clock as time } from "./first.plugin.ts";
+
+@Module({ imports: [time] })
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.declined).toContainEqual({
+      kind: "module",
+      module: "AppModule",
+      reason: expect.stringContaining("[PLUGIN_IMPORT_AMBIGUOUS]"),
+    });
+  });
+
+  test("imports a plugin value the module file itself binds and exports", () => {
+    const emitted = emit({
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { definePlugin } from "@aponiajs/platform-elysia";
+import { Elysia } from "elysia";
+
+export const clock = definePlugin(new Elysia({ name: "clock" }), { key: "clock" });
+
+@Module({ imports: [clock] })
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.declined).toEqual([]);
+    expect(emitted.source).toContain('import { clock } from "./app.module.ts";');
+    expect(emitted.source).toContain("imports: [\n    clock,\n  ],");
+    expect(emitted.source).not.toContain("definePlugin");
+  });
+
+  test("declines a plugin import the module file imports from a file that does not bind it", () => {
+    const emitted = emit({
+      "clock.plugin.ts": clockPluginSource,
+      "other.plugin.ts": `import { definePlugin } from "@aponiajs/platform-elysia";
+import { Elysia } from "elysia";
+
+export const timer = definePlugin(new Elysia({ name: "timer" }), { key: "timer" });
+`,
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { clock } from "./other.plugin.ts";
+
+@Module({ imports: [clock] })
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.source).toBeUndefined();
+    expect(emitted.declined).toHaveLength(1);
+    expect(emitted.declined[0]?.reason).toContain("clock");
+  });
+});
+
+describe("named entry edge cases", () => {
+  test("declines a registration imported under an alias when its own recording failed", () => {
+    const emitted = emit({
+      "infrastructure.ts": `import { CacheModule } from "@aponiajs/cache";
+
+const shared = { ttlMs: 1000 };
+
+export const badModule = CacheModule.forRoot(shared);
+`,
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { badModule as bad } from "./infrastructure.ts";
+
+@Module({ imports: [bad] })
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.declined).toContainEqual({
+      kind: "module",
+      module: "AppModule",
+      reason: expect.stringContaining("[DYNAMIC_OPTIONS_NOT_LITERAL]"),
+    });
+  });
+
+  test("declines an imports entry that calls a factory instead of naming a module", () => {
+    const emitted = emit({
+      "factory.ts": `export function createModule(): unknown {
+  return {};
+}
+`,
+      "app.module.ts": `import { Module } from "@aponiajs/common";
+import { createModule } from "./factory.ts";
+
+@Module({ imports: [createModule()] })
+export class AppModule {}
+`,
+    });
+
+    expect(emitted.source).toBeUndefined();
+    expect(emitted.declined).toHaveLength(1);
+    expect(emitted.declined[0]?.reason).toContain("createModule");
+  });
+});
+
+describe("route and schema decline branches", () => {
+  test("declines a route that streams server-sent events", () => {
+    const emitted = emit({
+      "events.controller.ts": `import { Controller, Get, Sse } from "@aponiajs/common";
+
+@Controller("events")
+export class EventsController {
+  @Sse()
+  @Get()
+  stream() {}
+}
+`,
+      "events.module.ts": `import { Module } from "@aponiajs/common";
+import { EventsController } from "./events.controller.ts";
+
+@Module({ controllers: [EventsController] })
+export class EventsModule {}
+`,
+    });
+
+    expect(emitted.declined).toContainEqual({
+      kind: "route",
+      module: "EventsModule",
+      controller: "EventsController",
+      method: "stream",
+      reason: expect.stringContaining("cannot carry an SSE route yet"),
+    });
+  });
+
+  test("ignores a schema key that is not a slot", () => {
+    const emitted = emit({
+      "users.model.ts": `import { Validation } from "@aponiajs/common";
+import { t } from "elysia";
+
+@Validation(t.Object({ name: t.String() }))
+export class CreateUser {}
+`,
+      "users.controller.ts": `import { Body, Controller, Post } from "@aponiajs/common";
+import { CreateUser } from "./users.model.ts";
+
+@Controller("users")
+export class UsersController {
+  @Post("/", { body: CreateUser, nonsense: 1 })
+  create(@Body() body: CreateUser): string {
+    return JSON.stringify(body);
+  }
+}
+`,
+      "users.module.ts": `import { Module } from "@aponiajs/common";
+import { UsersController } from "./users.controller.ts";
+
+@Module({ controllers: [UsersController] })
+export class UsersModule {}
+`,
+    });
+
+    expect(emitted.declined).toEqual([]);
+    expect(emitted.source).toContain("UsersController");
+  });
+
+  test("copies a route whose model name the controller imports from another file", () => {
+    const emitted = emit({
+      "users.model.ts": `import { Validation } from "@aponiajs/common";
+import { t } from "elysia";
+
+@Validation(t.Object({ name: t.String() }))
+export class CreateUser {}
+`,
+      "other.model.ts": `export class CreateUser {}
+`,
+      "users.controller.ts": `import { Body, Controller, Post } from "@aponiajs/common";
+import { CreateUser } from "./other.model.ts";
+
+@Controller("users")
+export class UsersController {
+  @Post("/", { body: CreateUser })
+  create(@Body() body: CreateUser): string {
+    return JSON.stringify(body);
+  }
+}
+`,
+      "users.module.ts": `import { Module } from "@aponiajs/common";
+import { UsersController } from "./users.controller.ts";
+
+@Module({ controllers: [UsersController] })
+export class UsersModule {}
+`,
+    });
+
+    // The name means a different class in this file than the model the
+    // catalog holds, so the build copies the class it wrote rather than
+    // substituting another model's validator into the route.
+    expect(emitted.declined).toEqual([]);
+    expect(emitted.source).toContain('import { CreateUser } from "./other.model.ts";');
+    expect(emitted.source).not.toContain("t.Object");
+  });
+
+  test("declines a schema slot that names a model and a name the file cannot name", () => {
+    const emitted = emit({
+      "users.model.ts": `import { Validation } from "@aponiajs/common";
+import { t } from "elysia";
+
+@Validation(t.Object({ name: t.String() }))
+export class CreateUser {}
+`,
+      "users.controller.ts": `import { Body, Controller, Post } from "@aponiajs/common";
+import { CreateUser } from "./users.model.ts";
+
+@Controller("users")
+export class UsersController {
+  @Post("/", { body: [CreateUser, Unknown] })
+  create(@Body() body: unknown): void {}
+}
+`,
+      "users.module.ts": `import { Module } from "@aponiajs/common";
+import { UsersController } from "./users.controller.ts";
+
+@Module({ controllers: [UsersController] })
+export class UsersModule {}
+`,
+    });
+
+    expect(emitted.source).toBeUndefined();
+    expect(emitted.declined).toContainEqual({
+      kind: "route",
+      module: "UsersModule",
+      controller: "UsersController",
+      method: "create",
+      reason: expect.stringContaining("Unknown"),
     });
   });
 });

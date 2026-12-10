@@ -34,11 +34,14 @@ import type {
   AnalyzedModule,
   AnalyzedModuleDescriptors,
   AnalyzedModuleEntry,
+  AnalyzedPluginImportBinding,
   AnalyzedToken,
   AnalyzedValidationModel,
 } from "../interfaces/module-descriptors.interface.ts";
 
 const aponiaModuleSpecifier = "@aponiajs/common";
+const platformElysiaSpecifier = "@aponiajs/platform-elysia";
+const definePluginName = "definePlugin";
 const controllerDecoratorName = "Controller";
 const moduleDecoratorName = "Module";
 const globalDecoratorName = "Global";
@@ -77,6 +80,7 @@ const noDescriptors: AnalyzedModuleDescriptors = Object.freeze({
   gateways: Object.freeze([]),
   validationModels: Object.freeze([]),
   dynamicModules: Object.freeze([]),
+  pluginImports: Object.freeze([]),
 });
 
 /**
@@ -190,6 +194,13 @@ interface DependencyReading {
  * recorded with its decline code instead, so the emitter reports the module
  * rather than declining it silently.
  *
+ * A native plugin import is read the same way once more: a top-level `const`
+ * initialized with a `definePlugin(...)` call is recorded as a plugin import
+ * rather than dropped, so an `@Module()` in another file can import the value
+ * by name and the generated module can import it the same way. The call
+ * itself is never replayed — the value is a frozen module import, and
+ * replaying its construction would build a second plugin under the same key.
+ *
  * A decorator whose arguments contradict its documented signature throws a plain
  * `Error`, as does a gateway path the runtime itself rejects as empty. A bare
  * `@Module` or `@Injectable` that is never called is ignored, because the
@@ -211,10 +222,15 @@ export function analyzeModuleDescriptors(
   // `@aponiajs/database`, and `@aponiajs/queue`, never `@aponiajs/common` —
   // still yields its registrations even though it yields no declarations.
   const dynamicModules = readDynamicModuleBindings(sourceFile, bindings, filePath);
+  const pluginImports = readPluginImportBindings(sourceFile);
   if (bindings.imports.size === 0 && bindings.namespaces.size === 0) {
-    return dynamicModules.length === 0
+    return dynamicModules.length === 0 && pluginImports.length === 0
       ? noDescriptors
-      : Object.freeze({ ...noDescriptors, dynamicModules: Object.freeze(dynamicModules) });
+      : Object.freeze({
+          ...noDescriptors,
+          dynamicModules: Object.freeze(dynamicModules),
+          pluginImports: Object.freeze(pluginImports),
+        });
   }
 
   const modules: AnalyzedModule[] = [];
@@ -263,6 +279,7 @@ export function analyzeModuleDescriptors(
     gateways: Object.freeze(gateways),
     validationModels: Object.freeze(validationModels),
     dynamicModules: Object.freeze(dynamicModules),
+    pluginImports: Object.freeze(pluginImports),
   });
 }
 
@@ -1027,6 +1044,72 @@ function readDynamicModuleBindings(
   }
 
   return Object.freeze(found);
+}
+
+/**
+ * Reads the native plugin imports a file binds to top-level `const`
+ * declarations.
+ *
+ * A binding is a `const` initialized with a `definePlugin(...)` call, where
+ * `definePlugin` is the name the file imports from
+ * `@aponiajs/platform-elysia` — an alias still resolves, and a same-named
+ * import from another package is not Aponia's. Only `const` qualifies, for
+ * the same reason only a `const` qualifies for a dynamic registration
+ * binding: a `let` or a `var` can be reassigned after the call ran, so its
+ * initializer is not necessarily the value the application imports.
+ */
+function readPluginImportBindings(sourceFile: SourceFile): readonly AnalyzedPluginImportBinding[] {
+  const localName = definePluginLocalName(sourceFile);
+  if (localName === undefined) {
+    return Object.freeze([]);
+  }
+  const exported = sourceFile.getExportedDeclarations();
+  const found: AnalyzedPluginImportBinding[] = [];
+
+  for (const statement of sourceFile.getVariableStatements()) {
+    if (statement.getDeclarationKind() !== "const") {
+      continue;
+    }
+
+    for (const declaration of statement.getDeclarations()) {
+      const nameNode = declaration.getNameNode();
+      const initializer = declaration.getInitializer();
+      if (
+        !Node.isIdentifier(nameNode) ||
+        initializer === undefined ||
+        !Node.isCallExpression(initializer)
+      ) {
+        continue;
+      }
+      const callee = initializer.getExpression();
+      if (!Node.isIdentifier(callee) || callee.getText() !== localName) {
+        continue;
+      }
+      found.push(
+        Object.freeze({
+          name: nameNode.getText(),
+          exported: exported.has(nameNode.getText()),
+        }),
+      );
+    }
+  }
+
+  return Object.freeze(found);
+}
+
+/** The local name a file imports `definePlugin` under, or `undefined` when it imports none. */
+function definePluginLocalName(sourceFile: SourceFile): string | undefined {
+  for (const declaration of sourceFile.getImportDeclarations()) {
+    if (declaration.getModuleSpecifierValue() !== platformElysiaSpecifier) {
+      continue;
+    }
+    for (const namedImport of declaration.getNamedImports()) {
+      if (namedImport.getName() === definePluginName) {
+        return namedImport.getAliasNode()?.getText() ?? definePluginName;
+      }
+    }
+  }
+  return undefined;
 }
 
 /**

@@ -43,16 +43,26 @@ export interface ControllerInvokerProvenance {
 /**
  * A parameter binding the emitter can reproduce without the platform's types.
  *
- * `context` is excluded on purpose: a handler that takes the whole context
- * passes the invoker's own parameter through, so the invoker's parameter would
- * have to be the application's context type, which this package cannot name.
+ * `context` is excluded on purpose when it takes the whole context: a handler
+ * that takes the whole context passes the invoker's own parameter through, so
+ * the invoker's parameter would have to be the application's context type,
+ * which this package cannot name. A `context` parameter that names one
+ * property is emittable: the read is `context["property"]`, which the runtime
+ * already performs for a property-scoped `@Context()`.
  */
 export type EmittableRouteParameterKind = Exclude<AnalyzedRouteParameter["kind"], "context">;
 
-/** One route parameter the emitter will generate a read for. */
-export type EmittableRouteParameter = AnalyzedRouteParameter & {
-  readonly kind: EmittableRouteParameterKind;
-};
+/**
+ * One route parameter the emitter will generate a read for. A `context`
+ * parameter qualifies only when it names one property; the whole context
+ * cannot be named, so `property` is required there.
+ */
+export type EmittableRouteParameter =
+  | (AnalyzedRouteParameter & { readonly kind: EmittableRouteParameterKind })
+  | (AnalyzedRouteParameter & {
+      readonly kind: "context";
+      readonly property: string;
+    });
 
 /** One handler the emitter will generate an invoker for. */
 export interface EmittableControllerHandler {

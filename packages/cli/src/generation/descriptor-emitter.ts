@@ -175,6 +175,19 @@ interface DynamicBindingDeclaration {
 }
 
 /**
+ * One recorded plugin import, as the catalog resolves it.
+ *
+ * The generated module imports the binding by name from the file that binds
+ * it, so the catalog needs the name and the file — and whether the file
+ * exports it, because a binding the file keeps private cannot be imported.
+ */
+interface PluginBindingDeclaration {
+  readonly name: string;
+  readonly file: string;
+  readonly exported: boolean;
+}
+
+/**
  * Every declaration this build read, keyed by class name.
  *
  * A name two declarations share is left out of the lookup maps and recorded in
@@ -191,6 +204,10 @@ interface ProjectCatalog {
   readonly dynamicByName: ReadonlyMap<string, DynamicBindingDeclaration>;
   /** Registration names two bindings share, or a registration shares with a module class. */
   readonly ambiguousDynamics: ReadonlySet<string>;
+  /** Recorded plugin imports, keyed by the `const` name an importing module writes. */
+  readonly pluginByName: ReadonlyMap<string, PluginBindingDeclaration>;
+  /** Plugin import names two bindings share, or a plugin import shares with a module class or a registration. */
+  readonly ambiguousPlugins: ReadonlySet<string>;
   readonly duplicates: ReadonlySet<string>;
 }
 
@@ -375,6 +392,7 @@ function readCatalog(files: readonly DescriptorSourceFile[]): ProjectCatalog {
   const providerByName = new Map<string, ProviderDeclaration>();
   const validationByName = new Map<string, ValidationModelDeclaration>();
   const bindingDeclarations: DynamicBindingDeclaration[] = [];
+  const pluginDeclarations: PluginBindingDeclaration[] = [];
   const duplicates = new Set<string>();
 
   const add = <T>(map: Map<string, T>, name: string, declaration: T): void => {
@@ -472,6 +490,14 @@ function readCatalog(files: readonly DescriptorSourceFile[]): ProjectCatalog {
         registration: binding.registration,
       });
     }
+
+    for (const binding of file.descriptors.pluginImports) {
+      pluginDeclarations.push({
+        name: binding.name,
+        file: file.file,
+        exported: binding.exported,
+      });
+    }
   }
 
   // A registration name is resolved only after every file has been read,
@@ -495,6 +521,26 @@ function readCatalog(files: readonly DescriptorSourceFile[]): ProjectCatalog {
     dynamicByName.set(binding.name, binding);
   }
 
+  // A plugin import name is resolved the same way, against the same
+  // collisions — plus a registration of the same name, which the generated
+  // module would otherwise have to import and replay at once.
+  const pluginByName = new Map<string, PluginBindingDeclaration>();
+  const ambiguousPlugins = new Set<string>();
+  for (const binding of pluginDeclarations) {
+    if (
+      binding.name.length === 0 ||
+      pluginByName.has(binding.name) ||
+      moduleNames.has(binding.name) ||
+      dynamicByName.has(binding.name) ||
+      duplicates.has(binding.name)
+    ) {
+      pluginByName.delete(binding.name);
+      ambiguousPlugins.add(binding.name);
+      continue;
+    }
+    pluginByName.set(binding.name, binding);
+  }
+
   return {
     modules: Object.freeze(modules),
     controllerByName,
@@ -502,6 +548,8 @@ function readCatalog(files: readonly DescriptorSourceFile[]): ProjectCatalog {
     validationByName,
     dynamicByName,
     ambiguousDynamics,
+    pluginByName,
+    ambiguousPlugins,
     duplicates,
   };
 }
@@ -567,6 +615,20 @@ function planModule(
       continue;
     }
 
+    // A name that resolves to a recorded plugin import is imported by name
+    // instead: the value is a frozen module import already, so the generated
+    // module names it rather than replaying the `definePlugin` call — a
+    // replay would build a second plugin under the same key.
+    const plugin = readNamedPluginImport(entry, declaration, catalog);
+    if (plugin.kind === "declined") {
+      return declinedResult(plugin.reason);
+    }
+    if (plugin.kind === "binding") {
+      references.push(resolveReference(plugin.reference, generatedFile));
+      importedModules.push(entry.expression);
+      continue;
+    }
+
     const reading = readEntryReference(entry, declaration, "imports");
     if (reading.kind === "declined") {
       return reading;
@@ -594,6 +656,24 @@ function planModule(
         return rendered;
       }
       importedModules.push(rendered.source);
+      continue;
+    }
+
+    // The same resolution for a plugin import under an alias: the entry names
+    // the local alias, so the binding is found by the exported name, and the
+    // alias must point at the file that binds it.
+    if (catalog.ambiguousPlugins.has(bindingName)) {
+      return declinedResult(
+        `[PLUGIN_IMPORT_AMBIGUOUS] The "imports" entry "${bindingName}" in ${declaration.file} names a plugin import whose name more than one declaration claims, so a generated module cannot tell them apart.`,
+      );
+    }
+    const pluginBinding = catalog.pluginByName.get(bindingName);
+    if (
+      pluginBinding !== undefined &&
+      resolve(reading.reference.specifier) === resolve(pluginBinding.file)
+    ) {
+      references.push(resolveReference(reading.reference, generatedFile));
+      importedModules.push(reading.reference.name);
       continue;
     }
 
@@ -1958,6 +2038,89 @@ function readNamedRegistration(
   }
   if (resolve(reference.specifier) === resolve(binding.file)) {
     return { kind: "binding", binding };
+  }
+
+  return { kind: "none" };
+}
+
+/**
+ * What an `imports` entry that names a recorded plugin import resolves to.
+ *
+ * The entry writes a `const` name, and the generated module imports that
+ * `const` rather than replaying the `definePlugin` call — the value is a
+ * frozen module import already, and a replay would build a second plugin
+ * under the same key. Resolution is by file identity, not by the name alone:
+ * the binding counts only when the module's file is the file that binds it,
+ * or imports the name from that file. A binding its file keeps private
+ * cannot be imported, so it declines rather than emitting an import the
+ * generated module cannot resolve.
+ */
+type NamedPluginImport =
+  | {
+      readonly kind: "binding";
+      readonly binding: PluginBindingDeclaration;
+      readonly reference: SourceImport;
+    }
+  | { readonly kind: "declined"; readonly reason: string }
+  | { readonly kind: "none" };
+
+function readNamedPluginImport(
+  entry: AnalyzedModuleEntry,
+  declaration: ModuleDeclaration,
+  catalog: ProjectCatalog,
+): NamedPluginImport {
+  const node = parseSourceExpression(entry.expression);
+  if (!Node.isIdentifier(node) || node.getText() !== entry.expression) {
+    return { kind: "none" };
+  }
+
+  const name = entry.expression;
+  if (catalog.ambiguousPlugins.has(name)) {
+    return {
+      kind: "declined",
+      reason:
+        `[PLUGIN_IMPORT_AMBIGUOUS] The "imports" entry "${name}" in ${declaration.file} names a plugin import ` +
+        `whose name more than one declaration claims, so a generated module cannot tell them apart.`,
+    };
+  }
+
+  const binding = catalog.pluginByName.get(name);
+  if (binding === undefined) {
+    return { kind: "none" };
+  }
+  if (binding.file === declaration.file) {
+    if (!binding.exported) {
+      return {
+        kind: "declined",
+        reason:
+          `[PLUGIN_IMPORT_NOT_IMPORTABLE] The "imports" entry "${name}" in ${declaration.file} names a plugin import ` +
+          `the file binds but does not export, so a generated module cannot import it.`,
+      };
+    }
+    return {
+      kind: "binding",
+      binding,
+      reference: Object.freeze({
+        name,
+        exportedName: name,
+        specifier: declaration.file,
+        form: "named",
+        kind: "value",
+      }),
+    };
+  }
+
+  const reference = declaration.imports.get(name);
+  if (reference === undefined) {
+    return {
+      kind: "declined",
+      reason:
+        `[PLUGIN_IMPORT_NOT_IMPORTABLE] The "imports" entry "${name}" in ${declaration.file} names a plugin import ` +
+        `the file does not import, so a generated module cannot name it.`,
+    };
+  }
+  if (resolve(reference.specifier) === resolve(binding.file)) {
+    return { kind: "binding", binding, reference };
   }
 
   return { kind: "none" };

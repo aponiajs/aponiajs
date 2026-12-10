@@ -365,6 +365,68 @@ export class UsersController {
   expect(emitted.source).toContain('undefined as Parameters<UsersController["create"]>[0]');
 });
 
+test("emits a property-scoped context read off the context itself", async () => {
+  const { emitted, factories, controller } = await loadGenerated(`
+import { Context, Controller, Get, State } from "@aponiajs/common";
+
+@Controller("plugins")
+export class UsersController {
+  @Get()
+  read(
+    @Context("traceId") traceId: string,
+    @Context("scope") scope: string,
+    @State() store: { requests: number },
+  ): { traceId: string; scope: string; requests: number } {
+    store.requests += 1;
+    return { traceId, scope, requests: store.requests };
+  }
+}
+`);
+  const instance = {
+    read(traceId: string, scope: string, store: { requests: number }): unknown {
+      store.requests += 1;
+      return { traceId, scope, requests: store.requests };
+    },
+  };
+
+  expect(emitted.declined).toEqual([]);
+  expect(emitted.source).toBeDefined();
+  // The read is `context["property"]`, off the context itself — the same read
+  // the runtime's compiled binding performs — so the context type carries an
+  // index signature rather than a `context` field.
+  expect(emitted.source).toContain('context["traceId"]');
+  expect(emitted.source).toContain('context["scope"]');
+  expect(emitted.source).not.toContain("context.context");
+  expect(emitted.source).toContain("readonly [key: string]: unknown");
+  expect(checkGeneratedInvokerContract(emitted.source!)).toEqual([]);
+
+  const invoker = invokersFor(factories, controller, instance).get("read");
+  expect(invoker).toBeDefined();
+  expect(
+    invoker!({ traceId: "trace-1", scope: "request", store: { requests: 41 } } as never),
+  ).toEqual({ traceId: "trace-1", scope: "request", requests: 42 });
+});
+
+test("still declines a handler that takes the whole context beside a named property", () => {
+  const result = emit(
+    `
+import { Context, Controller, Get } from "@aponiajs/common";
+
+@Controller("plugins")
+export class UsersController {
+  @Get()
+  read(@Context("traceId") traceId: string, @Context() whole: unknown): unknown {
+    return whole;
+  }
+}
+`,
+  );
+
+  // Naming one property does not make the whole context nameable.
+  expect(result.source).toBeUndefined();
+  expect(result.declined.map((entry) => entry.method)).toEqual(["read"]);
+});
+
 test("gives a handler with no decorated parameter what the runtime gives it", async () => {
   const { factories, controller } = await loadGenerated(`
 import { Controller, Get } from "@aponiajs/common";

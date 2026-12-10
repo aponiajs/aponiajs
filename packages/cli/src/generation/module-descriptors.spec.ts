@@ -35,6 +35,7 @@ export class UsersModule {}
       gateways: [],
       validationModels: [],
       dynamicModules: [],
+      pluginImports: [],
     });
   });
 
@@ -176,6 +177,28 @@ export class EventsGateway {
         unreadable: [],
       },
     ]);
+  });
+
+  test("reads a gateway beside a plain field the server-properties scan skips", () => {
+    const source = `import { SubscribeMessage, WebSocketGateway } from "@aponiajs/common";
+
+@WebSocketGateway("events")
+export class EventsGateway {
+  count = 0;
+
+  @SubscribeMessage("events.echo")
+  echo(): undefined {
+    return undefined;
+  }
+}
+`;
+
+    const gateway = analyzeModuleDescriptors(source, "events.gateway.ts").gateways[0];
+
+    expect(gateway?.className).toBe("EventsGateway");
+    expect(gateway?.serverProperties).toEqual([]);
+    expect(gateway?.handlers).toHaveLength(1);
+    expect(gateway?.unreadable).toEqual([]);
   });
 
   test("reports every gateway handler and binding it cannot reproduce", () => {
@@ -466,6 +489,7 @@ class UncalledGateway {}
       gateways: [],
       validationModels: [],
       dynamicModules: [],
+      pluginImports: [],
     });
   });
 
@@ -483,6 +507,7 @@ export class Unrelated {}
       gateways: [],
       validationModels: [],
       dynamicModules: [],
+      pluginImports: [],
     });
   });
 
@@ -1326,6 +1351,27 @@ export class AppModule {}
     expect(registration?.declineReason).toContain("import.meta");
   });
 
+  test("reports async options that read import.meta", () => {
+    const source = `import { Module } from "@aponiajs/common";
+import { CacheModule } from "@aponiajs/cache";
+
+@Module({
+  imports: [
+    CacheModule.forRootAsync({
+      useFactory: () => ({ rootDir: new URL("./", import.meta.url).pathname }),
+    }),
+  ],
+})
+export class AppModule {}
+`;
+
+    const registration = analyzeModuleDescriptors(source, "app.module.ts").modules[0]?.imports[0]
+      ?.registration;
+
+    expect(registration?.declineCode).toBe("DYNAMIC_OPTIONS_UNREADABLE");
+    expect(registration?.declineReason).toContain("import.meta");
+  });
+
   test("reports a useFactory inject token it cannot read", () => {
     const source = `import { Module } from "@aponiajs/common";
 import { CacheModule } from "@aponiajs/cache";
@@ -1600,5 +1646,75 @@ export class AppModule {}
     // A method shorthand has no value to copy, and its key is one the analysis
     // cannot name, so the options are not a readable literal.
     expect(registration?.declineCode).toBe("DYNAMIC_ASYNC_OPTIONS_NOT_LITERAL");
+  });
+});
+
+describe("native plugin imports", () => {
+  test("reads a definePlugin call bound to an exported const", () => {
+    const source = `import { definePlugin } from "@aponiajs/platform-elysia";
+import { Elysia } from "elysia";
+
+export const clock = definePlugin(
+  new Elysia({ name: "clock" }).decorate("now", () => new Date().toISOString()),
+  { key: "clock" },
+);
+export type clock = typeof clock;
+`;
+
+    const analyzed = analyzeModuleDescriptors(source, "clock.plugin.ts");
+
+    expect(analyzed.pluginImports).toStrictEqual([{ name: "clock", exported: true }]);
+  });
+
+  test("reads a plugin import even when the file imports nothing from @aponiajs/common", () => {
+    const source = `import { definePlugin } from "@aponiajs/platform-elysia";
+import { Elysia } from "elysia";
+
+export const clock = definePlugin(new Elysia({ name: "clock" }), { key: "clock" });
+`;
+
+    const analyzed = analyzeModuleDescriptors(source, "clock.plugin.ts");
+
+    expect(analyzed.modules).toStrictEqual([]);
+    expect(analyzed.pluginImports).toStrictEqual([{ name: "clock", exported: true }]);
+  });
+
+  test("follows an aliased definePlugin import and records an unexported binding", () => {
+    const source = `import { definePlugin as plugin } from "@aponiajs/platform-elysia";
+import { Elysia } from "elysia";
+
+const clock = plugin(new Elysia({ name: "clock" }), { key: "clock" });
+`;
+
+    const analyzed = analyzeModuleDescriptors(source, "clock.plugin.ts");
+
+    expect(analyzed.pluginImports).toStrictEqual([{ name: "clock", exported: false }]);
+  });
+
+  test("ignores a same-named call from another package and a non-const binding", () => {
+    const source = `import { definePlugin } from "./other-plugin.ts";
+import { definePlugin as platformPlugin } from "@aponiajs/platform-elysia";
+import { Elysia } from "elysia";
+
+export const other = definePlugin(new Elysia({ name: "other" }));
+let mutable = platformPlugin(new Elysia({ name: "mutable" }));
+`;
+
+    const analyzed = analyzeModuleDescriptors(source, "plugins.ts");
+
+    expect(analyzed.pluginImports).toStrictEqual([]);
+  });
+
+  test("ignores a const whose initializer is not a call", () => {
+    const source = `import { definePlugin } from "@aponiajs/platform-elysia";
+import { Elysia } from "elysia";
+
+const retries = 3;
+export const clock = definePlugin(new Elysia({ name: "clock" }), { key: "clock" });
+`;
+
+    const analyzed = analyzeModuleDescriptors(source, "clock.plugin.ts");
+
+    expect(analyzed.pluginImports).toStrictEqual([{ name: "clock", exported: true }]);
   });
 });
