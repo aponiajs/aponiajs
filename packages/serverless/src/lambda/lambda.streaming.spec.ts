@@ -61,15 +61,15 @@ describe("serverless response streaming", () => {
     expect(recording.text()).toBe("data: first\n\ndata: second\n\n");
   });
 
-  test("streams a large chunked body without buffering it whole", async () => {
-    const chunk = "x".repeat(64 * 1024);
-    const total = 16;
+  test("streams a 100 MB chunked body without buffering it whole", async () => {
+    const chunk = "x".repeat(1024 * 1024);
+    const total = 100;
     const application: ServerlessApplication = {
       handle: () =>
         new Response(
           delayedBody(
             Array.from({ length: total }, () => chunk),
-            10,
+            1,
           ),
           {
             headers: { "content-type": "application/octet-stream" },

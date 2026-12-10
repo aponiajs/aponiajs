@@ -3,7 +3,13 @@ import { AponiaFactory } from "@aponiajs/platform-elysia";
 import { albEvent } from "../test/fixtures/alb-event.ts";
 import { functionUrlEvent } from "../test/fixtures/function-url-event.ts";
 import { createRecordingStreamingRuntime } from "../test/fixtures/recording-streaming-runtime.ts";
-import { createLambdaHandler, createStreamingLambdaHandler, toFetchHandler } from "../src/index.ts";
+import {
+  createAzureFunctionsHandler,
+  createGcpFunctionHandler,
+  createLambdaHandler,
+  createStreamingLambdaHandler,
+  toFetchHandler,
+} from "../src/index.ts";
 
 type VitePlusTest = typeof import("vite-plus/test");
 
@@ -42,6 +48,36 @@ test("answers an Application Load Balancer event and a Function URL event", asyn
 
     const url = await handler(functionUrlEvent);
     expect(url.statusCode).toBe(404);
+  } finally {
+    await application.close();
+  }
+});
+
+test("answers an Azure Functions request and a Cloud Functions request", async () => {
+  const application = await AponiaFactory.create(AppModule, { logger: false });
+  try {
+    const azure = createAzureFunctionsHandler(application);
+    const azureResult = await azure({
+      url: "https://api.test/missing",
+      method: "GET",
+      headers: new Headers({ host: "api.test" }),
+      arrayBuffer: async () => new ArrayBuffer(0),
+    });
+    expect(azureResult.status).toBe(404);
+
+    const gcp = createGcpFunctionHandler(application);
+    let status = 0;
+    await gcp(
+      { method: "GET", originalUrl: "/missing", headers: { host: "api.test" } },
+      {
+        status(code) {
+          status = code;
+        },
+        set() {},
+        send() {},
+      },
+    );
+    expect(status).toBe(404);
   } finally {
     await application.close();
   }

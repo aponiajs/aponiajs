@@ -1,9 +1,11 @@
 # @aponiajs/serverless
 
-Serverless adapters for AponiaJS: a Web Fetch handler for worker runtimes and
-an AWS Lambda handler for API Gateway HTTP API (payload 2.0) and REST API
-(payload 1.0), Application Load Balancer targets, and Lambda Function URLs —
-plus Lambda response streaming for large bodies and SSE.
+Serverless adapters for AponiaJS: a Web Fetch handler for worker runtimes, an
+AWS Lambda handler for API Gateway HTTP API (payload 2.0) and REST API
+(payload 1.0), Application Load Balancer targets, and Lambda Function URLs,
+an Azure Functions handler for the Node.js v4 HTTP trigger, and a Google
+Cloud Functions handler for the functions-framework — plus Lambda response
+streaming for large bodies and SSE.
 
 ```bash
 bun add @aponiajs/serverless
@@ -75,6 +77,46 @@ the load balancer.
 A Function URL event follows the API Gateway HTTP API payload format 2.0, with
 `routeKey` and `stage` set to the sentinel `"$default"`. It takes the same
 path as a payload 2.0 event, including the `cookies` array for `set-cookie`.
+
+## Azure Functions
+
+```ts
+import { createAzureFunctionsHandler } from "@aponiajs/serverless";
+import { application } from "./application.ts";
+
+export const httpTrigger = createAzureFunctionsHandler(application);
+```
+
+`createAzureFunctionsHandler` builds an Azure Functions Node.js v4 HTTP
+handler; register it as the `handler` of an `app.http` route. The trigger
+request becomes a standard `Request`: its URL, method, headers, and body. The
+`Response` returns in the v4 shape: a status, headers, a `cookies` array for
+`set-cookie`, and a text or binary body. A binary body travels as
+`Uint8Array`, never as a base64 string, so it is never corrupted by a string
+decode. The request and response types are structural, so the real
+`@azure/functions` `HttpRequest` and `HttpResponseInit` satisfy them without
+this package depending on `@azure/functions`.
+
+## Google Cloud Functions
+
+```ts
+import { createGcpFunctionHandler } from "@aponiajs/serverless";
+import { application } from "./application.ts";
+
+export const handler = createGcpFunctionHandler(application);
+```
+
+`createGcpFunctionHandler` builds a Google Cloud Functions HTTP handler. The
+functions-framework (1st gen) and Cloud Run (2nd gen) both invoke a plain
+`(request, response)` function, so the same handler serves both. The
+framework's request becomes a standard `Request`: `originalUrl` (or `url`),
+headers, and a body from `rawBody` when present, else the framework-parsed
+`body` re-encoded as JSON. The response is written through the Express-style
+response: status, headers, `set-cookie` as one array, and a text or binary
+body. A binary body travels as a `Buffer`, never as a base64 string, so it is
+never corrupted by a string decode. The request and response types are
+structural, so the real Express `Request` and `Response` satisfy them without
+this package depending on Express.
 
 ## Response streaming
 

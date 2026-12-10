@@ -86,10 +86,12 @@ answers the routes Aponia owns and answers `404` for the rest.
 
 Configure and boot your application on a platform first. Then wrap it with
 `toNitroHandler(application)`, `toFetchHandler(application)` for a Web Fetch
-host, or `createLambdaHandler(application)` for AWS Lambda. The handler forwards
-requests and returns the application's responses to the host, which owns the
-listener. Apply application configuration to the managed application before
-passing it to the handler.
+host, `createLambdaHandler(application)` for AWS Lambda,
+`createAzureFunctionsHandler(application)` for Azure Functions, or
+`createGcpFunctionHandler(application)` for Google Cloud Functions. The handler
+forwards requests and returns the application's responses to the host, which
+owns the listener. Apply application configuration to the managed application
+before passing it to the handler.
 
 ### Nitro
 

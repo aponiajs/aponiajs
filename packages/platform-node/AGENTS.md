@@ -38,8 +38,8 @@ request contract from `@aponiajs/platform-core`.
   origin allowlist first, then the gateway's `handshake` guards, so a refused
   client receives an HTTP refusal, never an opened socket. The handshake verdict
   is memoized by the upgrade request, so `open()` does not evaluate the same
-  guards a second time. Hono and H3 keep on-open behavior because they never
-  call `handshake`.
+  guards a second time. Hono and H3 run the same handshake before the upgrade,
+  so their on-open guard is the same memoized fallback.
 - **`@Ip()` reads the socket address.** The fallback order is a caller-stated
   `info.ip`, then the listener socket's `remoteAddress`, then `undefined`
   in-process. The address is the socket's, unnormalized: an IPv4 client on a
@@ -50,10 +50,10 @@ request contract from `@aponiajs/platform-core`.
   because a Node stream carries no type of its own. A `Range` header is
   answered with one `bytes=start-end` range (`206`, or `416` past the end); a
   malformed or multi-range header falls through to the full file.
-- **A bare `ReadableStream` return is JSON-encoded by the shared static fast
-  dispatch.** That is pre-existing framework behavior, not a Node behavior: a
-  stream wrapped in a `Response` is the shape the framework streams. Do not
-  "fix" it in this package; the fast path lives in `@aponiajs/core`.
+- **A bare `ReadableStream` return streams.** The shared static fast dispatch
+  in `@aponiajs/core` streams it like any other platform; a stream wrapped in
+  a `Response` is the same shape. The fast path lives in `@aponiajs/core`, so
+  a streaming change belongs there, not in this package.
 - **No platform depends on another.** This package names only `common` and
   `core`; `scripts/platform-independence.spec.ts` holds it.
 - **`fastDispatch` (`O(1)` static dispatch).** By default (`fastDispatch !== false`),

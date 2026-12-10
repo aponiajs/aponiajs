@@ -354,6 +354,11 @@ function toFastResponse(value: unknown, method: string): Response {
   if (value instanceof Uint8Array || value instanceof ArrayBuffer || value instanceof Blob) {
     return new Response(value);
   }
+  if (value instanceof ReadableStream) {
+    // A bare stream is the body itself, not a JSON value: without this
+    // branch `Response.json` below encodes it as `{}` on every platform.
+    return new Response(method === "HEAD" ? null : value);
+  }
   if (typeof value === "string") {
     return new Response(method === "HEAD" ? null : value, {
       headers: { "content-type": "text/plain; charset=utf-8" },

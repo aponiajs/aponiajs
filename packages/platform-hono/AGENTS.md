@@ -29,6 +29,11 @@ and imports the shared request contract from `@aponiajs/platform-core`.
 - **Gateways upgrade through Hono's Bun adapter.** A host where that adapter
   does not load states no `mountGateway`, and the boot refuses a graph that
   declares a gateway with `UNSUPPORTED_PLATFORM_FEATURE`.
+- **Gateways refuse before the upgrade.** `mountGateway` runs the gateway's
+  handshake guards in middleware before the upgrade route, so a refused
+  client receives a 403 and never opens a socket. The handshake verdict is
+  memoized by the upgrade request, so `open()` does not evaluate the same
+  guards a second time; a guard that throws is a refusal, not a 1011 close.
 - **No second route table, container, or guard pipeline.** Validation,
   enhancers, lifecycle, version negotiation, and the shared route handler belong
   to `@aponiajs/platform-core`.

@@ -1481,8 +1481,12 @@ Snapshot contract version 1.
 - `AponiaHttpApplication` (value)
 - `NodeAponiaApplication` (type)
 - `NodeApplication` (type)
+- `NodeWebSocketRuntime` (value)
+- `WsLoader` (type)
+- `WsModule` (type)
 - `createNodeHost` (value)
 - `downloadFile` (value)
+- `loadWs` (value)
 - `toNodeRequestListener` (value)
 
 ## `@aponiajs/queue`
@@ -1610,8 +1614,14 @@ Snapshot contract version 1.
 
 ## `@aponiajs/serverless`
 
+- `AzureFunctionsHandler` (type)
+- `AzureHttpRequest` (type)
+- `AzureHttpResponse` (type)
 - `CreateStreamingLambdaHandlerOptions` (type)
 - `FetchHandler` (type)
+- `GcpFunctionHandler` (type)
+- `GcpHttpRequest` (type)
+- `GcpHttpResponse` (type)
 - `LambdaAlbEvent` (type)
 - `LambdaFunctionUrlEvent` (type)
 - `LambdaHandler` (type)
@@ -1628,6 +1638,8 @@ Snapshot contract version 1.
 - `LambdaStreamingMetadata` (type)
 - `LambdaStreamingRuntime` (type)
 - `ServerlessApplication` (type)
+- `createAzureFunctionsHandler` (value)
+- `createGcpFunctionHandler` (value)
 - `createLambdaHandler` (value)
 - `createStreamingLambdaHandler` (value)
 - `toFetchHandler` (value)

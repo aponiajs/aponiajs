@@ -331,9 +331,33 @@ export function createH3Host(
               return undefined;
             };
 
+            // D-10: the handshake guards run before the upgrade, inside the
+            // crossws `upgrade` hook, so a refused client gets HTTP 403 and
+            // the socket never opens. H3 middleware cannot do this: the Bun
+            // listener hands gateway upgrades to crossws before the H3
+            // application ever sees them. The verdict is memoized by the
+            // upgrade request, so `open()` reuses it instead of evaluating
+            // the guards a second time; the on-open check stays only as the
+            // fallback for a host that never runs the handshake. A guard
+            // that throws is a refusal (403), never an open-then-close
+            // with 1011. Both upgrade hooks share this refusal: the Bun
+            // listener's crossws adapter and the `defineWebSocketHandler`
+            // route an integrating server (such as Nitro) upgrades.
+            const refuseUpgrade = async (request: Request): Promise<Response | undefined> => {
+              const originRefusal = refuseOrigin(request);
+              if (originRefusal !== undefined) {
+                return originRefusal;
+              }
+              try {
+                return await hooks.handshake?.(request);
+              } catch {
+                return new Response("Forbidden", { status: 403 });
+              }
+            };
+
             gateways.set(plan.path, {
               upgrade(request: Request) {
-                return refuseOrigin(request);
+                return refuseUpgrade(request);
               },
               async open(peer: CrosswsPeer) {
                 await hooks.open(socketFor(peer));
@@ -350,7 +374,7 @@ export function createH3Host(
               plan.path,
               defineWebSocketHandler({
                 upgrade(request: Request) {
-                  return refuseOrigin(request);
+                  return refuseUpgrade(request);
                 },
                 open(peer: CrosswsPeer) {
                   void hooks.open(socketFor(peer));

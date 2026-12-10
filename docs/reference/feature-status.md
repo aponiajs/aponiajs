@@ -39,7 +39,7 @@ A package is **Complete** when it has a public interface, Bun tests, documentati
 | `@aponiajs/compression`     | Complete | Response encoding negotiation for Brotli and gzip                                                                                         |
 | `@aponiajs/microservices`   | Complete | Message patterns, a Concise Binary Object Representation (CBOR) client and server, nine transport adapters, and six live transport checks |
 | `@aponiajs/view`            | Complete | Blade layouts, components, props, slots, and shared template data                                                                         |
-| `@aponiajs/serverless`      | Complete | Delivery adapters for Web Fetch and AWS Lambda                                                                                            |
+| `@aponiajs/serverless`      | Complete | Delivery adapters for Web Fetch, AWS Lambda, Azure Functions, and Google Cloud Functions                                                  |
 | `@aponiajs/nitro`           | Complete | Request forwarding for Nitro 3 release candidates                                                                                         |
 | `@aponiajs/config`          | Complete | `.env` loading, variable expansion, named configuration with `registerAs`, and schema validation                                          |
 | `@aponiajs/cqrs`            | Complete | `CommandBus`, `QueryBus`, `EventBus`, `@Saga`, and `AggregateRoot`                                                                        |

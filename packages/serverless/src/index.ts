@@ -2,6 +2,18 @@ export { toFetchHandler } from "./fetch/fetch.handler.ts";
 export type { FetchHandler } from "./fetch/fetch.handler.ts";
 export { createLambdaHandler } from "./lambda/lambda.handler.ts";
 export { createStreamingLambdaHandler } from "./lambda/lambda.streaming.handler.ts";
+export { createAzureFunctionsHandler } from "./azure/azure.handler.ts";
+export { createGcpFunctionHandler } from "./gcp/gcp.handler.ts";
+export type {
+  AzureFunctionsHandler,
+  AzureHttpRequest,
+  AzureHttpResponse,
+} from "./interfaces/azure.interface.ts";
+export type {
+  GcpFunctionHandler,
+  GcpHttpRequest,
+  GcpHttpResponse,
+} from "./interfaces/gcp.interface.ts";
 export type {
   CreateStreamingLambdaHandlerOptions,
   LambdaAlbEvent,
