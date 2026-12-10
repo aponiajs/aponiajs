@@ -24,9 +24,7 @@
       "closeMs": 2,
       "errored": false,
       "errorMessage": null,
-      "messages": [
-        "{\"event\":\"guarded.echo\",\"data\":{\"n\":1}}"
-      ]
+      "messages": ["{\"event\":\"guarded.echo\",\"data\":{\"n\":1}}"]
     }
   },
   {
@@ -61,9 +59,7 @@
       "closeMs": 0,
       "errored": false,
       "errorMessage": null,
-      "messages": [
-        "{\"event\":\"origins.echo\",\"data\":{\"n\":2}}"
-      ]
+      "messages": ["{\"event\":\"origins.echo\",\"data\":{\"n\":2}}"]
     }
   },
   {

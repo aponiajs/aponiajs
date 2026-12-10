@@ -49,19 +49,19 @@ pre-upgrade rejection works on Hono and on H3.
 
 ## Hono — results
 
-| Experiment | Observation |
-| ---------- | ----------- |
-| E1 guarded gateway, client, no auth | Socket opened, then closed with code `1008`, reason `Forbidden`, in the same millisecond as the open [verified] |
-| E2 guarded gateway, client, valid auth | Socket opened; `{ event: "guarded.echo", data: { n: 1 } }` received [verified] |
-| E3 origins gateway, raw handshake, disallowed origin | HTTP `403`, body `Forbidden` [verified] |
-| E3b origins gateway, client, disallowed origin | Never opened; client error `Expected 101 status code: 403`; close `1006` [verified] |
-| E4 origins gateway, client, allowed origin | Socket opened; `{ event: "origins.echo", data: { n: 2 } }` received [verified] |
-| E5a pre-upgrade middleware, raw handshake, no auth | HTTP `403`, body `Forbidden` [verified] |
-| E5b pre-upgrade middleware, client, no auth | Never opened; client error `Expected 101 status code: 403`; close `1006` [verified] |
-| E5c pre-upgrade middleware, client, valid auth | Socket opened; `{ event: "guarded.echo", data: { n: 3 } }` received [verified] |
-| E5d pre-upgrade middleware, plain GET, no auth | HTTP `403` (the middleware runs for plain HTTP) [verified] |
-| E5e pre-upgrade middleware, plain GET, valid auth | HTTP `404` (falls through to the upgrade handler) [verified] |
-| E6 guarded gateway, plain GET, no upgrade headers | HTTP `404 Not Found` [verified] |
+| Experiment                                           | Observation                                                                                                     |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| E1 guarded gateway, client, no auth                  | Socket opened, then closed with code `1008`, reason `Forbidden`, in the same millisecond as the open [verified] |
+| E2 guarded gateway, client, valid auth               | Socket opened; `{ event: "guarded.echo", data: { n: 1 } }` received [verified]                                  |
+| E3 origins gateway, raw handshake, disallowed origin | HTTP `403`, body `Forbidden` [verified]                                                                         |
+| E3b origins gateway, client, disallowed origin       | Never opened; client error `Expected 101 status code: 403`; close `1006` [verified]                             |
+| E4 origins gateway, client, allowed origin           | Socket opened; `{ event: "origins.echo", data: { n: 2 } }` received [verified]                                  |
+| E5a pre-upgrade middleware, raw handshake, no auth   | HTTP `403`, body `Forbidden` [verified]                                                                         |
+| E5b pre-upgrade middleware, client, no auth          | Never opened; client error `Expected 101 status code: 403`; close `1006` [verified]                             |
+| E5c pre-upgrade middleware, client, valid auth       | Socket opened; `{ event: "guarded.echo", data: { n: 3 } }` received [verified]                                  |
+| E5d pre-upgrade middleware, plain GET, no auth       | HTTP `403` (the middleware runs for plain HTTP) [verified]                                                      |
+| E5e pre-upgrade middleware, plain GET, valid auth    | HTTP `404` (falls through to the upgrade handler) [verified]                                                    |
+| E6 guarded gateway, plain GET, no upgrade headers    | HTTP `404 Not Found` [verified]                                                                                 |
 
 Reading: the current guard behavior (E1) is open-then-`1008`, exactly as
 the plan states. The pre-upgrade path already exists in production for
@@ -98,17 +98,17 @@ this spike's inline header check.
 
 ## H3 — results
 
-| Experiment | Observation |
-| ---------- | ----------- |
-| E1 guarded gateway, client, no auth | Socket opened, then closed with code `1008`, reason `Forbidden`, in the same millisecond as the open [verified] |
-| E2 guarded gateway, client, valid auth | Socket opened; `{ event: "guarded.echo", data: { n: 1 } }` received [verified] |
-| E3 origins gateway, raw handshake, disallowed origin | HTTP `403`, body `Forbidden` [verified] |
-| E3b origins gateway, client, disallowed origin | Never opened; client error `Expected 101 status code: 403`; close `1006` [verified] |
-| E4 origins gateway, client, allowed origin | Socket opened; `{ event: "origins.echo", data: { n: 2 } }` received [verified] |
-| E5a H3 middleware, client, no auth | Socket **opened**, then closed with code `1008`, reason `Forbidden` — the middleware did not intercept the upgrade [verified] |
-| E5d H3 middleware, plain GET, no auth | HTTP `403` (the middleware is registered and runs for plain HTTP) [verified] |
-| E5e H3 middleware, plain GET, valid auth | HTTP `426`, body `WebSocket upgrade is required.` [verified] |
-| E6 guarded gateway, plain GET, no upgrade headers | HTTP `426`, body `WebSocket upgrade is required.` [verified] |
+| Experiment                                           | Observation                                                                                                                   |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| E1 guarded gateway, client, no auth                  | Socket opened, then closed with code `1008`, reason `Forbidden`, in the same millisecond as the open [verified]               |
+| E2 guarded gateway, client, valid auth               | Socket opened; `{ event: "guarded.echo", data: { n: 1 } }` received [verified]                                                |
+| E3 origins gateway, raw handshake, disallowed origin | HTTP `403`, body `Forbidden` [verified]                                                                                       |
+| E3b origins gateway, client, disallowed origin       | Never opened; client error `Expected 101 status code: 403`; close `1006` [verified]                                           |
+| E4 origins gateway, client, allowed origin           | Socket opened; `{ event: "origins.echo", data: { n: 2 } }` received [verified]                                                |
+| E5a H3 middleware, client, no auth                   | Socket **opened**, then closed with code `1008`, reason `Forbidden` — the middleware did not intercept the upgrade [verified] |
+| E5d H3 middleware, plain GET, no auth                | HTTP `403` (the middleware is registered and runs for plain HTTP) [verified]                                                  |
+| E5e H3 middleware, plain GET, valid auth             | HTTP `426`, body `WebSocket upgrade is required.` [verified]                                                                  |
+| E6 guarded gateway, plain GET, no upgrade headers    | HTTP `426`, body `WebSocket upgrade is required.` [verified]                                                                  |
 
 Reading: the current guard behavior (E1) matches Hono and the plan.
 Pre-upgrade refusal works through the crossws `upgrade` hook the host
@@ -150,12 +150,12 @@ const adapter = createCrossws({
 
 Observed against that hook directly (`run-crossws.ts`):
 
-| Experiment | Observation |
-| ---------- | ----------- |
-| X1 upgrade hook, raw handshake, no auth | HTTP `403`, body `Forbidden` [verified] |
-| X2 upgrade hook, client, no auth | Never opened; client error `Expected 101 status code: 403`; close `1006` [verified] |
-| X3 upgrade hook, client, valid auth | Socket opened; `echo:hello` received [verified] |
-| X4 upgrade hook, raw handshake, valid auth | HTTP `101` [verified] |
+| Experiment                                 | Observation                                                                         |
+| ------------------------------------------ | ----------------------------------------------------------------------------------- |
+| X1 upgrade hook, raw handshake, no auth    | HTTP `403`, body `Forbidden` [verified]                                             |
+| X2 upgrade hook, client, no auth           | Never opened; client error `Expected 101 status code: 403`; close `1006` [verified] |
+| X3 upgrade hook, client, valid auth        | Socket opened; `echo:hello` received [verified]                                     |
+| X4 upgrade hook, raw handshake, valid auth | HTTP `101` [verified]                                                               |
 
 The production implementation needs the same shape: the host already
 registers an `upgrade` hook per gateway for origins, so the guard
@@ -216,14 +216,14 @@ No production file was touched by this spike.
 
 ## Files
 
-| File | Purpose |
-| ---- | ------- |
-| `shared.ts` | The guarded gateway, the origins gateway, and the module that mounts both |
-| `client.ts` | The raw handshake probe and the WebSocket client probe |
-| `run-hono.ts` | Hono experiments E1–E6; writes `results-hono.json` |
-| `run-h3.ts` | H3 experiments E1–E6 (including the middleware negative control E5a); writes `results-h3.json` |
-| `run-crossws.ts` | Direct crossws `upgrade`-hook experiments X1–X4; writes `results-crossws.json` |
-| `results-hono.json`, `results-h3.json`, `results-crossws.json` | Captured observations from the runs |
+| File                                                           | Purpose                                                                                        |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `shared.ts`                                                    | The guarded gateway, the origins gateway, and the module that mounts both                      |
+| `client.ts`                                                    | The raw handshake probe and the WebSocket client probe                                         |
+| `run-hono.ts`                                                  | Hono experiments E1–E6; writes `results-hono.json`                                             |
+| `run-h3.ts`                                                    | H3 experiments E1–E6 (including the middleware negative control E5a); writes `results-h3.json` |
+| `run-crossws.ts`                                               | Direct crossws `upgrade`-hook experiments X1–X4; writes `results-crossws.json`                 |
+| `results-hono.json`, `results-h3.json`, `results-crossws.json` | Captured observations from the runs                                                            |
 
 ## Reproduce
 

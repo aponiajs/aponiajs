@@ -31,9 +31,7 @@
       "closeMs": 1,
       "errored": false,
       "errorMessage": null,
-      "messages": [
-        "echo:hello"
-      ]
+      "messages": ["echo:hello"]
     }
   },
   {

@@ -50,20 +50,20 @@ cross-compatibility check ran a real round-trip: a hash produced by
 
 **Scope** — where the use lives:
 
-| Scope | Meaning |
-| --- | --- |
-| Runtime | Shipped package source that runs inside an application's process. A use here must be resolved before `platform-node` can serve that feature on Node. |
+| Scope       | Meaning                                                                                                                                                                                     |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Runtime     | Shipped package source that runs inside an application's process. A use here must be resolved before `platform-node` can serve that feature on Node.                                        |
 | Dev tooling | The CLI, schematics, release scripts, and examples. These run in a developer's or CI's process, not in the application. They gate `platform-node` only if the tool itself must run on Node. |
-| Test-only | Spec files, conformance fixtures, and guard tests. They gate the test suite running on Node, not applications. |
+| Test-only   | Spec files, conformance fixtures, and guard tests. They gate the test suite running on Node, not applications.                                                                              |
 
 **Severity** — what `platform-node` must do about the use:
 
-| Severity | Meaning |
-| --- | --- |
-| Blocker | No drop-in Node equivalent exists, or the replacement needs a design decision, a new dependency, or security review. `platform-node` cannot serve this feature until it is resolved. |
-| Needs a shim | A small adapter over Node's standard library suffices (`node:fs`, `node:child_process`, `node:crypto`). The work is mechanical once the adapter exists. |
-| Trivial | A one-line swap (`Bun.env` to `process.env`, `Bun.argv` to `process.argv`, `Bun.version` to `process.version`). |
-| Test-only | The use lives in a test file. It needs a test-runner decision, not a runtime abstraction. |
+| Severity     | Meaning                                                                                                                                                                              |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Blocker      | No drop-in Node equivalent exists, or the replacement needs a design decision, a new dependency, or security review. `platform-node` cannot serve this feature until it is resolved. |
+| Needs a shim | A small adapter over Node's standard library suffices (`node:fs`, `node:child_process`, `node:crypto`). The work is mechanical once the adapter exists.                              |
+| Trivial      | A one-line swap (`Bun.env` to `process.env`, `Bun.argv` to `process.argv`, `Bun.version` to `process.version`).                                                                      |
+| Test-only    | The use lives in a test file. It needs a test-runner decision, not a runtime abstraction.                                                                                            |
 
 **Claim labels** — every concrete claim in this document carries one:
 
@@ -73,14 +73,14 @@ cross-compatibility check ran a real round-trip: a hash produced by
 
 ## Summary
 
-| Area | `Bun.` lines found | Real code uses | Blockers | Needs a shim | Trivial | Test-only |
-| --- | --- | --- | --- | --- | --- | --- |
-| Shipped package source (`packages/*/src`, non-spec) | 105 | 95 | 12 | 82 | 1 | 0 |
-| Release scripts (`scripts/*.ts`, non-spec) | 51 | 51 | 0 | 0 | 0 | 0 |
-| Examples (runnable apps) | 21 | 20 | 0 | 0 | 20 | 0 |
-| `bin/` entrypoints | 2 | 2 | 0 | 0 | 2 | 0 |
-| Tests (`*.spec.ts`, `*.e2e-spec.ts`, fixtures, guard tests) | 735 | 735 | 0 | 0 | 0 | 735 |
-| **Total** | **914** | **903** | **12** | **82** | **23** | **735** |
+| Area                                                        | `Bun.` lines found | Real code uses | Blockers | Needs a shim | Trivial | Test-only |
+| ----------------------------------------------------------- | ------------------ | -------------- | -------- | ------------ | ------- | --------- |
+| Shipped package source (`packages/*/src`, non-spec)         | 105                | 95             | 12       | 82           | 1       | 0         |
+| Release scripts (`scripts/*.ts`, non-spec)                  | 51                 | 51             | 0        | 0            | 0       | 0         |
+| Examples (runnable apps)                                    | 21                 | 20             | 0        | 0            | 20      | 0         |
+| `bin/` entrypoints                                          | 2                  | 2              | 0        | 0            | 2       | 0         |
+| Tests (`*.spec.ts`, `*.e2e-spec.ts`, fixtures, guard tests) | 735                | 735            | 0        | 0            | 0       | 735       |
+| **Total**                                                   | **914**            | **903**        | **12**   | **82**       | **23**  | **735**   |
 
 The 105 shipped-source lines include 12 doc-comment mentions (listed in
 [Doc-comment mentions](#doc-comment-mentions)), so 93 real `Bun.` uses plus 2
@@ -97,17 +97,17 @@ Bun-only until someone decides the CLI itself must run on Node.
 
 By package, shipped source breaks down as:
 
-| Package | Real uses | Blockers | Needs a shim | Trivial |
-| --- | --- | --- | --- | --- |
-| `@aponiajs/cli` | 77 | 1 | 75 | 1 |
-| `@aponiajs/platform-hono` | 3 | 3 | 0 | 0 |
-| `@aponiajs/platform-h3` | 3 | 3 | 0 | 0 |
-| `@aponiajs/platform-elysia` | 3 | 3 | 0 | 0 |
-| `@aponiajs/view` | 3 | 0 | 3 | 0 |
-| `@aponiajs/auth` | 2 | 2 | 0 | 0 |
-| `@aponiajs/devtools` | 2 | 0 | 2 | 0 |
-| `@aponiajs/schematics` | 2 | 0 | 2 | 0 |
-| `@aponiajs/common`, `@aponiajs/core`, all others | 0 | 0 | 0 | 0 |
+| Package                                          | Real uses | Blockers | Needs a shim | Trivial |
+| ------------------------------------------------ | --------- | -------- | ------------ | ------- |
+| `@aponiajs/cli`                                  | 77        | 1        | 75           | 1       |
+| `@aponiajs/platform-hono`                        | 3         | 3        | 0            | 0       |
+| `@aponiajs/platform-h3`                          | 3         | 3        | 0            | 0       |
+| `@aponiajs/platform-elysia`                      | 3         | 3        | 0            | 0       |
+| `@aponiajs/view`                                 | 3         | 0        | 3            | 0       |
+| `@aponiajs/auth`                                 | 2         | 2        | 0            | 0       |
+| `@aponiajs/devtools`                             | 2         | 0        | 2            | 0       |
+| `@aponiajs/schematics`                           | 2         | 0        | 2            | 0       |
+| `@aponiajs/common`, `@aponiajs/core`, all others | 0         | 0        | 0            | 0       |
 
 `@aponiajs/common` and `@aponiajs/core` call no Bun API at all [verified]. The only
 Bun traces in `core` are two doc comments and the field name `bunRoutes` on
@@ -117,10 +117,10 @@ Bun traces in `core` are two doc comments and the field name `bunRoutes` on
 
 ### 1. Password hashing — `Bun.password` [verified]
 
-| File:line | API | What it does | Node equivalent / abstraction needed |
-| --- | --- | --- | --- |
-| `packages/auth/src/password/password-hasher.service.ts:8` | `Bun.password.hash` | Hashes a password. No algorithm options are passed, so Bun's default applies: argon2id, `m=65536, t=2, p=1`, 32-byte salt, 32-byte tag [verified from a hash produced on this machine]. | A `PasswordHasher` abstraction backed on Node by `node:crypto` argon2id (added in Node v24.7.0) plus a small PHC-string codec: encode the salt, parameters, and tag into `$argon2id$v=19$m=...,t=...,p=...$salt$tag`, and parse it back on verify. |
-| `packages/auth/src/password/password-hasher.service.ts:14` | `Bun.password.verify` | Verifies a candidate against a stored self-describing hash string; Bun auto-detects argon2id or bcrypt from the string. | Parse the PHC string, re-derive with `node:crypto` argon2id, compare with `crypto.timingSafeEqual`. |
+| File:line                                                  | API                   | What it does                                                                                                                                                                            | Node equivalent / abstraction needed                                                                                                                                                                                                               |
+| ---------------------------------------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/auth/src/password/password-hasher.service.ts:8`  | `Bun.password.hash`   | Hashes a password. No algorithm options are passed, so Bun's default applies: argon2id, `m=65536, t=2, p=1`, 32-byte salt, 32-byte tag [verified from a hash produced on this machine]. | A `PasswordHasher` abstraction backed on Node by `node:crypto` argon2id (added in Node v24.7.0) plus a small PHC-string codec: encode the salt, parameters, and tag into `$argon2id$v=19$m=...,t=...,p=...$salt$tag`, and parse it back on verify. |
+| `packages/auth/src/password/password-hasher.service.ts:14` | `Bun.password.verify` | Verifies a candidate against a stored self-describing hash string; Bun auto-detects argon2id or bcrypt from the string.                                                                 | Parse the PHC string, re-derive with `node:crypto` argon2id, compare with `crypto.timingSafeEqual`.                                                                                                                                                |
 
 Why this is a blocker rather than a shim: Node's argon2 API returns a raw derived
 key, not a self-describing string, so the PHC codec and the verify path are new
@@ -149,10 +149,10 @@ floor [verified — no `engines` field in the root `package.json`], so the floor
 
 ### 2. The listeners — `Bun.serve` [verified]
 
-| File:line | API | What it does | Node equivalent / abstraction needed |
-| --- | --- | --- | --- |
+| File:line                                          | API         | What it does                                                                                                                                                                                                                         | Node equivalent / abstraction needed                                                                                                                                                                                                                                    |
+| -------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/platform-hono/src/host/hono-host.ts:228` | `Bun.serve` | Starts the HTTP listener: binds the port, serves `fetch`, registers `staticRoutes` through Bun's `routes` option, and wires the Hono Bun adapter's WebSocket upgrade. Returns the `Bun.serve` object; `close` calls `server.stop()`. | `node:http` server in `@aponiajs/platform-node` (P0-1 in the plan). The `getHttpServer()` contract must return the Node `http.Server` instead of the `Bun.serve` object, and `@Ip()` must read the peer address from the socket, not from `Bun.serve` (plan section 7). |
-| `packages/platform-h3/src/host/h3-host.ts:266` | `Bun.serve` | Same shape for H3: binds the port, serves `fetch`, registers `staticRoutes`, and upgrades WebSocket gateways through crossws. | Same `node:http` listener. The crossws upgrade path needs the Node `ws` upgrade wiring the plan names (P0-1 edge case (a)). |
+| `packages/platform-h3/src/host/h3-host.ts:266`     | `Bun.serve` | Same shape for H3: binds the port, serves `fetch`, registers `staticRoutes`, and upgrades WebSocket gateways through crossws.                                                                                                        | Same `node:http` listener. The crossws upgrade path needs the Node `ws` upgrade wiring the plan names (P0-1 edge case (a)).                                                                                                                                             |
 
 Both calls cast `Bun.serve` through `unknown` first, so TypeScript does not see
 the Bun type — but the call is real and unconditional: `listen()` on either
@@ -172,13 +172,13 @@ requests. A `node:fs` read returns bytes only — the replacement must also supp
 the content type, the last-modified stamp, and range support, or those behaviors
 change silently.
 
-| File:line | API | What it does | Node equivalent / abstraction needed |
-| --- | --- | --- | --- |
+| File:line                                                  | API        | What it does                                                                                                                            | Node equivalent / abstraction needed                                                                                                       |
+| ---------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `packages/platform-elysia/src/routing/static-assets.ts:29` | `Bun.file` | Opens the matched static file inside the `onRequest` hook and hands `{ body, exists, lastModified }` to the shared `answerStaticAsset`. | An fs-backed file handle: `fs.createReadStream` (or `readFile`) plus a content-type lookup, `stat` for `lastModified`, and range handling. |
-| `packages/platform-hono/src/host/hono-host.ts:206` | `Bun.file` | Same static-asset handle inside `mountStaticAssets`. | Same fs-backed handle. |
-| `packages/platform-h3/src/host/h3-host.ts:241` | `Bun.file` | Same static-asset handle inside `mountStaticAssets`. | Same fs-backed handle. |
-| `packages/platform-hono/src/routing/download-file.ts:35` | `Bun.file` | `new Response(Bun.file(path))` — the download body; `Bun.file` supplies the content type and the runtime handles the body and ranges. | An fs stream wrapped in a `Response` with an explicit `content-type` and range support. |
-| `packages/platform-h3/src/routing/download-file.ts:35` | `Bun.file` | Identical to the Hono download. | Same fs stream replacement. |
+| `packages/platform-hono/src/host/hono-host.ts:206`         | `Bun.file` | Same static-asset handle inside `mountStaticAssets`.                                                                                    | Same fs-backed handle.                                                                                                                     |
+| `packages/platform-h3/src/host/h3-host.ts:241`             | `Bun.file` | Same static-asset handle inside `mountStaticAssets`.                                                                                    | Same fs-backed handle.                                                                                                                     |
+| `packages/platform-hono/src/routing/download-file.ts:35`   | `Bun.file` | `new Response(Bun.file(path))` — the download body; `Bun.file` supplies the content type and the runtime handles the body and ranges.   | An fs stream wrapped in a `Response` with an explicit `content-type` and range support.                                                    |
+| `packages/platform-h3/src/routing/download-file.ts:35`     | `Bun.file` | Identical to the Hono download.                                                                                                         | Same fs stream replacement.                                                                                                                |
 
 Note the asymmetry [verified]: Elysia's `downloadFile` uses Elysia's own `file()`
 (`packages/platform-elysia/src/routing/download-file.ts`), so the Elysia download
@@ -189,10 +189,10 @@ half needs either a small maintained table or a dependency; that choice is
 
 ### 4. The Elysia compiler preload — `plugin` from `"bun"` [verified]
 
-| File:line | API | What it does | Node equivalent / abstraction needed |
-| --- | --- | --- | --- |
-| `packages/platform-elysia/src/compiler/register.ts:2` | `import { plugin } from "bun"` | Imports Bun's plugin-registration function. | None exists. Bun's plugin API has no Node counterpart. |
-| `packages/platform-elysia/src/compiler/register.ts:22` | `Bun.file(args.path).text()` | Inside the plugin's `onLoad` hook, reads a `.module.ts` / `.controller.ts` source file for in-memory compilation. | `node:fs/promises` readFile — but only inside a plugin hook that cannot exist on Node, so it is blocked with the hook. |
+| File:line                                              | API                            | What it does                                                                                                      | Node equivalent / abstraction needed                                                                                   |
+| ------------------------------------------------------ | ------------------------------ | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `packages/platform-elysia/src/compiler/register.ts:2`  | `import { plugin } from "bun"` | Imports Bun's plugin-registration function.                                                                       | None exists. Bun's plugin API has no Node counterpart.                                                                 |
+| `packages/platform-elysia/src/compiler/register.ts:22` | `Bun.file(args.path).text()`   | Inside the plugin's `onLoad` hook, reads a `.module.ts` / `.controller.ts` source file for in-memory compilation. | `node:fs/promises` readFile — but only inside a plugin hook that cannot exist on Node, so it is blocked with the hook. |
 
 The module self-registers at import time (`void plugin(...)`) and is published as
 the `@aponiajs/platform-elysia/register` subpath [verified from
@@ -206,8 +206,8 @@ absent is [open] — the audit did not trace the compiler's fallback.
 
 ### 5. The build plugin — `Bun.BunPlugin` [verified]
 
-| File:line | API | What it does | Node equivalent / abstraction needed |
-| --- | --- | --- | --- |
+| File:line                                            | API                    | What it does                                                                                                                                           | Node equivalent / abstraction needed                                                                                                                                                                                                                                                                                         |
+| ---------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/cli/src/bundler/aponia-build-plugin.ts:50` | `Bun.BunPlugin` (type) | Return type of `buildPlugin()`. The plugin registers an `onStart` hook that regenerates invokers and descriptors before the bundler resolves anything. | None. The plugin only exists to be registered with `Bun.build` (the doc comment shows the `Bun.build({ plugins: [buildPlugin()] })` script). `Bun.build` itself is never called in shipped source — the two `Bun.build` mentions in this file are doc comments. A Node build integration would be a new feature, not a port. |
 
 The plugin is opt-in and `aponia build` remains the way to generate without
@@ -245,85 +245,85 @@ Node; they do not gate serving an application on Node. `Bun.file` reads below ar
 build-time reads of project sources, manifests, and templates — never request
 traffic.
 
-| File:line | API | What it does | Node equivalent | Severity |
-| --- | --- | --- | --- | --- |
-| `src/bundler/aponia-build-plugin.ts:50` | `Bun.BunPlugin` (type) | Return type of `buildPlugin()`; see [blocker 5](#5-the-build-plugin--bunbunplugin-verified). | None — see blocker 5. | Blocker |
-| `src/commands/info.ts:98` | `Bun.version` | Reports the Bun version in `aponia info`. | `process.version` plus a runtime probe; on Node the field reports the Node version instead. | Trivial |
-| `src/agent/init-agent.ts:120` | `Bun.file` | Reads an existing agent guide file before merging the marker block. | `node:fs/promises` `readFile`. | Needs a shim |
-| `src/agent/init-agent.ts:133` | `Bun.write` | Writes the merged guide file. | `writeFile`. | Needs a shim |
-| `src/commands/dev-server.ts:128` | `Bun.spawn` | Spawns `["bun", "--watch", entry]` for `aponia dev`. | `node:child_process` `spawn`; the spawned command becomes a Node dev runner decision. | Needs a shim |
-| `src/commands/info.ts:126` | `Bun.file` | Reads a project manifest/config JSON for `aponia info`. | `readFile` + `JSON.parse`. | Needs a shim |
-| `src/commands/info.ts:154` | `Bun.spawnSync` | `git rev-parse --abbrev-ref HEAD`. | `spawnSync`. | Needs a shim |
-| `src/commands/info.ts:155` | `Bun.spawnSync` | `git rev-parse --short HEAD`. | `spawnSync`. | Needs a shim |
-| `src/commands/run-cli.ts:154` | `Bun.spawnSync` | Runs `bun run build` during `library publish`. | `spawnSync`. | Needs a shim |
-| `src/commands/run-cli.ts:163` | `Bun.spawnSync` | Runs `npm pack --dry-run`. | `spawnSync`. | Needs a shim |
-| `src/commands/run-cli.ts:179` | `Bun.spawnSync` | Runs `npm publish --access public` (with `--tag` when given). | `spawnSync`. | Needs a shim |
-| `src/commands/run-cli.ts:348` | `Bun.spawn` | Runs a workspace script command (`run` subcommand). | `spawn`. | Needs a shim |
-| `src/commands/run-cli.ts:364` | `Bun.file` | Reads a workspace `package.json` to check for a `build` script. | `readFile` + `JSON.parse`. | Needs a shim |
-| `src/commands/run-cli.ts:383` | `Bun.file` | Reads the project configuration file. | `readFile` + `JSON.parse`. | Needs a shim |
-| `src/commands/run-cli.ts:421` | `Bun.write` | Writes a generated file from `aponia add`. | `writeFile`. | Needs a shim |
-| `src/commands/run-cli.ts:427` | `Bun.spawn` | Runs `bun install` after `aponia add`. | `spawn`. | Needs a shim |
-| `src/commands/start-server.ts:52` | `Bun.spawn` | Spawns the configured exec (default `"bun"`) with the entry file for `aponia start`. | `spawn`. | Needs a shim |
-| `src/commands/start-server.ts:80` | `Bun.file` | Reads the start configuration file. | `readFile` + `JSON.parse`. | Needs a shim |
-| `src/compiler/compiler-engine.ts:335` | `Bun.file` | Reads each project source file for the safety engine. | `readFile`. | Needs a shim |
-| `src/compiler/compiler-watch.ts:54` | `Bun.Glob` | Builds ignore matchers from the ignore list. | `node:fs` `glob` (verified on Node v24.22.1) or a matcher over the same patterns. | Needs a shim |
-| `src/compiler/compiler-watch.ts:70` | `Bun.file` | Reads a changed file on watch flush. | `readFile`. | Needs a shim |
-| `src/generation/build-project-analysis.ts:63` | `Bun.file` | Reads controller sources for route analysis. | `readFile`. | Needs a shim |
-| `src/generation/build-project-analysis.ts:102` | `Bun.resolveSync` | Resolves `elysia/package.json` from the project root to read the installed Elysia version. | `createRequire().resolve`. Note: Node's resolver has no global-install-cache fallback, which is the desired behavior here — the CLI guide documents that `Bun.resolveSync` can answer from Bun's global cache with an unrelated release. | Needs a shim |
-| `src/generation/build-project-analysis.ts:103` | `Bun.file` | Reads the resolved Elysia manifest JSON. | `readFile` + `JSON.parse`. | Needs a shim |
-| `src/generation/cli-configuration.ts:68` | `Bun.file` | Probes for `aponia-cli.json`. | `fs` `exists` / `access`. | Needs a shim |
-| `src/generation/cli-configuration.ts:69` | `Bun.file` | Probes for legacy `aponia.json`. | `exists` / `access`. | Needs a shim |
-| `src/generation/cli-configuration.ts:285` | `Bun.BunFile` (type) | Type of the file handle `readJsonObject` takes. | The shim's file-handle type. | Needs a shim |
-| `src/generation/file-scanner.ts:22` | `Bun.Glob` | Builds ignore matchers for the file scan. | `node:fs` `glob` or a matcher. | Needs a shim |
-| `src/generation/file-scanner.ts:26` | `Bun.Glob` | Scans the project for source files. | `node:fs` `glob`. | Needs a shim |
-| `src/generation/file-writer.ts:40` | `Bun.write` | Writes a generated file. | `writeFile`. | Needs a shim |
-| `src/generation/generated-source-formatter.ts:128` | `Bun.file` | Probes whether the project installed `vite-plus` itself. | `exists` / `access`. | Needs a shim |
-| `src/generation/generated-source-formatter.ts:147` | `Bun.resolveSync` | Resolves the project's formatter module for import. | `createRequire().resolve` + `pathToFileURL` import (already used at the call site). | Needs a shim |
-| `src/generation/invoker-generator.ts:105` | `Bun.file` | `CREATE` vs `UPDATE` decision for the invoker module (exists check). | `exists` / `access`. | Needs a shim |
-| `src/generation/invoker-generator.ts:109` | `Bun.file` | Same decision for the descriptor module. | `exists` / `access`. | Needs a shim |
-| `src/generation/mcp-generator.ts:52` | `Bun.file` | Reads the root module to register the MCP feature. | `readFile`. | Needs a shim |
-| `src/generation/mcp-generator.ts:69` | `Bun.write` | Writes the updated root module. | `writeFile`. | Needs a shim |
-| `src/generation/mcp-generator.ts:134` | `Bun.file` | Probes a candidate `package.json` for dependency updates. | `exists` / `access`. | Needs a shim |
-| `src/generation/mcp-generator.ts:146` | `Bun.write` | Writes the updated `package.json`. | `writeFile`. | Needs a shim |
-| `src/generation/project-generator.ts:100` | `Bun.file` | Reads a starter template file. | `readFile`. | Needs a shim |
-| `src/generation/project-generator.ts:106` | `Bun.write` | Writes the rendered starter file. | `writeFile`. | Needs a shim |
-| `src/generation/project-generator.ts:122` | `Bun.spawn` | Runs `git init` for `aponia new`. | `spawn`. | Needs a shim |
-| `src/generation/project-generator.ts:132` | `Bun.spawn` | Runs `<packageManager> install` for `aponia new`. | `spawn`. | Needs a shim |
-| `src/generation/schematic-collection.ts:49` | `Bun.file` | Reads a collection's `collection.json`. | `readFile` + `JSON.parse`. | Needs a shim |
-| `src/generation/schematic-collection.ts:84` | `Bun.resolveSync` | Resolves a factory/schema specifier from a collection root. | `createRequire().resolve`. | Needs a shim |
-| `src/generation/schematic-collection.ts:139` | `Bun.file` | Checks a schematic factory file exists. | `exists` / `access`. | Needs a shim |
-| `src/generation/schematic-collection.ts:232` | `Bun.file` | Checks a schematic schema file exists. | `exists` / `access`. | Needs a shim |
-| `src/generation/schematic-collection.ts:237` | `Bun.file` | Reads a schematic schema JSON. | `readFile` + `JSON.parse`. | Needs a shim |
-| `src/generation/schematic-generator.ts:194` | `Bun.file` | Reads a module file for registration. | `readFile`. | Needs a shim |
-| `src/generation/schematic-generator.ts:318` | `Bun.file` | Probes the project `package.json`. | `exists` / `access`. | Needs a shim |
-| `src/generation/schematic-generator.ts:330` | `Bun.file` | Probes the project `tsconfig.json`. | `exists` / `access`. | Needs a shim |
-| `src/generation/upgrade-generator.ts:32` | `Bun.file` | Probes the project `package.json` for `upgrade`. | `exists` / `access`. | Needs a shim |
-| `src/generation/upgrade-generator.ts:49` | `Bun.write` | Writes the updated manifest. | `writeFile`. | Needs a shim |
-| `src/generation/upgrade-generator.ts:53` | `Bun.spawn` | Runs `bun install` after `upgrade`. | `spawn`. | Needs a shim |
-| `src/generation/workspace-application.ts:3` | `import { $ } from "bun"` | Imports Bun's shell helper; the only use is `$.escape` (line 350) when rewriting a `package.json` script. | A small shell-escaping helper. | Needs a shim |
-| `src/generation/workspace-application.ts:175` | `Bun.file` | Reads a `tsconfig.json` while moving an application. | `readFile`. | Needs a shim |
-| `src/generation/workspace-application.ts:176` | `Bun.write` | Writes a `tsconfig.json`. | `writeFile`. | Needs a shim |
-| `src/generation/workspace-application.ts:183` | `Bun.write` | Writes a `tsconfig.json`. | `writeFile`. | Needs a shim |
-| `src/generation/workspace-application.ts:302` | `Bun.Glob` | Scans files to move when generating a second application. | `node:fs` `glob`. | Needs a shim |
-| `src/generation/workspace-application.ts:305` | `Bun.file` | Reads a file while checking relative imports for the move. | `readFile`. | Needs a shim |
-| `src/generation/workspace-application.ts:475` | `Bun.file` | Reads a file's content (and mode) for copying. | `readFile` + `stat`. | Needs a shim |
-| `src/generation/workspace-generators.ts:59` | `Bun.spawn` | Runs `bun install` after generating a standalone package. | `spawn`. | Needs a shim |
-| `src/generation/workspace-generators.ts:527` | `Bun.file` | Reads the root manifest. | `readFile` + `JSON.parse`. | Needs a shim |
-| `src/generation/workspace-generators.ts:541` | `Bun.write` | Writes the root manifest (workspace entries). | `writeFile`. | Needs a shim |
-| `src/generation/workspace-generators.ts:547` | `Bun.file` | Reads `aponia-cli.json`. | `readFile` + `JSON.parse`. | Needs a shim |
-| `src/generation/workspace-generators.ts:579` | `Bun.write` | Writes `aponia-cli.json`. | `writeFile`. | Needs a shim |
-| `src/generation/workspace-generators.ts:594` | `Bun.file` | Reads `tsconfig.json`. | `readFile` + `JSON.parse`. | Needs a shim |
-| `src/generation/workspace-generators.ts:604` | `Bun.write` | Writes `tsconfig.json`. | `writeFile`. | Needs a shim |
-| `src/generation/workspace-generators.ts:618` | `Bun.file` | Reads the target application manifest. | `readFile` + `JSON.parse`. | Needs a shim |
-| `src/generation/workspace-generators.ts:627` | `Bun.write` | Writes the target manifest. | `writeFile`. | Needs a shim |
-| `src/generation/workspace-generators.ts:638` | `Bun.spawn` | Runs `bun install` after generating a library/plugin. | `spawn`. | Needs a shim |
-| `src/library/check-library.ts:54` | `Bun.file` | Probes `src/index.ts` for `aponia library check`. | `exists` / `access`. | Needs a shim |
-| `src/library/check-library.ts:62` | `Bun.file` | Probes a required file's existence. | `exists` / `access`. | Needs a shim |
-| `src/library/check-library.ts:84` | `Bun.file` | Reads a manifest/label JSON for the check. | `readFile` + `JSON.parse`. | Needs a shim |
-| `src/library/check-library.ts:307` | `Bun.Glob` | Collects `src/**/*.ts` for the source-neutrality check. | `node:fs` `glob`. | Needs a shim |
-| `src/library/check-library.ts:311` | `Bun.file` | Reads each source for the neutrality check. | `readFile`. | Needs a shim |
-| `src/library/check-library.ts:343` | `Bun.Glob` | Collects `src/**/*.ts` for the runtime-import check. | `node:fs` `glob`. | Needs a shim |
-| `src/library/check-library.ts:347` | `Bun.file` | Reads each source for the runtime-import check. | `readFile`. | Needs a shim |
+| File:line                                          | API                       | What it does                                                                                              | Node equivalent                                                                                                                                                                                                                          | Severity     |
+| -------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `src/bundler/aponia-build-plugin.ts:50`            | `Bun.BunPlugin` (type)    | Return type of `buildPlugin()`; see [blocker 5](#5-the-build-plugin--bunbunplugin-verified).              | None — see blocker 5.                                                                                                                                                                                                                    | Blocker      |
+| `src/commands/info.ts:98`                          | `Bun.version`             | Reports the Bun version in `aponia info`.                                                                 | `process.version` plus a runtime probe; on Node the field reports the Node version instead.                                                                                                                                              | Trivial      |
+| `src/agent/init-agent.ts:120`                      | `Bun.file`                | Reads an existing agent guide file before merging the marker block.                                       | `node:fs/promises` `readFile`.                                                                                                                                                                                                           | Needs a shim |
+| `src/agent/init-agent.ts:133`                      | `Bun.write`               | Writes the merged guide file.                                                                             | `writeFile`.                                                                                                                                                                                                                             | Needs a shim |
+| `src/commands/dev-server.ts:128`                   | `Bun.spawn`               | Spawns `["bun", "--watch", entry]` for `aponia dev`.                                                      | `node:child_process` `spawn`; the spawned command becomes a Node dev runner decision.                                                                                                                                                    | Needs a shim |
+| `src/commands/info.ts:126`                         | `Bun.file`                | Reads a project manifest/config JSON for `aponia info`.                                                   | `readFile` + `JSON.parse`.                                                                                                                                                                                                               | Needs a shim |
+| `src/commands/info.ts:154`                         | `Bun.spawnSync`           | `git rev-parse --abbrev-ref HEAD`.                                                                        | `spawnSync`.                                                                                                                                                                                                                             | Needs a shim |
+| `src/commands/info.ts:155`                         | `Bun.spawnSync`           | `git rev-parse --short HEAD`.                                                                             | `spawnSync`.                                                                                                                                                                                                                             | Needs a shim |
+| `src/commands/run-cli.ts:154`                      | `Bun.spawnSync`           | Runs `bun run build` during `library publish`.                                                            | `spawnSync`.                                                                                                                                                                                                                             | Needs a shim |
+| `src/commands/run-cli.ts:163`                      | `Bun.spawnSync`           | Runs `npm pack --dry-run`.                                                                                | `spawnSync`.                                                                                                                                                                                                                             | Needs a shim |
+| `src/commands/run-cli.ts:179`                      | `Bun.spawnSync`           | Runs `npm publish --access public` (with `--tag` when given).                                             | `spawnSync`.                                                                                                                                                                                                                             | Needs a shim |
+| `src/commands/run-cli.ts:348`                      | `Bun.spawn`               | Runs a workspace script command (`run` subcommand).                                                       | `spawn`.                                                                                                                                                                                                                                 | Needs a shim |
+| `src/commands/run-cli.ts:364`                      | `Bun.file`                | Reads a workspace `package.json` to check for a `build` script.                                           | `readFile` + `JSON.parse`.                                                                                                                                                                                                               | Needs a shim |
+| `src/commands/run-cli.ts:383`                      | `Bun.file`                | Reads the project configuration file.                                                                     | `readFile` + `JSON.parse`.                                                                                                                                                                                                               | Needs a shim |
+| `src/commands/run-cli.ts:421`                      | `Bun.write`               | Writes a generated file from `aponia add`.                                                                | `writeFile`.                                                                                                                                                                                                                             | Needs a shim |
+| `src/commands/run-cli.ts:427`                      | `Bun.spawn`               | Runs `bun install` after `aponia add`.                                                                    | `spawn`.                                                                                                                                                                                                                                 | Needs a shim |
+| `src/commands/start-server.ts:52`                  | `Bun.spawn`               | Spawns the configured exec (default `"bun"`) with the entry file for `aponia start`.                      | `spawn`.                                                                                                                                                                                                                                 | Needs a shim |
+| `src/commands/start-server.ts:80`                  | `Bun.file`                | Reads the start configuration file.                                                                       | `readFile` + `JSON.parse`.                                                                                                                                                                                                               | Needs a shim |
+| `src/compiler/compiler-engine.ts:335`              | `Bun.file`                | Reads each project source file for the safety engine.                                                     | `readFile`.                                                                                                                                                                                                                              | Needs a shim |
+| `src/compiler/compiler-watch.ts:54`                | `Bun.Glob`                | Builds ignore matchers from the ignore list.                                                              | `node:fs` `glob` (verified on Node v24.22.1) or a matcher over the same patterns.                                                                                                                                                        | Needs a shim |
+| `src/compiler/compiler-watch.ts:70`                | `Bun.file`                | Reads a changed file on watch flush.                                                                      | `readFile`.                                                                                                                                                                                                                              | Needs a shim |
+| `src/generation/build-project-analysis.ts:63`      | `Bun.file`                | Reads controller sources for route analysis.                                                              | `readFile`.                                                                                                                                                                                                                              | Needs a shim |
+| `src/generation/build-project-analysis.ts:102`     | `Bun.resolveSync`         | Resolves `elysia/package.json` from the project root to read the installed Elysia version.                | `createRequire().resolve`. Note: Node's resolver has no global-install-cache fallback, which is the desired behavior here — the CLI guide documents that `Bun.resolveSync` can answer from Bun's global cache with an unrelated release. | Needs a shim |
+| `src/generation/build-project-analysis.ts:103`     | `Bun.file`                | Reads the resolved Elysia manifest JSON.                                                                  | `readFile` + `JSON.parse`.                                                                                                                                                                                                               | Needs a shim |
+| `src/generation/cli-configuration.ts:68`           | `Bun.file`                | Probes for `aponia-cli.json`.                                                                             | `fs` `exists` / `access`.                                                                                                                                                                                                                | Needs a shim |
+| `src/generation/cli-configuration.ts:69`           | `Bun.file`                | Probes for legacy `aponia.json`.                                                                          | `exists` / `access`.                                                                                                                                                                                                                     | Needs a shim |
+| `src/generation/cli-configuration.ts:285`          | `Bun.BunFile` (type)      | Type of the file handle `readJsonObject` takes.                                                           | The shim's file-handle type.                                                                                                                                                                                                             | Needs a shim |
+| `src/generation/file-scanner.ts:22`                | `Bun.Glob`                | Builds ignore matchers for the file scan.                                                                 | `node:fs` `glob` or a matcher.                                                                                                                                                                                                           | Needs a shim |
+| `src/generation/file-scanner.ts:26`                | `Bun.Glob`                | Scans the project for source files.                                                                       | `node:fs` `glob`.                                                                                                                                                                                                                        | Needs a shim |
+| `src/generation/file-writer.ts:40`                 | `Bun.write`               | Writes a generated file.                                                                                  | `writeFile`.                                                                                                                                                                                                                             | Needs a shim |
+| `src/generation/generated-source-formatter.ts:128` | `Bun.file`                | Probes whether the project installed `vite-plus` itself.                                                  | `exists` / `access`.                                                                                                                                                                                                                     | Needs a shim |
+| `src/generation/generated-source-formatter.ts:147` | `Bun.resolveSync`         | Resolves the project's formatter module for import.                                                       | `createRequire().resolve` + `pathToFileURL` import (already used at the call site).                                                                                                                                                      | Needs a shim |
+| `src/generation/invoker-generator.ts:105`          | `Bun.file`                | `CREATE` vs `UPDATE` decision for the invoker module (exists check).                                      | `exists` / `access`.                                                                                                                                                                                                                     | Needs a shim |
+| `src/generation/invoker-generator.ts:109`          | `Bun.file`                | Same decision for the descriptor module.                                                                  | `exists` / `access`.                                                                                                                                                                                                                     | Needs a shim |
+| `src/generation/mcp-generator.ts:52`               | `Bun.file`                | Reads the root module to register the MCP feature.                                                        | `readFile`.                                                                                                                                                                                                                              | Needs a shim |
+| `src/generation/mcp-generator.ts:69`               | `Bun.write`               | Writes the updated root module.                                                                           | `writeFile`.                                                                                                                                                                                                                             | Needs a shim |
+| `src/generation/mcp-generator.ts:134`              | `Bun.file`                | Probes a candidate `package.json` for dependency updates.                                                 | `exists` / `access`.                                                                                                                                                                                                                     | Needs a shim |
+| `src/generation/mcp-generator.ts:146`              | `Bun.write`               | Writes the updated `package.json`.                                                                        | `writeFile`.                                                                                                                                                                                                                             | Needs a shim |
+| `src/generation/project-generator.ts:100`          | `Bun.file`                | Reads a starter template file.                                                                            | `readFile`.                                                                                                                                                                                                                              | Needs a shim |
+| `src/generation/project-generator.ts:106`          | `Bun.write`               | Writes the rendered starter file.                                                                         | `writeFile`.                                                                                                                                                                                                                             | Needs a shim |
+| `src/generation/project-generator.ts:122`          | `Bun.spawn`               | Runs `git init` for `aponia new`.                                                                         | `spawn`.                                                                                                                                                                                                                                 | Needs a shim |
+| `src/generation/project-generator.ts:132`          | `Bun.spawn`               | Runs `<packageManager> install` for `aponia new`.                                                         | `spawn`.                                                                                                                                                                                                                                 | Needs a shim |
+| `src/generation/schematic-collection.ts:49`        | `Bun.file`                | Reads a collection's `collection.json`.                                                                   | `readFile` + `JSON.parse`.                                                                                                                                                                                                               | Needs a shim |
+| `src/generation/schematic-collection.ts:84`        | `Bun.resolveSync`         | Resolves a factory/schema specifier from a collection root.                                               | `createRequire().resolve`.                                                                                                                                                                                                               | Needs a shim |
+| `src/generation/schematic-collection.ts:139`       | `Bun.file`                | Checks a schematic factory file exists.                                                                   | `exists` / `access`.                                                                                                                                                                                                                     | Needs a shim |
+| `src/generation/schematic-collection.ts:232`       | `Bun.file`                | Checks a schematic schema file exists.                                                                    | `exists` / `access`.                                                                                                                                                                                                                     | Needs a shim |
+| `src/generation/schematic-collection.ts:237`       | `Bun.file`                | Reads a schematic schema JSON.                                                                            | `readFile` + `JSON.parse`.                                                                                                                                                                                                               | Needs a shim |
+| `src/generation/schematic-generator.ts:194`        | `Bun.file`                | Reads a module file for registration.                                                                     | `readFile`.                                                                                                                                                                                                                              | Needs a shim |
+| `src/generation/schematic-generator.ts:318`        | `Bun.file`                | Probes the project `package.json`.                                                                        | `exists` / `access`.                                                                                                                                                                                                                     | Needs a shim |
+| `src/generation/schematic-generator.ts:330`        | `Bun.file`                | Probes the project `tsconfig.json`.                                                                       | `exists` / `access`.                                                                                                                                                                                                                     | Needs a shim |
+| `src/generation/upgrade-generator.ts:32`           | `Bun.file`                | Probes the project `package.json` for `upgrade`.                                                          | `exists` / `access`.                                                                                                                                                                                                                     | Needs a shim |
+| `src/generation/upgrade-generator.ts:49`           | `Bun.write`               | Writes the updated manifest.                                                                              | `writeFile`.                                                                                                                                                                                                                             | Needs a shim |
+| `src/generation/upgrade-generator.ts:53`           | `Bun.spawn`               | Runs `bun install` after `upgrade`.                                                                       | `spawn`.                                                                                                                                                                                                                                 | Needs a shim |
+| `src/generation/workspace-application.ts:3`        | `import { $ } from "bun"` | Imports Bun's shell helper; the only use is `$.escape` (line 350) when rewriting a `package.json` script. | A small shell-escaping helper.                                                                                                                                                                                                           | Needs a shim |
+| `src/generation/workspace-application.ts:175`      | `Bun.file`                | Reads a `tsconfig.json` while moving an application.                                                      | `readFile`.                                                                                                                                                                                                                              | Needs a shim |
+| `src/generation/workspace-application.ts:176`      | `Bun.write`               | Writes a `tsconfig.json`.                                                                                 | `writeFile`.                                                                                                                                                                                                                             | Needs a shim |
+| `src/generation/workspace-application.ts:183`      | `Bun.write`               | Writes a `tsconfig.json`.                                                                                 | `writeFile`.                                                                                                                                                                                                                             | Needs a shim |
+| `src/generation/workspace-application.ts:302`      | `Bun.Glob`                | Scans files to move when generating a second application.                                                 | `node:fs` `glob`.                                                                                                                                                                                                                        | Needs a shim |
+| `src/generation/workspace-application.ts:305`      | `Bun.file`                | Reads a file while checking relative imports for the move.                                                | `readFile`.                                                                                                                                                                                                                              | Needs a shim |
+| `src/generation/workspace-application.ts:475`      | `Bun.file`                | Reads a file's content (and mode) for copying.                                                            | `readFile` + `stat`.                                                                                                                                                                                                                     | Needs a shim |
+| `src/generation/workspace-generators.ts:59`        | `Bun.spawn`               | Runs `bun install` after generating a standalone package.                                                 | `spawn`.                                                                                                                                                                                                                                 | Needs a shim |
+| `src/generation/workspace-generators.ts:527`       | `Bun.file`                | Reads the root manifest.                                                                                  | `readFile` + `JSON.parse`.                                                                                                                                                                                                               | Needs a shim |
+| `src/generation/workspace-generators.ts:541`       | `Bun.write`               | Writes the root manifest (workspace entries).                                                             | `writeFile`.                                                                                                                                                                                                                             | Needs a shim |
+| `src/generation/workspace-generators.ts:547`       | `Bun.file`                | Reads `aponia-cli.json`.                                                                                  | `readFile` + `JSON.parse`.                                                                                                                                                                                                               | Needs a shim |
+| `src/generation/workspace-generators.ts:579`       | `Bun.write`               | Writes `aponia-cli.json`.                                                                                 | `writeFile`.                                                                                                                                                                                                                             | Needs a shim |
+| `src/generation/workspace-generators.ts:594`       | `Bun.file`                | Reads `tsconfig.json`.                                                                                    | `readFile` + `JSON.parse`.                                                                                                                                                                                                               | Needs a shim |
+| `src/generation/workspace-generators.ts:604`       | `Bun.write`               | Writes `tsconfig.json`.                                                                                   | `writeFile`.                                                                                                                                                                                                                             | Needs a shim |
+| `src/generation/workspace-generators.ts:618`       | `Bun.file`                | Reads the target application manifest.                                                                    | `readFile` + `JSON.parse`.                                                                                                                                                                                                               | Needs a shim |
+| `src/generation/workspace-generators.ts:627`       | `Bun.write`               | Writes the target manifest.                                                                               | `writeFile`.                                                                                                                                                                                                                             | Needs a shim |
+| `src/generation/workspace-generators.ts:638`       | `Bun.spawn`               | Runs `bun install` after generating a library/plugin.                                                     | `spawn`.                                                                                                                                                                                                                                 | Needs a shim |
+| `src/library/check-library.ts:54`                  | `Bun.file`                | Probes `src/index.ts` for `aponia library check`.                                                         | `exists` / `access`.                                                                                                                                                                                                                     | Needs a shim |
+| `src/library/check-library.ts:62`                  | `Bun.file`                | Probes a required file's existence.                                                                       | `exists` / `access`.                                                                                                                                                                                                                     | Needs a shim |
+| `src/library/check-library.ts:84`                  | `Bun.file`                | Reads a manifest/label JSON for the check.                                                                | `readFile` + `JSON.parse`.                                                                                                                                                                                                               | Needs a shim |
+| `src/library/check-library.ts:307`                 | `Bun.Glob`                | Collects `src/**/*.ts` for the source-neutrality check.                                                   | `node:fs` `glob`.                                                                                                                                                                                                                        | Needs a shim |
+| `src/library/check-library.ts:311`                 | `Bun.file`                | Reads each source for the neutrality check.                                                               | `readFile`.                                                                                                                                                                                                                              | Needs a shim |
+| `src/library/check-library.ts:343`                 | `Bun.Glob`                | Collects `src/**/*.ts` for the runtime-import check.                                                      | `node:fs` `glob`.                                                                                                                                                                                                                        | Needs a shim |
+| `src/library/check-library.ts:347`                 | `Bun.file`                | Reads each source for the runtime-import check.                                                           | `readFile`.                                                                                                                                                                                                                              | Needs a shim |
 
 Two CLI design notes, both [verified] from `packages/cli/AGENTS.md`:
 
@@ -348,27 +348,27 @@ All 11 uses in these four packages are blockers; see
 [What gates platform-node](#what-gates-platform-node-the-12-blockers) for the
 detail. Summarized here for the inventory:
 
-| Package | File:line | API | Severity |
-| --- | --- | --- | --- |
-| `platform-hono` | `src/host/hono-host.ts:206` | `Bun.file` (static assets) | Blocker |
-| `platform-hono` | `src/host/hono-host.ts:228` | `Bun.serve` (listener) | Blocker |
-| `platform-hono` | `src/routing/download-file.ts:35` | `Bun.file` (download body) | Blocker |
-| `platform-h3` | `src/host/h3-host.ts:241` | `Bun.file` (static assets) | Blocker |
-| `platform-h3` | `src/host/h3-host.ts:266` | `Bun.serve` (listener) | Blocker |
-| `platform-h3` | `src/routing/download-file.ts:35` | `Bun.file` (download body) | Blocker |
-| `platform-elysia` | `src/compiler/register.ts:2` | `import { plugin } from "bun"` | Blocker |
-| `platform-elysia` | `src/compiler/register.ts:22` | `Bun.file` (onLoad source read) | Blocker |
-| `platform-elysia` | `src/routing/static-assets.ts:29` | `Bun.file` (static assets) | Blocker |
-| `auth` | `src/password/password-hasher.service.ts:8` | `Bun.password.hash` | Blocker |
-| `auth` | `src/password/password-hasher.service.ts:14` | `Bun.password.verify` | Blocker |
+| Package           | File:line                                    | API                             | Severity |
+| ----------------- | -------------------------------------------- | ------------------------------- | -------- |
+| `platform-hono`   | `src/host/hono-host.ts:206`                  | `Bun.file` (static assets)      | Blocker  |
+| `platform-hono`   | `src/host/hono-host.ts:228`                  | `Bun.serve` (listener)          | Blocker  |
+| `platform-hono`   | `src/routing/download-file.ts:35`            | `Bun.file` (download body)      | Blocker  |
+| `platform-h3`     | `src/host/h3-host.ts:241`                    | `Bun.file` (static assets)      | Blocker  |
+| `platform-h3`     | `src/host/h3-host.ts:266`                    | `Bun.serve` (listener)          | Blocker  |
+| `platform-h3`     | `src/routing/download-file.ts:35`            | `Bun.file` (download body)      | Blocker  |
+| `platform-elysia` | `src/compiler/register.ts:2`                 | `import { plugin } from "bun"`  | Blocker  |
+| `platform-elysia` | `src/compiler/register.ts:22`                | `Bun.file` (onLoad source read) | Blocker  |
+| `platform-elysia` | `src/routing/static-assets.ts:29`            | `Bun.file` (static assets)      | Blocker  |
+| `auth`            | `src/password/password-hasher.service.ts:8`  | `Bun.password.hash`             | Blocker  |
+| `auth`            | `src/password/password-hasher.service.ts:14` | `Bun.password.verify`           | Blocker  |
 
 ### `@aponiajs/view` — 3 items (needs a shim)
 
-| File:line | API | What it does | Node equivalent | Severity |
-| --- | --- | --- | --- | --- |
-| `src/engines/blade-view-engine.ts:416` | `Bun.file` | Loads a Blade template source (`.text()`), cached when enabled. | `node:fs/promises` `readFile`. | Needs a shim |
-| `src/engines/blade-view-engine.ts:426` | `Bun.file` | Probes candidate template paths (`.exists()`). | `fs` `access`. | Needs a shim |
-| `src/engines/html-view-engine.ts:26` | `Bun.file` | Loads an HTML template, or treats the string as a literal when no file exists. | `readFile` + `access`. | Needs a shim |
+| File:line                              | API        | What it does                                                                   | Node equivalent                | Severity     |
+| -------------------------------------- | ---------- | ------------------------------------------------------------------------------ | ------------------------------ | ------------ |
+| `src/engines/blade-view-engine.ts:416` | `Bun.file` | Loads a Blade template source (`.text()`), cached when enabled.                | `node:fs/promises` `readFile`. | Needs a shim |
+| `src/engines/blade-view-engine.ts:426` | `Bun.file` | Probes candidate template paths (`.exists()`).                                 | `fs` `access`.                 | Needs a shim |
+| `src/engines/html-view-engine.ts:26`   | `Bun.file` | Loads an HTML template, or treats the string as a literal when no file exists. | `readFile` + `access`.         | Needs a shim |
 
 These run in the request path (a controller renders a view), so they are runtime
 shims, not tooling — but each is a one-call `readFile` swap once a filesystem
@@ -376,10 +376,10 @@ abstraction exists.
 
 ### `@aponiajs/devtools` — 2 items (needs a shim)
 
-| File:line | API | What it does | Node equivalent | Severity |
-| --- | --- | --- | --- | --- |
-| `src/source/source.resolver.ts:24` | `Bun.file` | Reads a project source file for the `/__devtools/source` endpoint. | `readFile`. | Needs a shim |
-| `src/source/source.resolver.ts:133` | `Bun.Glob` | Discovers `src/**/*.ts` for source lookup. | `node:fs` `glob`. | Needs a shim |
+| File:line                           | API        | What it does                                                       | Node equivalent   | Severity     |
+| ----------------------------------- | ---------- | ------------------------------------------------------------------ | ----------------- | ------------ |
+| `src/source/source.resolver.ts:24`  | `Bun.file` | Reads a project source file for the `/__devtools/source` endpoint. | `readFile`.       | Needs a shim |
+| `src/source/source.resolver.ts:133` | `Bun.Glob` | Discovers `src/**/*.ts` for source lookup.                         | `node:fs` `glob`. | Needs a shim |
 
 Both run inside the application process (the devtools surface is served by the
 running application), so they are runtime shims. The `Bun.env` mention at
@@ -387,10 +387,10 @@ running application), so they are runtime shims. The `Bun.env` mention at
 
 ### `@aponiajs/schematics` — 2 items (needs a shim)
 
-| File:line | API | What it does | Node equivalent | Severity |
-| --- | --- | --- | --- | --- |
-| `src/lib/collection.ts:9` | `Bun.file` | Reads a collection's `collection.json`. | `readFile` + `JSON.parse`. | Needs a shim |
-| `src/lib/schematic.factory.ts:119` | `Bun.file` | Reads a template file for rendering. | `readFile`. | Needs a shim |
+| File:line                          | API        | What it does                            | Node equivalent            | Severity     |
+| ---------------------------------- | ---------- | --------------------------------------- | -------------------------- | ------------ |
+| `src/lib/collection.ts:9`          | `Bun.file` | Reads a collection's `collection.json`. | `readFile` + `JSON.parse`. | Needs a shim |
+| `src/lib/schematic.factory.ts:119` | `Bun.file` | Reads a template file for rendering.    | `readFile`.                | Needs a shim |
 
 ## Doc-comment mentions
 
@@ -398,18 +398,18 @@ Twelve lines mention a Bun API in a comment or doc example but call nothing.
 They are not counted as uses, but they are listed so a later reader does not
 re-audit them as missing [verified by reading each line in context]:
 
-| File:line | Mention | What it is |
-| --- | --- | --- |
-| `packages/cli/src/bundler/aponia-build-plugin.ts:16,23` | `Bun.build` | Doc example showing registration in a `Bun.build` script. |
-| `packages/cli/src/generation/file-scanner.ts:8` | `Bun.Glob` | Comment explaining why the scan uses `Bun.Glob` instead of `fast-glob`. |
-| `packages/cli/src/generation/generated-source-formatter.ts:120` | `Bun.resolveSync` | Comment warning about the global-install-cache fallback. |
-| `packages/core/src/application/bootstrap.ts:301` | `Bun.serve` | Doc comment: Hono/H3 hosts return the `Bun.serve` object. |
-| `packages/core/src/routing/static-dispatch.ts:14` | `Bun.serve` | Doc comment on the `bunRoutes` field. |
-| `packages/devtools/src/module/devtools.module.ts:78` | `Bun.env` | JSDoc usage example. |
-| `packages/platform-elysia/src/routing/download-file.ts:14` | `Bun.file` | Doc comment (the code uses Elysia's `file()`). |
-| `packages/platform-h3/src/routing/download-file.ts:8,12` | `Bun.file` | Doc comments (the code calls `Bun.file` at line 35 — counted above). |
-| `packages/platform-hono/src/routing/download-file.ts:8,12` | `Bun.file` | Doc comments (the code calls `Bun.file` at line 35 — counted above). |
-| `examples/files/src/static-assets.ts:16` | `Bun.serve` | Comment in the files example. |
+| File:line                                                       | Mention           | What it is                                                              |
+| --------------------------------------------------------------- | ----------------- | ----------------------------------------------------------------------- |
+| `packages/cli/src/bundler/aponia-build-plugin.ts:16,23`         | `Bun.build`       | Doc example showing registration in a `Bun.build` script.               |
+| `packages/cli/src/generation/file-scanner.ts:8`                 | `Bun.Glob`        | Comment explaining why the scan uses `Bun.Glob` instead of `fast-glob`. |
+| `packages/cli/src/generation/generated-source-formatter.ts:120` | `Bun.resolveSync` | Comment warning about the global-install-cache fallback.                |
+| `packages/core/src/application/bootstrap.ts:301`                | `Bun.serve`       | Doc comment: Hono/H3 hosts return the `Bun.serve` object.               |
+| `packages/core/src/routing/static-dispatch.ts:14`               | `Bun.serve`       | Doc comment on the `bunRoutes` field.                                   |
+| `packages/devtools/src/module/devtools.module.ts:78`            | `Bun.env`         | JSDoc usage example.                                                    |
+| `packages/platform-elysia/src/routing/download-file.ts:14`      | `Bun.file`        | Doc comment (the code uses Elysia's `file()`).                          |
+| `packages/platform-h3/src/routing/download-file.ts:8,12`        | `Bun.file`        | Doc comments (the code calls `Bun.file` at line 35 — counted above).    |
+| `packages/platform-hono/src/routing/download-file.ts:8,12`      | `Bun.file`        | Doc comments (the code calls `Bun.file` at line 35 — counted above).    |
+| `examples/files/src/static-assets.ts:16`                        | `Bun.serve`       | Comment in the files example.                                           |
 
 ## Release scripts (dev tooling)
 
@@ -418,22 +418,22 @@ re-audit them as missing [verified by reading each line in context]:
 and none has to run on Node for `platform-node` to work. They are listed so the
 list is complete, not because they gate anything.
 
-| File | Lines | APIs used | What they do |
-| --- | --- | --- | --- |
-| `scripts/update-elysia-version.ts` | 8 | `Bun.file`, `Bun.write`, `Bun.Glob` | Reads/writes manifests and docs to sync the pinned Elysia version. |
-| `scripts/nest-layout-codemod.ts` | 7 | `Bun.file`, `Bun.write` | Reads and rewrites sources for the Nest-layout codemod. |
-| `scripts/verify-release.ts` | 6 | `Bun.file`, `Bun.env`, `Bun.semver` | Release gate: reads manifests, compares versions with `Bun.semver.order` (the repo already depends on the `semver` package, so `semver.compare` is the drop-in). |
-| `scripts/canary-version.ts` | 5 | `Bun.file`, `Bun.argv`, `Bun.env` | Stamps canary versions; reads `GITHUB_SHA` / `GITHUB_OUTPUT`. |
-| `scripts/verify-packaging.ts` | 4 | `Bun.file`, `Bun.spawn` | Runs publint/attw over packed tarballs. |
-| `scripts/sync-version-references.ts` | 3 | `Bun.file`, `Bun.write` | Syncs version references in the lockfile. |
-| `scripts/sbom.ts` | 3 | `Bun.file`, `Bun.write` | Writes the CycloneDX SBOM from `bun.lock`. |
-| `scripts/distribution-tag.ts` | 3 | `Bun.file`, `Bun.argv`, `Bun.env` | Derives the npm channel; reads `GITHUB_OUTPUT`. |
-| `scripts/coverage-gate.ts` | 3 | `Bun.file` | Reads LCOV for the coverage floor. |
-| `scripts/build-api-reference.ts` | 3 | `Bun.file`, `Bun.write` | Writes the generated API reference. |
-| `scripts/release-branch.ts` | 2 | `Bun.argv`, `Bun.env` | Maps release branches to tags; reads `GITHUB_REF_NAME`. |
-| `scripts/build-docs-site.ts` | 2 | `Bun.file` | Builds the static docs site. |
-| `scripts/public-api.ts` | 1 | `Bun.file` | Reads/writes the frozen public-API snapshot. |
-| `scripts/packages.ts` | 1 | `Bun.file` | Reads the workspace package list. |
+| File                                 | Lines | APIs used                           | What they do                                                                                                                                                     |
+| ------------------------------------ | ----- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/update-elysia-version.ts`   | 8     | `Bun.file`, `Bun.write`, `Bun.Glob` | Reads/writes manifests and docs to sync the pinned Elysia version.                                                                                               |
+| `scripts/nest-layout-codemod.ts`     | 7     | `Bun.file`, `Bun.write`             | Reads and rewrites sources for the Nest-layout codemod.                                                                                                          |
+| `scripts/verify-release.ts`          | 6     | `Bun.file`, `Bun.env`, `Bun.semver` | Release gate: reads manifests, compares versions with `Bun.semver.order` (the repo already depends on the `semver` package, so `semver.compare` is the drop-in). |
+| `scripts/canary-version.ts`          | 5     | `Bun.file`, `Bun.argv`, `Bun.env`   | Stamps canary versions; reads `GITHUB_SHA` / `GITHUB_OUTPUT`.                                                                                                    |
+| `scripts/verify-packaging.ts`        | 4     | `Bun.file`, `Bun.spawn`             | Runs publint/attw over packed tarballs.                                                                                                                          |
+| `scripts/sync-version-references.ts` | 3     | `Bun.file`, `Bun.write`             | Syncs version references in the lockfile.                                                                                                                        |
+| `scripts/sbom.ts`                    | 3     | `Bun.file`, `Bun.write`             | Writes the CycloneDX SBOM from `bun.lock`.                                                                                                                       |
+| `scripts/distribution-tag.ts`        | 3     | `Bun.file`, `Bun.argv`, `Bun.env`   | Derives the npm channel; reads `GITHUB_OUTPUT`.                                                                                                                  |
+| `scripts/coverage-gate.ts`           | 3     | `Bun.file`                          | Reads LCOV for the coverage floor.                                                                                                                               |
+| `scripts/build-api-reference.ts`     | 3     | `Bun.file`, `Bun.write`             | Writes the generated API reference.                                                                                                                              |
+| `scripts/release-branch.ts`          | 2     | `Bun.argv`, `Bun.env`               | Maps release branches to tags; reads `GITHUB_REF_NAME`.                                                                                                          |
+| `scripts/build-docs-site.ts`         | 2     | `Bun.file`                          | Builds the static docs site.                                                                                                                                     |
+| `scripts/public-api.ts`              | 1     | `Bun.file`                          | Reads/writes the frozen public-API snapshot.                                                                                                                     |
+| `scripts/packages.ts`                | 1     | `Bun.file`                          | Reads the workspace package list.                                                                                                                                |
 
 API totals across those 51 lines: `Bun.file` 27, `Bun.write` 7, `Bun.env` 7,
 `Bun.Glob` 4, `Bun.argv` 3, `Bun.spawn` 2, `Bun.spawnSync` 2, `Bun.semver` 1
@@ -452,9 +452,9 @@ entrypoints with `if (import.meta.main)`, which works on Node 24
 
 20 real uses, all `Bun.env`, all trivial [verified]:
 
-| Files | API | What it does | Node equivalent | Severity |
-| --- | --- | --- | --- | --- |
-| `examples/*/src/main.ts` (17 files), `examples/mcp/src/api-key.guard.ts`, `examples/reference/src/infrastructure.ts`, `examples/devtools/src/main.ts` (2 uses) | `Bun.env.PORT`, `Bun.env.JWT_SECRET`, `Bun.env.MCP_TOKEN`, `Bun.env.ENABLE_DEVTOOLS` | Reads the port and dev secrets for the example entrypoints. | `process.env`. | Trivial |
+| Files                                                                                                                                                          | API                                                                                  | What it does                                                | Node equivalent | Severity |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------- | --------------- | -------- |
+| `examples/*/src/main.ts` (17 files), `examples/mcp/src/api-key.guard.ts`, `examples/reference/src/infrastructure.ts`, `examples/devtools/src/main.ts` (2 uses) | `Bun.env.PORT`, `Bun.env.JWT_SECRET`, `Bun.env.MCP_TOKEN`, `Bun.env.ENABLE_DEVTOOLS` | Reads the port and dev secrets for the example entrypoints. | `process.env`.  | Trivial  |
 
 Every example entrypoint reads its port this way, so all 17 runnable examples
 would fail to read `PORT` on Node only in the trivial sense — one identifier
@@ -464,10 +464,10 @@ comment listed above.)
 
 ## `bin/` entrypoints
 
-| File:line | API | What it does | Node equivalent | Severity |
-| --- | --- | --- | --- | --- |
-| `packages/cli/bin/aponia.ts:5` | `Bun.argv` | `runCli(Bun.argv.slice(2))`. | `process.argv.slice(2)`. | Trivial |
-| `packages/create-aponia/bin/create-aponia.ts:5` | `Bun.argv` | `runCli(["new", ...Bun.argv.slice(2)])`. | `process.argv.slice(2)`. | Trivial |
+| File:line                                       | API        | What it does                             | Node equivalent          | Severity |
+| ----------------------------------------------- | ---------- | ---------------------------------------- | ------------------------ | -------- |
+| `packages/cli/bin/aponia.ts:5`                  | `Bun.argv` | `runCli(Bun.argv.slice(2))`.             | `process.argv.slice(2)`. | Trivial  |
+| `packages/create-aponia/bin/create-aponia.ts:5` | `Bun.argv` | `runCli(["new", ...Bun.argv.slice(2)])`. | `process.argv.slice(2)`. | Trivial  |
 
 ## Test-only inventory
 
@@ -477,12 +477,12 @@ is `"test": "bun test"` (40 of 40 packages [verified]), so the Bun lane is the
 only lane that runs them today. The Vite+ conformance lane runs on Node and must
 not call `listen` (per the platform guides) — it does not use these APIs.
 
-| Location | Lines | APIs (by count) |
-| --- | --- | --- |
-| `packages/*/src/**/*.spec.ts` | 513 | `Bun.file` 266, `Bun.write` 173, `Bun.sleep` 42, `Bun.spawn` 14, `Bun.spawnSync` 7, `Bun.Glob` 5, `Bun.serve` 2, `Bun.env` 2, `Bun.build` 2 |
-| `packages/*/test/` (e2e-spec, fixtures, entrypoint specs) | 26 | `Bun.file` 13, `Bun.env` 4, `Bun.sleep` 3, `Bun.spawn` 2, `Bun.write` 2, `Bun.serve` 1, `Bun.argv` 1 |
-| `scripts/*.spec.ts` (guard tests) | 194 | Mostly `Bun.file`/`Bun.write` reads of docs and manifests, plus `Bun.Glob`, `Bun.env`, `Bun.argv`, `Bun.semver`, `Bun.Transpiler` (1 use, `scripts/source-layout.spec.ts:346` — Bun's TypeScript transpiler, used to parse sources in the guard). |
-| `examples/*/test/*.e2e-spec.ts` | 2 | `Bun.file` (fixture setup). |
+| Location                                                  | Lines | APIs (by count)                                                                                                                                                                                                                                   |
+| --------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/*/src/**/*.spec.ts`                             | 513   | `Bun.file` 266, `Bun.write` 173, `Bun.sleep` 42, `Bun.spawn` 14, `Bun.spawnSync` 7, `Bun.Glob` 5, `Bun.serve` 2, `Bun.env` 2, `Bun.build` 2                                                                                                       |
+| `packages/*/test/` (e2e-spec, fixtures, entrypoint specs) | 26    | `Bun.file` 13, `Bun.env` 4, `Bun.sleep` 3, `Bun.spawn` 2, `Bun.write` 2, `Bun.serve` 1, `Bun.argv` 1                                                                                                                                              |
+| `scripts/*.spec.ts` (guard tests)                         | 194   | Mostly `Bun.file`/`Bun.write` reads of docs and manifests, plus `Bun.Glob`, `Bun.env`, `Bun.argv`, `Bun.semver`, `Bun.Transpiler` (1 use, `scripts/source-layout.spec.ts:346` — Bun's TypeScript transpiler, used to parse sources in the guard). |
+| `examples/*/test/*.e2e-spec.ts`                           | 2     | `Bun.file` (fixture setup).                                                                                                                                                                                                                       |
 
 Three test-only uses deserve a callout because they are not file I/O:
 
