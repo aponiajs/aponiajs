@@ -97,7 +97,19 @@ export interface CanActivate {
  * an enhancer. See the design document.
  */
 export interface Interceptor {
-  interceptBefore?(context: ExecutionContext): void | Promise<void>;
+  /**
+   * Runs before the handler, after the guards and the request decode.
+   *
+   * The old pipeline awaits the result and ignores it, so an interceptor
+   * cannot short-circuit there. The single-pass pipeline short-circuits on
+   * any settled value other than `undefined`: the value replaces the handler
+   * result, the remaining `interceptBefore` calls and the handler are
+   * skipped, and `interceptAfter` still runs over the replacement value.
+   * `undefined` means continue. `null`, `false`, and `0` count as values.
+   * A returned Promise is awaited, so an asynchronous interceptor is
+   * supported.
+   */
+  interceptBefore?(context: ExecutionContext): unknown;
 
   /**
    * Receives the handler's result and returns what the response should carry,

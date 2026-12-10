@@ -50,7 +50,7 @@ export class TimingInterceptor implements Interceptor {
 }
 ```
 
-Use a guard to stop a request. `interceptBefore` runs work and lets the request continue. `interceptAfter` can replace the handler result. Returning `undefined` keeps the result as it is. On Elysia, an exception from a guard or the handler goes to the filters without running `interceptAfter`.
+Use a guard to stop a request. `interceptBefore` runs work and lets the request continue on the old pipeline. On the single-pass pipeline (`singlePassPipeline: true`), a return value other than `undefined` short-circuits the request and replaces the handler result instead; see [Single-pass pipeline](../build/single-pass-pipeline.md). `interceptAfter` can replace the handler result. Returning `undefined` keeps the result as it is. On Elysia, an exception from a guard or the handler goes to the filters without running `interceptAfter`.
 
 ## Filter
 

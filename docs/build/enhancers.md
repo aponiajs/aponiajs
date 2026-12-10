@@ -18,7 +18,7 @@ interface CanActivate {
 }
 
 interface Interceptor {
-  interceptBefore?(context: ExecutionContext): void | Promise<void>;
+  interceptBefore?(context: ExecutionContext): unknown;
   interceptAfter?(context: ExecutionContext, response: unknown): unknown;
 }
 
@@ -63,7 +63,13 @@ On Elysia, a refusal ends the request with RFC 9457 Problem Details, status `403
 
 Use an interceptor to observe handler execution or transform its result. Implement the phases the interceptor needs.
 
-- `interceptBefore` runs after the guards and before the handler. The framework awaits it and ignores its return value. Use a guard when the request needs to be refused.
+- `interceptBefore` runs after the guards and before the handler. On the old
+  pipeline the framework awaits it and ignores its return value. On the
+  single-pass pipeline (`singlePassPipeline: true`) a return value other than
+  `undefined` short-circuits the request: it replaces the handler result, the
+  handler never runs, and `interceptAfter` still runs over the replacement
+  value. See [Single-pass pipeline](./single-pass-pipeline.md). Use a guard
+  when the request needs to be refused.
 - `interceptAfter` receives the result and can return a replacement. Return `undefined` to keep the existing result. Values such as `null`, `false`, and `0` replace it. Each after phase receives the result of the previous phase.
 
 This interceptor marks the start and end of a handler run and passes its result through.

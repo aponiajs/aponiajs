@@ -213,7 +213,10 @@ The decorators on a controller class apply to every route it declares; the ones
 on a method apply to that route alone and run after their controller's. A guard
 returning `false` refuses the request with a Problem Details `403`. An
 interceptor declares `interceptBefore` and `interceptAfter` instead of Nest's
-`next.handle()`, and `interceptBefore` cannot short-circuit. A filter that
+`next.handle()`, and `interceptBefore` cannot short-circuit on the old
+pipeline; on the single-pass pipeline (`singlePassPipeline: true`) a return
+value other than `undefined` short-circuits the request instead — see the
+[single-pass pipeline guide](../../docs/build/single-pass-pipeline.md). A filter that
 returns `undefined` or `null` declines, so the next entry in the route's error
 path is consulted; every other value answers. Guards, interceptors, and filters
 are handed an `ExecutionContext` or

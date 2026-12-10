@@ -68,6 +68,58 @@ describe("fast-path core helpers", () => {
     expect(args).toEqual([undefined, 10, "example.com"]);
   });
 
+  test("buildCompiledArguments runs pipes on different parameters concurrently", async () => {
+    const order: string[] = [];
+    let resolveBStarted: () => void = () => {};
+    const bStarted = new Promise<void>((resolve) => {
+      resolveBStarted = resolve;
+    });
+    const pipeA: PipeTransform<unknown, unknown> = {
+      transform: async (v) => {
+        order.push("a-start");
+        await Promise.race([bStarted, new Promise((r) => setTimeout(r, 100))]);
+        order.push("a-end");
+        return v;
+      },
+    };
+    const pipeB: PipeTransform<unknown, unknown> = {
+      transform: async (v) => {
+        order.push("b-start");
+        resolveBStarted();
+        order.push("b-end");
+        return v;
+      },
+    };
+    const plan = compileParameterPlan(
+      [
+        { index: 0, kind: "query", property: "a", pipes: [pipeA] },
+        { index: 1, kind: "query", property: "b", pipes: [pipeB] },
+      ],
+      [],
+      [],
+      undefined,
+      2,
+    );
+    const args = await buildCompiledArguments(plan, {
+      request: new Request("http://example.com/items?a=1&b=2"),
+      path: "/items",
+      body: undefined,
+      query: { a: "1", b: "2" },
+      params: {},
+      headers: {},
+      cookie: {},
+      ip: "127.0.0.1",
+      host: "example.com",
+      store: {},
+      set: { headers: {} },
+      status: () => new Response(null),
+    });
+    expect(args).toEqual(["1", "2"]);
+    // Pipe B started while pipe A was still waiting: the two parameters'
+    // pipes ran concurrently, not one after the other.
+    expect(order.indexOf("b-start")).toBeLessThan(order.indexOf("a-end"));
+  });
+
   test("compileMiddlewareConfigs and runCompiledMiddlewareChain match object, param, wildcard, and excluded rules", async () => {
     @Controller("users")
     class UsersController {}
