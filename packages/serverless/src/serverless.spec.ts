@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { Body, Controller, Get, Module, Post, Query } from "@aponiajs/common";
 import { AponiaFactory } from "@aponiajs/platform-elysia";
+import { albEvent } from "../test/fixtures/alb-event.ts";
+import { functionUrlEvent } from "../test/fixtures/function-url-event.ts";
 import { createLambdaHandler, toFetchHandler, type ServerlessApplication } from "./index.ts";
 
 function echoApplication(): ServerlessApplication {
@@ -228,5 +230,87 @@ describe("serverless adapters", () => {
     } finally {
       await application.close();
     }
+  });
+
+  test("reads a real Application Load Balancer event like an API Gateway v2 event", async () => {
+    const handler = createLambdaHandler(echoApplication());
+    const alb = await handler(albEvent);
+
+    expect(alb.statusCode).toBe(200);
+    expect(alb.isBase64Encoded).toBe(false);
+    expect(JSON.parse(alb.body)).toMatchObject({
+      url: "https://lambda-alb-1234567890.us-east-2.elb.amazonaws.com/lambda/alb?query=1234ABCD&query=5678EFGH",
+      method: "GET",
+      body: "",
+      cookie: null,
+      multi: "one, two",
+    });
+    // ALB answers with the payload 1.0 shape: no `cookies` array.
+    expect("cookies" in alb).toBe(false);
+
+    // The same request through API Gateway payload 2.0 answers identically.
+    const v2 = await handler({
+      version: "2.0",
+      rawPath: "/lambda/alb",
+      rawQueryString: "query=1234ABCD&query=5678EFGH",
+      headers: {
+        host: "lambda-alb-1234567890.us-east-2.elb.amazonaws.com",
+        "x-multi": "one, two",
+      },
+      requestContext: { http: { method: "GET" } },
+    });
+    expect(v2.statusCode).toBe(alb.statusCode);
+    expect(v2.body).toBe(alb.body);
+  });
+
+  test("decodes an ALB base64 body and moves set-cookie into multiValueHeaders", async () => {
+    const handler = createLambdaHandler(echoApplication());
+    const posted = await handler({
+      ...albEvent,
+      httpMethod: "POST",
+      path: "/users",
+      body: Buffer.from('{"name":"ada"}').toString("base64"),
+      isBase64Encoded: true,
+    });
+    expect(JSON.parse(posted.body).body).toBe('{"name":"ada"}');
+
+    const cookies = createLambdaHandler({
+      handle: () => {
+        const response = new Response("ok");
+        response.headers.append("set-cookie", "a=1; Path=/");
+        response.headers.append("set-cookie", "b=2; Path=/");
+        return response;
+      },
+    });
+    const result = await cookies(albEvent);
+    expect((result as { multiValueHeaders?: Record<string, string[]> }).multiValueHeaders).toEqual({
+      "set-cookie": ["a=1; Path=/", "b=2; Path=/"],
+    });
+    expect(Object.keys(result.headers)).not.toContain("set-cookie");
+  });
+
+  test("reads a real Lambda Function URL event like an API Gateway v2 event", async () => {
+    const handler = createLambdaHandler(echoApplication());
+    const url = await handler(functionUrlEvent);
+
+    expect(url.statusCode).toBe(200);
+    expect(url.isBase64Encoded).toBe(false);
+    expect(JSON.parse(url.body)).toMatchObject({
+      url: "https://abcdefg.lambda-url.us-east-1.on.aws/hello?name=ada",
+      method: "GET",
+      body: "",
+      cookie: null,
+    });
+
+    // The same request through API Gateway payload 2.0 answers identically.
+    const v2 = await handler({
+      version: "2.0",
+      rawPath: "/hello",
+      rawQueryString: "name=ada",
+      headers: { host: "abcdefg.lambda-url.us-east-1.on.aws" },
+      requestContext: { http: { method: "GET" } },
+    });
+    expect(v2.statusCode).toBe(url.statusCode);
+    expect(v2.body).toBe(url.body);
   });
 });

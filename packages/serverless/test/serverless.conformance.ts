@@ -1,6 +1,9 @@
 import { defineModule } from "@aponiajs/common";
 import { AponiaFactory } from "@aponiajs/platform-elysia";
-import { createLambdaHandler, toFetchHandler } from "../src/index.ts";
+import { albEvent } from "../test/fixtures/alb-event.ts";
+import { functionUrlEvent } from "../test/fixtures/function-url-event.ts";
+import { createRecordingStreamingRuntime } from "../test/fixtures/recording-streaming-runtime.ts";
+import { createLambdaHandler, createStreamingLambdaHandler, toFetchHandler } from "../src/index.ts";
 
 type VitePlusTest = typeof import("vite-plus/test");
 
@@ -26,4 +29,52 @@ test("answers a fetch request and a Lambda payload 2.0 event", async () => {
   } finally {
     await application.close();
   }
+});
+
+test("answers an Application Load Balancer event and a Function URL event", async () => {
+  const application = await AponiaFactory.create(AppModule, { logger: false });
+  try {
+    const handler = createLambdaHandler(application);
+
+    const alb = await handler(albEvent);
+    expect(alb.statusCode).toBe(404);
+    expect("cookies" in alb).toBe(false);
+
+    const url = await handler(functionUrlEvent);
+    expect(url.statusCode).toBe(404);
+  } finally {
+    await application.close();
+  }
+});
+
+test("streams an SSE response's first event before the response completes", async () => {
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      controller.enqueue(encoder.encode("data: first\n\n"));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      controller.enqueue(encoder.encode("data: second\n\n"));
+      controller.close();
+    },
+  });
+  const recording = createRecordingStreamingRuntime();
+  const streaming = createStreamingLambdaHandler(
+    { handle: () => new Response(stream, { headers: { "content-type": "text/event-stream" } }) },
+    { runtime: recording.runtime },
+  );
+  await streaming(
+    {
+      version: "2.0",
+      rawPath: "/events",
+      requestContext: { http: { method: "GET" } },
+    },
+    { write: () => true, end: () => {} },
+  );
+
+  expect(recording.metadata()?.statusCode).toBe(200);
+  const chunks = recording.chunks();
+  expect(chunks.length).toBe(2);
+  expect(new TextDecoder().decode(chunks[0]?.bytes)).toBe("data: first\n\n");
+  expect((chunks[1]?.at ?? 0) - (chunks[0]?.at ?? 0)).toBeGreaterThanOrEqual(50);
+  expect(recording.text()).toBe("data: first\n\ndata: second\n\n");
 });

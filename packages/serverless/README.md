@@ -2,10 +2,11 @@
 
 Serverless adapters for AponiaJS: a Web Fetch handler for worker runtimes and
 an AWS Lambda handler for API Gateway HTTP API (payload 2.0) and REST API
-(payload 1.0).
+(payload 1.0), Application Load Balancer targets, and Lambda Function URLs —
+plus Lambda response streaming for large bodies and SSE.
 
 ```bash
-bun add @aponiajs/serverless@alpha
+bun add @aponiajs/serverless
 ```
 
 ## In an Aponia application
@@ -47,15 +48,69 @@ import { application } from "./application.ts";
 export const handler = createLambdaHandler(application);
 ```
 
-`handler` answers both proxy event versions. The event becomes a standard
-`Request`: `rawPath`/`path`, the query string, headers, `cookies`, and a body
-decoded from base64 when the gateway says it is encoded. The `Response` becomes
-the proxy result: a text content type whose bytes are valid UTF-8 travels as
-text, every other body travels base64, so a binary response is never corrupted.
+`handler` answers every HTTP trigger Lambda supports through this package:
+API Gateway HTTP API (payload 2.0), API Gateway REST API (payload 1.0),
+Application Load Balancer targets, and Lambda Function URLs. The handler
+detects the trigger from the event shape — no configuration is needed. The
+event becomes a standard `Request`: `rawPath`/`path`, the query string,
+headers, `cookies`, and a body decoded from base64 when the gateway says it
+is encoded. The `Response` becomes the proxy result: a text content type whose
+bytes are valid UTF-8 travels as text, every other body travels base64, so a
+binary response is never corrupted.
 
 `set-cookie` headers become the payload 2.0 `cookies` array or the payload 1.0
-`multiValueHeaders` entry, because both gateways drop duplicate header names.
-Every other header keeps its single value.
+/ ALB `multiValueHeaders` entry, because both gateways drop duplicate header
+names. Every other header keeps its single value.
+
+### Application Load Balancer
+
+An ALB target event carries the payload 1.0 shape and is told apart by
+`requestContext.elb.targetGroupArn`. Its multi-value headers and query strings
+map the same way the REST API's do: every value is kept, so a header the
+client sent twice still arrives twice. A request body is limited to 1 MB by
+the load balancer.
+
+### Lambda Function URLs
+
+A Function URL event follows the API Gateway HTTP API payload format 2.0, with
+`routeKey` and `stage` set to the sentinel `"$default"`. It takes the same
+path as a payload 2.0 event, including the `cookies` array for `set-cookie`.
+
+## Response streaming
+
+The buffered handler above reads the whole response into memory before
+returning it. For large bodies and SSE, use the streaming handler instead —
+it writes the response metadata and then pipes the body chunk by chunk, so the
+first SSE event reaches the client before the response completes and a large
+download never sits whole in memory:
+
+```ts
+import { createStreamingLambdaHandler } from "@aponiajs/serverless";
+import { application } from "./application.ts";
+
+// The same application, the same triggers — a separate streaming path.
+export const handler = createStreamingLambdaHandler(application);
+```
+
+Streaming is a separate path from the buffered one: `createLambdaHandler`
+keeps its behavior exactly, and the streaming handler never calls the buffered
+`readBody`. The function must run on the Lambda Node.js runtime with response
+streaming enabled, so the `awslambda` global is present; creating the handler
+outside Lambda without an explicit `runtime` throws instead of failing on the
+first invocation.
+
+Cold start is unchanged: the application is still booted once, before the
+first request, and the whole module graph loads. Streaming changes how the
+response travels, not how the application starts.
+
+## How this differs from NestJS
+
+NestJS ships no Lambda adapter of its own: the documented path wraps the
+Express adapter with `@vendia/serverless-express` and boots the application
+with `app.init()` instead of `app.listen()` (docs.nestjs.com/faq/serverless).
+AponiaJS ships the adapter in this package, so there is no third-party bridge
+to install — `createLambdaHandler` takes the already-booted application, and
+the same handler answers API Gateway, ALB, and Function URL events.
 
 ## Limits
 
