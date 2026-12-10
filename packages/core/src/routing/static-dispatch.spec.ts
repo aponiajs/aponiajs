@@ -101,6 +101,38 @@ describe("compileStaticDispatchTable", () => {
     expect(table!.dispatch(new Request("http://localhost/users/1"))).toBeUndefined();
   });
 
+  test("streams a bare ReadableStream return instead of JSON-encoding it to {}", async () => {
+    const encoder = new TextEncoder();
+    const stream = (): ReadableStream<Uint8Array> =>
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(encoder.encode("chunk-one"));
+          controller.enqueue(encoder.encode("chunk-two"));
+          controller.close();
+        },
+      });
+    const routes = [
+      makeMount("GET", "/stream", () => stream()),
+      makeMount("GET", "/async-stream", async () => stream()),
+      makeMount("HEAD", "/stream-head", () => stream()),
+    ];
+
+    const table = compileStaticDispatchTable(routes, {});
+    expect(table).toBeDefined();
+
+    const streamed = await table!.dispatch(new Request("http://localhost/stream"))!;
+    expect(await streamed.text()).toBe("chunk-onechunk-two");
+
+    const asyncStreamed = await table!.dispatch(new Request("http://localhost/async-stream"))!;
+    expect(await asyncStreamed.text()).toBe("chunk-onechunk-two");
+
+    // A HEAD answer carries no body, even when the handler returns a stream.
+    const head = await table!.dispatch(
+      new Request("http://localhost/stream-head", { method: "HEAD" }),
+    )!;
+    expect(await head.text()).toBe("");
+  });
+
   test("executes single and multi zero-arg guards (sync & async) and maps errors", async () => {
     const syncAllow: CanActivate = { canActivate: () => true };
     const syncDeny: CanActivate = { canActivate: () => false };

@@ -13,6 +13,7 @@ import {
   UseGuards,
   WebSocketGateway,
   type CanActivate,
+  type ExecutionContext,
 } from "@aponiajs/common";
 import { Type } from "typebox";
 import { Hono } from "hono";
@@ -63,6 +64,112 @@ class EchoGateway {
 
 @Module({ providers: [EchoGateway] })
 class GatewayModule {}
+
+let tokenGuardRuns = 0;
+
+/** Admits only upgrade requests that carry the valid bearer token. */
+@Injectable()
+class TokenGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    tokenGuardRuns += 1;
+    const http = context.switchToHttp().getRequest() as { readonly request: Request };
+    return http.request.headers.get("authorization") === "Bearer valid-token";
+  }
+}
+
+@WebSocketGateway({ path: "/guarded", guards: [TokenGuard] })
+@Injectable()
+class GuardedGateway {
+  @SubscribeMessage("guarded.echo")
+  echo(@MessageBody() data: unknown): unknown {
+    return data;
+  }
+}
+
+@Module({ providers: [GuardedGateway, TokenGuard] })
+class GuardedGatewayModule {}
+
+@Injectable()
+class ThrowingGuard implements CanActivate {
+  canActivate(): boolean {
+    throw new Error("guard exploded");
+  }
+}
+
+@WebSocketGateway({ path: "/throwing", guards: [ThrowingGuard] })
+@Injectable()
+class ThrowingGateway {
+  @SubscribeMessage("echo")
+  echo(@MessageBody() data: unknown): unknown {
+    return data;
+  }
+}
+
+@Module({ providers: [ThrowingGateway, ThrowingGuard] })
+class ThrowingGatewayModule {}
+
+/** Runs one HTTP upgrade handshake and reports the status it receives. */
+async function rawHandshake(url: string, headers: Record<string, string> = {}): Promise<number> {
+  const response = await fetch(url, {
+    headers: {
+      ...headers,
+      connection: "Upgrade",
+      upgrade: "websocket",
+      "sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ==",
+      "sec-websocket-version": "13",
+    },
+  });
+  await response.body?.cancel().catch(() => undefined);
+  return response.status;
+}
+
+interface ConnectOutcome {
+  readonly opened: boolean;
+  readonly errorMessage: string | null;
+  readonly closeCode: number | null;
+}
+
+/** Connects once and records whether the socket opened or was refused. */
+function connectAttempt(url: string, headers?: Record<string, string>): Promise<ConnectOutcome> {
+  return new Promise((resolve) => {
+    const socket = new WebSocket(url, headers === undefined ? undefined : ({ headers } as never));
+    let opened = false;
+    let errorMessage: string | null = null;
+    const timer = setTimeout(() => {
+      socket.close();
+      resolve({ opened, errorMessage, closeCode: null });
+    }, 5000);
+    socket.onopen = () => {
+      opened = true;
+    };
+    socket.onerror = (event) => {
+      errorMessage = String((event as ErrorEvent).message ?? "websocket error");
+    };
+    socket.onclose = (event) => {
+      clearTimeout(timer);
+      resolve({ opened, errorMessage, closeCode: event.code });
+    };
+  });
+}
+
+/** Opens a client, resolving with the socket once it opens. */
+function openClient(url: string, headers?: Record<string, string>): Promise<WebSocket> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error("Timed out waiting for the socket to open.")),
+      5000,
+    );
+    const socket = new WebSocket(url, headers === undefined ? undefined : ({ headers } as never));
+    socket.onopen = () => {
+      clearTimeout(timer);
+      resolve(socket);
+    };
+    socket.onerror = () => {
+      clearTimeout(timer);
+      reject(new Error("the socket did not open"));
+    };
+  });
+}
 
 describe("Aponia on Hono", () => {
   test("answers through the native Hono application", async () => {
@@ -198,6 +305,69 @@ describe("Aponia on Hono", () => {
 
     expect(JSON.parse(await frame)).toEqual({ event: "echo", data: { n: 1 } });
     socket.close();
+    await application.close();
+  });
+
+  test("refuses a guarded gateway before upgrade with 403 and never opens the socket", async () => {
+    tokenGuardRuns = 0;
+    const application = await AponiaFactory.create(GuardedGatewayModule, { logger: false });
+    await application.listen(0);
+    const base = application.getUrl().replace("http", "ws");
+
+    expect(await rawHandshake(`${application.getUrl()}/guarded`)).toBe(403);
+    expect(tokenGuardRuns).toBe(1);
+    const attempt = await connectAttempt(`${base}/guarded`);
+    expect(attempt.opened).toBe(false);
+    expect(attempt.errorMessage).toContain("403");
+    expect(attempt.closeCode).toBe(1006);
+    // The second upgrade request evaluated the guard once more; `open()`
+    // never ran, so neither request evaluated it a second time.
+    expect(tokenGuardRuns).toBe(2);
+    await application.close();
+  });
+
+  test("admits a guarded gateway with valid auth and evaluates the guard once", async () => {
+    tokenGuardRuns = 0;
+    const application = await AponiaFactory.create(GuardedGatewayModule, { logger: false });
+    await application.listen(0);
+    const socket = await openClient(`${application.getUrl().replace("http", "ws")}/guarded`, {
+      authorization: "Bearer valid-token",
+    });
+
+    const frame = new Promise<string>((resolve) => {
+      socket.onmessage = (event) => resolve(String(event.data));
+    });
+    socket.send(JSON.stringify({ event: "guarded.echo", data: { n: 1 } }));
+
+    expect(JSON.parse(await frame)).toEqual({ event: "guarded.echo", data: { n: 1 } });
+    // The handshake verdict is memoized by the upgrade request, so `open()`
+    // reuses it instead of running the guard again.
+    expect(tokenGuardRuns).toBe(1);
+    socket.close();
+    await application.close();
+  });
+
+  test("a throwing handshake guard refuses before upgrade with 403", async () => {
+    const application = await AponiaFactory.create(ThrowingGatewayModule, { logger: false });
+    await application.listen(0);
+    const base = application.getUrl().replace("http", "ws");
+
+    expect(await rawHandshake(`${application.getUrl()}/throwing`)).toBe(403);
+    const attempt = await connectAttempt(`${base}/throwing`);
+    expect(attempt.opened).toBe(false);
+    expect(attempt.errorMessage).toContain("403");
+    await application.close();
+  });
+
+  test("a plain GET to a guarded gateway path still answers 404 without auth", async () => {
+    tokenGuardRuns = 0;
+    const application = await AponiaFactory.create(GuardedGatewayModule, { logger: false });
+    await application.listen(0);
+
+    const response = await fetch(`${application.getUrl()}/guarded`);
+    expect(response.status).toBe(404);
+    // A plain request is not an upgrade, so the handshake never runs.
+    expect(tokenGuardRuns).toBe(0);
     await application.close();
   });
 

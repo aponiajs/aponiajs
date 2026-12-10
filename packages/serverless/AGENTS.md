@@ -5,16 +5,19 @@ specific to this package.
 
 ## What this package owns
 
-The gateway envelope translation: an API Gateway proxy event to a `Request`, a
-`Response` back to a proxy result, and the Web Fetch binding. It owns no
-application code and no Elysia dependency; `ServerlessApplication` is a
-structural three-member contract.
+The gateway envelope translation: an API Gateway proxy event, an Azure
+Functions Node.js v4 HTTP trigger request, or a Google Cloud Functions
+framework request to a `Request`, and a `Response` back to the host's result
+shape, plus the Web Fetch binding. It owns no application code and no Elysia
+dependency; `ServerlessApplication` is a structural three-member contract.
 
-| Domain    | Owns                                                                             |
-| --------- | -------------------------------------------------------------------------------- |
-| `fetch/`  | `toFetchHandler` and `FetchHandler`                                              |
-| `edge/`   | `toVercelHandler`, `toNetlifyHandler`, and `EdgeHandler` for Vercel/Netlify Edge |
-| `lambda/` | `createLambdaHandler` and the proxy event types                                  |
+| Domain    | Owns                                                                                    |
+| --------- | --------------------------------------------------------------------------------------- |
+| `fetch/`  | `toFetchHandler` and `FetchHandler`                                                     |
+| `edge/`   | `toVercelHandler`, `toNetlifyHandler`, and `EdgeHandler` for Vercel/Netlify Edge        |
+| `lambda/` | `createLambdaHandler` and the proxy event types                                         |
+| `azure/`  | `createAzureFunctionsHandler` and the Azure Functions Node.js v4 request/response types |
+| `gcp/`    | `createGcpFunctionHandler` and the Cloud Functions request/response types               |
 
 `src/index.ts` is the only public barrel.
 

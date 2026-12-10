@@ -98,7 +98,9 @@ answers `404` for the rest.
 
 Configure and boot your application on a platform first. Then wrap it with
 `toNitroHandler(application)`, `toFetchHandler(application)` for a Web Fetch
-host, `createLambdaHandler(application)` for AWS Lambda, or
+host, `createLambdaHandler(application)` for AWS Lambda,
+`createAzureFunctionsHandler(application)` for Azure Functions,
+`createGcpFunctionHandler(application)` for Google Cloud Functions, or
 `defineCloudflareWorker(application)` for a Cloudflare Worker. The handler
 forwards requests and returns the application's responses to the host, which
 owns the listener. Apply application configuration to the managed application

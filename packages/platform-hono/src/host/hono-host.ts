@@ -281,6 +281,26 @@ export function createHonoHost(
               if (refusal !== undefined) {
                 return refusal;
               }
+              // D-10: the handshake guards run before the upgrade, in this
+              // middleware, so a refused client gets HTTP 403 and the socket
+              // never opens. Only an actual upgrade runs them — a plain HTTP
+              // request to the gateway path keeps its 404. The verdict is
+              // memoized by the upgrade request, so `open()` reuses it
+              // instead of evaluating the guards a second time; the on-open
+              // check stays only as the fallback for a host that never runs
+              // the handshake. A guard that throws is a refusal (403),
+              // never an open-then-close with 1011.
+              if (context.req.header("upgrade")?.toLowerCase() === "websocket") {
+                let handshakeRefusal: Response | undefined;
+                try {
+                  handshakeRefusal = await hooks.handshake?.(context.req.raw);
+                } catch {
+                  handshakeRefusal = context.text("Forbidden", 403);
+                }
+                if (handshakeRefusal !== undefined) {
+                  return handshakeRefusal;
+                }
+              }
               await next();
               return undefined;
             });

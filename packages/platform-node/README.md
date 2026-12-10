@@ -56,8 +56,58 @@ a failure is an `exception` frame with no stack or cause.
 A gateway's guards run **before the socket opens**, through the gateway's
 `handshake`. A guard returning `false` or throwing refuses the upgrade with an
 HTTP `403`; the origin allowlist refuses with `403` the same way, and a path no
-gateway mounts answers `404`. Hono and H3 run the same guards when the socket
-opens instead, because their adapters cannot answer the handshake.
+gateway mounts answers `404`. Hono and H3 run the same guards before the
+upgrade — Hono in middleware, H3 in the crossws `upgrade` hook — and on every
+platform the on-open guard is only a memoized fallback.
+
+## Standalone WebSocket transport
+
+A platform that needs WebSockets without a full HTTP framework can use the
+`ws` transport directly. `NodeWebSocketRuntime` wraps a `ws` server in
+`noServer` mode; the caller hands it the `upgrade` events of its own
+`node:http` server, and it decides each upgrade with the same guard model the
+platforms use — origin allowlist first, then the gateway's handshake guards,
+so a refused client receives an HTTP refusal and never opens a socket:
+
+```ts
+import { createServer } from "node:http";
+import { createGatewayDispatcher, type GatewayPlan } from "@aponiajs/common";
+import { loadWs, NodeWebSocketRuntime } from "@aponiajs/platform-node";
+
+class EchoGateway {
+  ping(data: unknown): unknown {
+    return data;
+  }
+}
+
+const plan: GatewayPlan = {
+  path: "/ws",
+  handlers: [
+    {
+      event: "ping",
+      propertyKey: "ping",
+      parameters: [{ index: 0, kind: "message-body", property: undefined }],
+    },
+  ],
+  guards: [],
+};
+
+const wsModule = await loadWs();
+const runtime = new NodeWebSocketRuntime(wsModule!, {});
+const dispatcher = createGatewayDispatcher(new EchoGateway(), plan, []);
+const gateways = new Map([["/ws", { plan, hooks: dispatcher }]]);
+
+const server = createServer();
+server.on("upgrade", (request, socket, head) => runtime.upgrade(request, socket, head, gateways));
+server.listen(3000);
+```
+
+`ws` is an optional peer, loaded through `loadWs()`; when it does not load,
+the runtime cannot be built. This is the `ws` transport, not uWebSockets.js:
+`ws` is already the Node platform's peer, it is pure Node with no native
+binary, and its `noServer` mode hands the upgrade decision — and the raw
+upgrade `Request` the handshake memoizes by — to the runtime, where
+uWebSockets.js would own `listen` and the upgrade itself.
 
 ## What a consumer can rely on
 
@@ -94,9 +144,8 @@ opens instead, because their adapters cannot answer the handshake.
 - `listen` is a Node `http` server. The runtime is Node 24 or later; the same
   application also runs on Bun, where the listener is the same Node server
   reached through Bun's Node compatibility.
-- A stream wrapped in a `Response` streams out; a bare `ReadableStream`
-  returned from a handler is JSON-encoded by the shared static fast dispatch,
-  on every platform. Wrap the stream in a `Response` to stream it.
+- A bare `ReadableStream` returned from a handler streams out on every
+  platform, as does a stream wrapped in a `Response`.
 
 ## Bun API audit items this package resolves
 

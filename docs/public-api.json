@@ -5828,6 +5828,10 @@
           "kind": "value"
         },
         {
+          "name": "loadWs",
+          "kind": "value"
+        },
+        {
           "name": "NodeAponiaApplication",
           "kind": "type"
         },
@@ -5836,8 +5840,20 @@
           "kind": "type"
         },
         {
+          "name": "NodeWebSocketRuntime",
+          "kind": "value"
+        },
+        {
           "name": "toNodeRequestListener",
           "kind": "value"
+        },
+        {
+          "name": "WsLoader",
+          "kind": "type"
+        },
+        {
+          "name": "WsModule",
+          "kind": "type"
         }
       ]
     },
@@ -6295,6 +6311,26 @@
       "name": "@aponiajs/serverless",
       "exports": [
         {
+          "name": "AzureFunctionsHandler",
+          "kind": "type"
+        },
+        {
+          "name": "AzureHttpRequest",
+          "kind": "type"
+        },
+        {
+          "name": "AzureHttpResponse",
+          "kind": "type"
+        },
+        {
+          "name": "createAzureFunctionsHandler",
+          "kind": "value"
+        },
+        {
+          "name": "createGcpFunctionHandler",
+          "kind": "value"
+        },
+        {
           "name": "createLambdaHandler",
           "kind": "value"
         },
@@ -6312,6 +6348,18 @@
         },
         {
           "name": "FetchHandler",
+          "kind": "type"
+        },
+        {
+          "name": "GcpFunctionHandler",
+          "kind": "type"
+        },
+        {
+          "name": "GcpHttpRequest",
+          "kind": "type"
+        },
+        {
+          "name": "GcpHttpResponse",
           "kind": "type"
         },
         {

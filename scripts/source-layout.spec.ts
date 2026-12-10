@@ -281,8 +281,8 @@ const packageLayouts: readonly PackageLayout[] = [
   },
   {
     sourceRoot: "packages/serverless/src",
-    files: ["index.ts"],
-    directories: ["edge", "fetch", "interfaces", "lambda"],
+    files: ["index.ts", "response-conversion.ts"],
+    directories: ["azure", "edge", "fetch", "gcp", "interfaces", "lambda"],
   },
   {
     sourceRoot: "packages/session/src",

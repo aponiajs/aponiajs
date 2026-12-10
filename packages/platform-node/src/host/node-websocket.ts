@@ -50,7 +50,7 @@ interface SocketState {
  * allowlist first, then the gateway's handshake guards through
  * `hooks.handshake` — so a refused client receives an HTTP refusal, never an
  * opened socket. A host that cannot run the handshake lets the guards run when
- * the socket opens instead, which is the behavior the other platforms keep.
+ * the socket opens instead; the dispatcher keeps that as a fallback.
  *
  * Ping and idle policy run on one sweep: a socket that misses a pong is
  * terminated, and a socket idle longer than the configured window is closed

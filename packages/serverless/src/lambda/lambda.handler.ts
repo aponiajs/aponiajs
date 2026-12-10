@@ -12,12 +12,7 @@ import type {
   LambdaStreamingMetadata,
   ServerlessApplication,
 } from "../interfaces/lambda.interface.ts";
-
-const textContentTypes = [
-  /^text\//iu,
-  /^application\/(?:json|xml|javascript|problem\+json|x-www-form-urlencoded|graphql)\b/iu,
-  /^image\/svg\+xml\b/iu,
-];
+import { readResponseBody, splitResponseHeaders } from "../response-conversion.ts";
 
 /**
  * Builds an AWS Lambda handler for API Gateway HTTP API (payload 2.0) and REST
@@ -190,37 +185,12 @@ async function toResultAlb(response: Response): Promise<LambdaHttpResultAlb> {
   return toResultV1(response);
 }
 
-function splitResponseHeaders(response: Response): {
-  readonly headers: Readonly<Record<string, string>>;
-  readonly cookies: readonly string[];
-} {
-  const headers: Record<string, string> = {};
-  for (const [name, value] of response.headers) {
-    if (name.toLowerCase() !== "set-cookie") {
-      headers[name] = value;
-    }
-  }
-  const cookies = response.headers.getSetCookie();
-  return { headers: Object.freeze(headers), cookies: Object.freeze([...cookies]) };
-}
-
 async function readBody(response: Response): Promise<{ body: string; base64: boolean }> {
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.length === 0) {
-    return { body: "", base64: false };
+  const { text, bytes } = await readResponseBody(response);
+  if (text !== undefined) {
+    return { body: text, base64: false };
   }
-  const contentType = response.headers.get("content-type") ?? "";
-  // An absent content type is the frame Elysia gives a plain string reply; a
-  // response with no type is text when its bytes decode, and data otherwise.
-  if (contentType === "" || textContentTypes.some((pattern) => pattern.test(contentType))) {
-    try {
-      const body = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-      return { body, base64: false };
-    } catch {
-      // Fall through: a declared text type with invalid UTF-8 is still data.
-    }
-  }
-  return { body: Buffer.from(bytes).toString("base64"), base64: true };
+  return { body: Buffer.from(bytes ?? new Uint8Array()).toString("base64"), base64: true };
 }
 
 function bodyInit(

@@ -479,6 +479,37 @@ const cases: ConformanceCase[] = [
     },
   },
   {
+    name: "streams a bare ReadableStream return instead of JSON-encoding it",
+    async run(create) {
+      const encoder = new TextEncoder();
+
+      @Controller("stream")
+      class StreamController {
+        @Get()
+        read(): ReadableStream<Uint8Array> {
+          return new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(encoder.encode("chunk-one"));
+              controller.enqueue(encoder.encode("chunk-two"));
+              controller.close();
+            },
+          });
+        }
+      }
+
+      @Module({ controllers: [StreamController] })
+      class StreamModule {}
+
+      const app = await create({ logger: false }, StreamModule);
+      try {
+        const response = await app.handle(new Request("http://localhost/stream"));
+        assertEqual(await response.text(), "chunk-onechunk-two", "streamed body");
+      } finally {
+        await app.close?.();
+      }
+    },
+  },
+  {
     name: "answers 404 for a path it did not mount",
     async run(create) {
       const app = await create({ logger: false });
