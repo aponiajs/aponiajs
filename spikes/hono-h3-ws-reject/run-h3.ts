@@ -12,8 +12,7 @@
  * ```
  */
 import { writeFileSync } from "node:fs";
-import { AponiaFactory } from "@aponiajs/platform-h3";
-import type { H3 } from "h3";
+import { AponiaFactory, type H3Application } from "@aponiajs/platform-h3";
 import { plainGet, rawHandshake, wsAttempt } from "./client.ts";
 import { ALLOWED_ORIGIN, DENIED_ORIGIN, SpikeModule, VALID_TOKEN } from "./shared.ts";
 
@@ -84,7 +83,7 @@ async function main(): Promise<void> {
   const guarded = await AponiaFactory.create(SpikeModule, {
     logger: false,
     configureNative: (native: never) => {
-      const app = native as H3;
+      const app = native as H3Application;
       app.use(async (event, next) => {
         if (
           event.url.pathname === "/guarded" &&

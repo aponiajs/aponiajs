@@ -12,8 +12,7 @@
  * ```
  */
 import { writeFileSync } from "node:fs";
-import { AponiaFactory } from "@aponiajs/platform-hono";
-import type { Hono } from "hono";
+import { AponiaFactory, type HonoApplication } from "@aponiajs/platform-hono";
 import { plainGet, rawHandshake, wsAttempt } from "./client.ts";
 import { ALLOWED_ORIGIN, DENIED_ORIGIN, SpikeModule, VALID_TOKEN } from "./shared.ts";
 
@@ -82,7 +81,7 @@ async function main(): Promise<void> {
   const guarded = await AponiaFactory.create(SpikeModule, {
     logger: false,
     configureNative: (native: never) => {
-      const app = native as Hono;
+      const app = native as HonoApplication;
       app.use("/guarded", async (context, next) => {
         if (context.req.header("authorization") !== `Bearer ${VALID_TOKEN}`) {
           return context.text("Forbidden", 403);
