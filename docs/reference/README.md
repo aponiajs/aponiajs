@@ -13,6 +13,7 @@ Use this section when you need to choose an AponiaJS package, check an export, o
 | [Support and release lifetime](./support.md)   | Check which release receives a fix, where to file a report, and when to expect a response.                      |
 | [Threat model](./threat-model.md)              | Find the control for a trust boundary and check what your deployment still needs to enforce.                    |
 | [Benchmarks](./benchmarks.md)                  | Read what the request-path benchmark measures and what the last recorded run showed.                            |
+| [Bun API audit](./bun-api-audit.md)           | Find every direct Bun API use in the codebase, its Node.js equivalent, and what still blocks `platform-node`. |
 
 ## Start here
 
