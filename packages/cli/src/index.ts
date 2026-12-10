@@ -24,6 +24,7 @@ export type {
   ModuleDescriptorProvenance,
 } from "./interfaces/descriptor-emitter.interface.ts";
 export { analyzeModuleDescriptors } from "./generation/module-descriptors.ts";
+export { buildDiPlanForRegistration, buildDiPlans } from "./generation/di-plan.ts";
 export { emitRouteMap, routeMapModuleFileName } from "./generation/route-map.ts";
 export type {
   DeclinedRouteMapController,

@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { checkGeneratedInvokerContract, GENERATED_INVOKER_STAGE_ORDER } from "@aponiajs/compiler";
 import { analyzeControllerRoutes, emitControllerInvokers } from "../index.ts";
 
 type RouteInvoker = (context: never) => unknown;
@@ -152,6 +153,69 @@ test("declines a handler whose bindings it cannot reproduce, naming the reason",
   for (const entry of result.declined) {
     expect(entry.reason.length).toBeGreaterThan(0);
   }
+});
+
+test("states the single-pass stage order frozen in the emitted module", () => {
+  const result = emit(controllerSource);
+
+  expect(result.source).toBeDefined();
+  expect(result.source).toContain("export const generatedInvokerStageOrder = Object.freeze([");
+  const order = [...GENERATED_INVOKER_STAGE_ORDER];
+  const lines = result.source!.split("\n");
+  const start = lines.findIndex((line) => line.includes("generatedInvokerStageOrder"));
+  const stated = lines
+    .slice(start + 1, start + 1 + order.length)
+    .map((line) => line.trim().replace(/[",]/g, ""));
+  expect(stated).toEqual(order);
+  expect(checkGeneratedInvokerContract(result.source!)).toEqual([]);
+});
+
+test("emits a zero-argument handler as a direct call that takes the context and passes nothing", async () => {
+  const { emitted, factories, controller } = await loadGenerated(controllerSource);
+  const received: unknown[][] = [];
+  const instance = {
+    noop(...arguments_: unknown[]): string {
+      received.push(arguments_);
+      return "noop";
+    },
+  };
+
+  // The fast path is a direct `handler.call(instance)` with no arguments, and
+  // the platform still calls the invoker with the one route context: the
+  // invoker is the handler stage of the single-pass pipeline, called with one
+  // argument, and the handler itself receives none.
+  expect(emitted.source).toContain("instance.noop()");
+  expect(emitted.source).not.toContain("Reflect.getMetadata");
+  const invoker = invokersFor(factories, controller, instance).get("noop");
+  expect(invoker).toBeDefined();
+  expect(invoker!({} as never)).toBe("noop");
+  expect(received).toEqual([[]]);
+});
+
+test("calls every emitted invoker with exactly one context argument", async () => {
+  const { factories, controller } = await loadGenerated(controllerSource);
+  const calls: number[] = [];
+  const instance = {
+    create(...arguments_: unknown[]): string {
+      calls.push(arguments_.length);
+      return "created";
+    },
+    theme(...arguments_: unknown[]): string {
+      calls.push(arguments_.length);
+      return "themed";
+    },
+    noop(...arguments_: unknown[]): string {
+      calls.push(arguments_.length);
+      return "noop";
+    },
+  };
+  const invokers = invokersFor(factories, controller, instance);
+
+  // Each invoker receives the one route context, whatever its handler takes.
+  invokers.get("create")!({ params: { id: "42" }, body: { name: "aponia" } } as never);
+  invokers.get("theme")!({ cookie: {} } as never);
+  invokers.get("noop")!({} as never);
+  expect(calls).toEqual([2, 1, 0]);
 });
 
 test("declines every handler of a controller it was given no specifier for", () => {

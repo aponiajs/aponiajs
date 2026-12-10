@@ -1,3 +1,4 @@
+import { GENERATED_INVOKER_STAGE_ORDER } from "@aponiajs/compiler";
 import type {
   AnalyzedController,
   AnalyzedRoute,
@@ -37,6 +38,24 @@ const aponiaModuleSpecifier = "@aponiajs/common";
  * platform refuses an artifact whose framework version is not the one running,
  * so this travels with the invokers rather than being left to the application to
  * keep in step.
+ *
+ * Generated-invoker contract. Each emitted invoker is the handler stage of
+ * the single-pass pipeline (`packages/core/src/routing/single-pass-pipeline.ts`):
+ * one context argument, the stages in `generatedInvokerStageOrder`
+ * (`match` → `guard` → `decode` → `handler` → `serialize`), a direct
+ * `handler.call(instance)` for a zero-argument handler, and no reflection
+ * metadata read in the hot path. The invoker itself performs no guard and no
+ * decode: the platform runs the guards before the decode, and the decode
+ * before the invoker, so a guard refusal never pays the parse/validate cost
+ * and never learns the schema through a `422`. The invoker is the handler
+ * stage only — it receives the already-decoded context and calls the handler
+ * with the arguments the route declares — which is what keeps one artifact
+ * consumable on every platform: Elysia runs its hooks around it, and the
+ * shared core bootstrap (Hono, H3, Node) runs the single-pass pipeline
+ * around it. `checkGeneratedInvokerContract` in `@aponiajs/compiler` proves
+ * the stage order the module states and the absence of reflection reads;
+ * guard-before-decode is proven by booting the generated invokers, never by
+ * reading their text.
  */
 export function emitControllerInvokers(
   controllers: readonly AnalyzedController[],
@@ -316,6 +335,16 @@ function renderModule(
     imports,
     "",
     "type RouteInvoker = (context: never) => unknown;",
+    "",
+    "/**",
+    " * The pipeline stages, in the order every invoker runs them: the host",
+    " * router matches, then the platform runs the guards, then the decode,",
+    " * then this module's invoker as the handler stage, then the serializer.",
+    " * A guard refusal answers before any decode runs.",
+    " */",
+    "export const generatedInvokerStageOrder = Object.freeze([",
+    ...GENERATED_INVOKER_STAGE_ORDER.map((stage) => `  ${JSON.stringify(stage)},`),
+    "]);",
     "",
     "/**",
     " * Route invokers the runtime uses instead of compiling its own. A handler",

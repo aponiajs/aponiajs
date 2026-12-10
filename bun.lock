@@ -328,6 +328,7 @@
       },
       "dependencies": {
         "@aponiajs/common": "workspace:*",
+        "@aponiajs/compiler": "workspace:*",
         "@aponiajs/schematics": "workspace:*",
         "change-case": "^5.4.4",
         "inflection": "^3.0.2",
@@ -337,6 +338,8 @@
       },
       "devDependencies": {
         "@aponiajs/platform-elysia": "workspace:*",
+        "@aponiajs/platform-h3": "workspace:*",
+        "@aponiajs/platform-hono": "workspace:*",
         "@types/yargs-parser": "^21.0.3",
       },
     },
@@ -374,18 +377,6 @@
     "packages/compiler": {
       "name": "@aponiajs/compiler",
       "version": "1.0.3",
-      "dependencies": {
-        "@aponiajs/common": "workspace:*",
-      },
-      "devDependencies": {
-        "@aponiajs/core": "workspace:*",
-        "@aponiajs/platform-elysia": "workspace:*",
-        "@aponiajs/platform-h3": "workspace:*",
-        "@aponiajs/platform-hono": "workspace:*",
-        "elysia": "2.0.0-rc.4",
-        "h3": "^2.0.8",
-        "hono": "^4.13.17",
-      },
     },
     "packages/compression": {
       "name": "@aponiajs/compression",
@@ -421,7 +412,7 @@
       "version": "1.0.3",
       "dependencies": {
         "@aponiajs/common": "workspace:*",
-        "@aponiajs/compiler": "workspace:*",
+        "@aponiajs/lifetimes": "workspace:*",
       },
     },
     "packages/cors": {
@@ -485,7 +476,7 @@
       "version": "1.0.3",
       "dependencies": {
         "@aponiajs/common": "workspace:*",
-        "@aponiajs/compiler": "workspace:*",
+        "@aponiajs/lifetimes": "workspace:*",
         "drizzle-orm": "^0.45.4",
       },
       "devDependencies": {
@@ -579,6 +570,22 @@
         "@aponiajs/platform-hono": "workspace:*",
         "@aponiajs/testing": "workspace:*",
         "elysia": "2.0.0-rc.4",
+      },
+    },
+    "packages/lifetimes": {
+      "name": "@aponiajs/lifetimes",
+      "version": "1.0.3",
+      "dependencies": {
+        "@aponiajs/common": "workspace:*",
+      },
+      "devDependencies": {
+        "@aponiajs/core": "workspace:*",
+        "@aponiajs/platform-elysia": "workspace:*",
+        "@aponiajs/platform-h3": "workspace:*",
+        "@aponiajs/platform-hono": "workspace:*",
+        "elysia": "2.0.0-rc.4",
+        "h3": "^2.0.8",
+        "hono": "^4.13.17",
       },
     },
     "packages/mapped-types": {
@@ -807,7 +814,7 @@
       "version": "1.0.3",
       "dependencies": {
         "@aponiajs/common": "workspace:*",
-        "@aponiajs/compiler": "workspace:*",
+        "@aponiajs/lifetimes": "workspace:*",
       },
       "devDependencies": {
         "@aponiajs/core": "workspace:*",
@@ -1058,6 +1065,8 @@
     "@aponiajs/http": ["@aponiajs/http@workspace:packages/http"],
 
     "@aponiajs/idempotency": ["@aponiajs/idempotency@workspace:packages/idempotency"],
+
+    "@aponiajs/lifetimes": ["@aponiajs/lifetimes@workspace:packages/lifetimes"],
 
     "@aponiajs/mapped-types": ["@aponiajs/mapped-types@workspace:packages/mapped-types"],
 

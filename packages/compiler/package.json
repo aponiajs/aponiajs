@@ -1,15 +1,15 @@
 {
   "name": "@aponiajs/compiler",
   "version": "1.0.3",
-  "description": "Compiler-grade invariants for an Aponia application: scoped lifetimes, exclusive mutation, typestate, and linear consumption.",
+  "description": "The build-time compiler for an AponiaJS application: dynamic-module DI plans and the generated-invoker contract.",
   "keywords": [
     "aponia",
     "aponiajs",
-    "borrow",
     "bun",
+    "codegen",
     "compiler",
-    "lifetime",
-    "typestate"
+    "di-plan",
+    "invoker"
   ],
   "homepage": "https://github.com/aponiajs/aponiajs#readme",
   "bugs": {
@@ -45,18 +45,6 @@
     "test:vite-plus": "vp test",
     "check": "bunx --bun vp check",
     "prepublishOnly": "bun run build"
-  },
-  "dependencies": {
-    "@aponiajs/common": "workspace:*"
-  },
-  "devDependencies": {
-    "@aponiajs/core": "workspace:*",
-    "@aponiajs/platform-elysia": "workspace:*",
-    "@aponiajs/platform-h3": "workspace:*",
-    "@aponiajs/platform-hono": "workspace:*",
-    "elysia": "2.0.0-rc.4",
-    "h3": "^2.0.8",
-    "hono": "^4.13.17"
   },
   "engines": {
     "bun": ">=1.4.4"

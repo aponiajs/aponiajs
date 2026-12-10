@@ -36,6 +36,7 @@
       "@aponiajs/graphql": ["./packages/graphql/src/index.ts"],
       "@aponiajs/http": ["./packages/http/src/index.ts"],
       "@aponiajs/idempotency": ["./packages/idempotency/src/index.ts"],
+      "@aponiajs/lifetimes": ["./packages/lifetimes/src/index.ts"],
       "@aponiajs/mapped-types": ["./packages/mapped-types/src/index.ts"],
       "@aponiajs/mcp": ["./packages/mcp/src/index.ts"],
       "@aponiajs/metrics": ["./packages/metrics/src/index.ts"],

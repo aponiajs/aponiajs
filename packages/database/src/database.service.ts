@@ -1,5 +1,5 @@
 import { AponiaError, type OnModuleInit } from "@aponiajs/common";
-import { LifetimeScope } from "@aponiajs/compiler";
+import { LifetimeScope } from "@aponiajs/lifetimes";
 import { MemoryMigrationStore } from "./migration/memory-migration.store.ts";
 import { MigrationRunner } from "./migration/migration-runner.ts";
 import type {

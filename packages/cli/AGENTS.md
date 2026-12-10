@@ -13,8 +13,12 @@ narrow exception: the diagnostic formatter in `@aponiajs/common`
 formatter every surface renders through, so the CLI imports it for
 `formatCompilerIssue`, the CLI error rendering, and the warning rendering.
 The formatter is pure and imports nothing else from the runtime packages, so
-the exception does not pull any runtime behavior into the CLI. Nothing else
-in this package's source imports a runtime package.
+the exception does not pull any runtime behavior into the CLI. The CLI also
+imports `@aponiajs/compiler` — the build-time compiler home — for the DI-plan
+builder and the generated-invoker contract checker (`generation/di-plan.ts`,
+`generation/controller-invokers.ts`); that package has no runtime dependency,
+so the import pulls no runtime behavior either. Nothing else in this package's
+source imports a runtime package.
 
 | Domain                                     | Owns                                                                                            |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------- |
@@ -24,7 +28,8 @@ in this package's source imports a runtime package.
 | `compiler/`                                | The one compiler engine: one-shot and incremental analysis, the dev watch                       |
 | `generation/`                              | Naming, project discovery, file planning, renderers, module updates, writes                     |
 | `generation/controller-routes.ts`          | Build-time route analysis of controller source                                                  |
-| `generation/controller-invokers.ts`        | Emits route invokers as literal source for the Elysia platform                                  |
+| `generation/controller-invokers.ts`        | Emits route invokers as literal source for every platform, with the frozen stage-order export   |
+| `generation/di-plan.ts`                    | Builds DI plans from descriptor records, through `@aponiajs/compiler`                           |
 | `generation/module-descriptors.ts`         | Build-time analysis of module, injectable, gateway, and model source                            |
 | `generation/descriptor-emitter.ts`         | Emits the module graph as `defineModule` calls for the Elysia platform                          |
 | `generation/source-imports.ts`             | Which names a file can read, and which one expression reads                                     |
@@ -101,7 +106,10 @@ separate focused modules. `src/index.ts` is the only public barrel.
 - The emitted module exports one artifact holding the invokers beside the
   AponiaJS version from `version.ts` and the Elysia version resolved from the
   project, because the platform refuses an artifact built by another release and
-  compiles every route itself instead. The Elysia lookup is best-effort: it
+  compiles every route itself instead. It also exports the frozen
+  `generatedInvokerStageOrder`, the single-pass stages in the order every
+  invoker runs them, which `checkGeneratedInvokerContract` in
+  `@aponiajs/compiler` proves against the emitted source. The Elysia lookup is best-effort: it
   resolves through `Bun.resolveSync` from the project root and records `null`
   when nothing resolves, so `aponia build` still runs on a checkout that has not
   been installed. Keep `ControllerInvokerProvenance` and the platform's

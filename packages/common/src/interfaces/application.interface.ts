@@ -1,4 +1,5 @@
 import type { ClassToken } from "./token.interface.ts";
+import type { AponiaInvokerArtifact } from "./invoker-artifact.interface.ts";
 import type { LoggerService, LogLevel } from "./logger.interface.ts";
 import type { PipeType } from "./pipe.interface.ts";
 import type { AponiaHealthOptions } from "./health.interface.ts";
@@ -77,14 +78,37 @@ export interface AponiaHttpApplicationOptions {
    */
   readonly singlePassPipeline?: boolean;
   /**
+   * The generated route invokers `aponia build` wrote, keyed by controller.
+   *
+   * The boot adopts the artifact only when its framework stamp matches the
+   * running release; a stale or hand-written artifact is refused and every
+   * route falls back to the platform's own compilation, which costs a cold
+   * start rather than a request. With `strictCodegen`, a route the artifact
+   * does not cover fails the boot unless `allowDecoratedFallback` says
+   * otherwise.
+   */
+  readonly invokers?: AponiaInvokerArtifact;
+  /**
    * Fails the boot instead of falling back to the interpreted route path.
    *
-   * Hono and H3 compile no route invoker ahead of time, so `true` refuses
-   * every route and every request-scoped controller there: it is a guard that
-   * the application carries no route that would silently lose the
-   * ahead-of-time path on Elysia, not a mode the application can serve under.
+   * With `true`, every route must be served by a generated invoker; a route
+   * with no generated invoker fails with `UNSAFE_CODE_GENERATION`, naming
+   * the route, unless `allowDecoratedFallback` permits the decorated
+   * lowering. Request-scoped controllers always fail under `true`, because a
+   * generated invoker closes over one controller instance. The default is
+   * `false`: the platform compiles any route the artifact does not cover.
+   * Flipping the default to `true` is [open] for the v2.0.0 cut, so an
+   * application opts in until then.
    */
   readonly strictCodegen?: boolean;
+  /**
+   * Lets `strictCodegen` fall back to the decorated lowering for a route with
+   * no generated invoker, instead of failing the boot.
+   *
+   * The fallback is never silent: the boot logs one line per route that falls
+   * back, naming the route. The default is `false`.
+   */
+  readonly allowDecoratedFallback?: boolean;
   /** Entity tags and `304` answers; `true` emits a weak tag. */
   readonly etag?: EtagOptions | boolean;
   /** Response compression; `true` selects the defaults. */

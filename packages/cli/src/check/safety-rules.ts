@@ -63,7 +63,7 @@ export interface SafetySource {
 }
 
 const aponiaModuleSpecifier = "@aponiajs/common";
-const compilerModuleSpecifier = "@aponiajs/compiler";
+const lifetimesModuleSpecifier = "@aponiajs/lifetimes";
 const noIssues: readonly SafetyIssue[] = Object.freeze([]);
 
 /** What a source file imports from `@aponiajs/common`. */
@@ -185,8 +185,8 @@ function analyzeSafetyFile(
 ): readonly SafetyIssue[] {
   const issues: SafetyIssue[] = [];
   const bindings = collectAponiaBindings(sourceFile);
-  const usesScoped = importsCompilerName(sourceFile, "Scoped", "LifetimeScope");
-  const usesOwned = importsCompilerName(sourceFile, "Owned");
+  const usesScoped = importsLifetimesName(sourceFile, "Scoped", "LifetimeScope");
+  const usesOwned = importsLifetimesName(sourceFile, "Owned");
 
   issues.push(
     ...checkUnvalidatedBodies(sourceFile, file, source, lines, bindings, validationModels),
@@ -217,7 +217,7 @@ function analyzeSafetyFile(
  *
  * A request-scoped value is the result of `.current()` on a `this.*` receiver
  * — `RequestContextService.current()` — or of `.get()` on one when the file
- * uses `Scoped`/`LifetimeScope` from `@aponiajs/compiler`. The value is
+ * uses `Scoped`/`LifetimeScope` from `@aponiajs/lifetimes`. The value is
  * tracked through one method's locals: a local assigned from such a call, or
  * from another tracked local, is tracked too, so `const user = ctx.current()`
  * followed by `this.lastUser = user` is caught. A value read through
@@ -333,7 +333,7 @@ function checkMutableSharedState(
         lines,
         "APO-E102",
         `mutable shared state in long-lived class "${className}": field "${field}" is written outside the constructor`,
-        `guard "${field}" with RwCell or SharedStateService from @aponiajs/compiler, or move the state into a request-scoped provider.`,
+        `guard "${field}" with RwCell or SharedStateService from @aponiajs/lifetimes, or move the state into a request-scoped provider.`,
       ),
     );
   }
@@ -824,10 +824,10 @@ function collectAponiaBindings(sourceFile: SourceFile): AponiaBindings {
   return { imports, namespaces };
 }
 
-/** Whether a file imports one of the named values from `@aponiajs/compiler`. */
-function importsCompilerName(sourceFile: SourceFile, ...names: readonly string[]): boolean {
+/** Whether a file imports one of the named values from `@aponiajs/lifetimes`. */
+function importsLifetimesName(sourceFile: SourceFile, ...names: readonly string[]): boolean {
   for (const declaration of sourceFile.getImportDeclarations()) {
-    if (declaration.getModuleSpecifierValue() !== compilerModuleSpecifier) {
+    if (declaration.getModuleSpecifierValue() !== lifetimesModuleSpecifier) {
       continue;
     }
     for (const namedImport of declaration.getNamedImports()) {

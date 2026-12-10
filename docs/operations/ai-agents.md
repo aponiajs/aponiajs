@@ -42,7 +42,7 @@ Use [Agent Surface](../agent/README.md) to preview and install the project guida
 Apply these rules to framework work. For an application, apply the same discipline to the public contracts that the application owns.
 
 - Start with the type or descriptor. Then change the implementation and the platform adapter. Keep decorators as metadata and preserve both decorator and handwritten descriptor authoring paths.
-- Keep dependencies flowing from each platform to `@aponiajs/core`, from core to `@aponiajs/compiler` and `@aponiajs/common`, and from compiler to common. Keep Elysia, HTTP runtime, and Bun APIs out of `@aponiajs/common`. Use package names for cross-package imports.
+- Keep dependencies flowing from each platform to `@aponiajs/core`, from core to `@aponiajs/lifetimes` and `@aponiajs/common`, and from lifetimes to common. The build-time compiler (`@aponiajs/compiler`) has no runtime dependency. Keep Elysia, HTTP runtime, and Bun APIs out of `@aponiajs/common`. Use package names for cross-package imports.
 - Give framework failures an `AponiaError` code from the closed union and frozen details. Use `HttpError` for application failures that use Problem Details. Assert codes and structured details in tests so message edits can stay independent.
 - Give each `@Validation()` model one schema. Use separate classes for create input, update input, and path parameters. A route slot can take a Standard Schema implementation, a native validator, or one validation model.
 - Compile route invokers and gateway plans during bootstrap. Preserve the compiled request path by keeping reflection and generic context mapping out of it.

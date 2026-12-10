@@ -49,7 +49,7 @@ class UsersService {
       {
         file: "src/users/users.service.ts",
         source: `import { Injectable } from "@aponiajs/common";
-import { Scoped } from "@aponiajs/compiler";
+import { Scoped } from "@aponiajs/lifetimes";
 
 @Injectable()
 class UsersService {
@@ -291,7 +291,7 @@ class CounterService {
   test("passes a field guarded by RwCell", () => {
     expect(
       analyze(`import { Injectable } from "@aponiajs/common";
-import { RwCell } from "@aponiajs/compiler";
+import { RwCell } from "@aponiajs/lifetimes";
 
 @Injectable()
 class CounterService {
@@ -780,7 +780,7 @@ describe("aponia check APO-E105", () => {
     const issues = analyzeAll([
       {
         file: "src/leases/leases.service.ts",
-        source: `import { Owned } from "@aponiajs/compiler";
+        source: `import { Owned } from "@aponiajs/lifetimes";
 
 function open(): void {
   const lease = new Owned({ id: 1 });
@@ -799,7 +799,7 @@ function open(): void {
 
   test("passes an Owned value declared with using", () => {
     expect(
-      analyze(`import { Owned } from "@aponiajs/compiler";
+      analyze(`import { Owned } from "@aponiajs/lifetimes";
 
 function open(): void {
   using lease = new Owned({ id: 1 });
@@ -811,7 +811,7 @@ function open(): void {
 
   test("passes an Owned value that is consumed", () => {
     expect(
-      analyze(`import { Owned } from "@aponiajs/compiler";
+      analyze(`import { Owned } from "@aponiajs/lifetimes";
 
 function open(): void {
   const lease = new Owned({ id: 1 });
@@ -823,7 +823,7 @@ function open(): void {
 
   test("passes an Owned value returned to its new owner", () => {
     expect(
-      analyze(`import { Owned } from "@aponiajs/compiler";
+      analyze(`import { Owned } from "@aponiajs/lifetimes";
 
 function open(): Owned<unknown> {
   const lease = new Owned({ id: 1 });
@@ -834,7 +834,7 @@ function open(): Owned<unknown> {
   });
   test("flags an Owned value beside other declarations in the same file", () => {
     expect(
-      analyze(`import { Owned } from "@aponiajs/compiler";
+      analyze(`import { Owned } from "@aponiajs/lifetimes";
 
 function open(): void {
   const other = 1;
@@ -848,7 +848,7 @@ function open(): void {
 
   test("flags an Owned value reached through a namespace import", () => {
     expect(
-      analyze(`import * as compiler from "@aponiajs/compiler";
+      analyze(`import * as compiler from "@aponiajs/lifetimes";
 
 function open(): void {
   const lease = new compiler.Owned({ id: 1 });
@@ -860,7 +860,7 @@ function open(): void {
 
   test("passes an Owned value destructured out of its wrapper", () => {
     expect(
-      analyze(`import { Owned } from "@aponiajs/compiler";
+      analyze(`import { Owned } from "@aponiajs/lifetimes";
 
 function open(): void {
   const { key } = new Owned({ key: "42" });
@@ -872,7 +872,7 @@ function open(): void {
 
   test("flags an Owned value opened at the top level", () => {
     expect(
-      analyze(`import { Owned } from "@aponiajs/compiler";
+      analyze(`import { Owned } from "@aponiajs/lifetimes";
 
 const lease = new Owned({ id: 1 });
 console.log(lease.peek());
@@ -882,7 +882,7 @@ console.log(lease.peek());
 
   test("passes an Owned value handed to another call", () => {
     expect(
-      analyze(`import { Owned } from "@aponiajs/compiler";
+      analyze(`import { Owned } from "@aponiajs/lifetimes";
 
 function open(): void {
   const lease = new Owned({ id: 1 });
@@ -894,7 +894,7 @@ function open(): void {
 
   test("passes an Owned value handed to a constructor", () => {
     expect(
-      analyze(`import { Owned } from "@aponiajs/compiler";
+      analyze(`import { Owned } from "@aponiajs/lifetimes";
 
 function open(): void {
   const lease = new Owned({ id: 1 });

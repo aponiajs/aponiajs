@@ -4,7 +4,7 @@ export default defineConfig({
   test: {
     alias: {
       "@aponiajs/common": new URL("../common/src/index.ts", import.meta.url).pathname,
-      "@aponiajs/compiler": new URL("../compiler/src/index.ts", import.meta.url).pathname,
+      "@aponiajs/lifetimes": new URL("../lifetimes/src/index.ts", import.meta.url).pathname,
     },
     globals: true,
     include: ["test/**/*.conformance.ts"],
@@ -18,7 +18,7 @@ export default defineConfig({
       },
     },
     deps: {
-      neverBundle: ["@aponiajs/common", "@aponiajs/compiler"],
+      neverBundle: ["@aponiajs/common", "@aponiajs/lifetimes"],
     },
   },
   lint: {

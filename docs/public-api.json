@@ -355,6 +355,14 @@
           "kind": "value"
         },
         {
+          "name": "buildDiPlanForRegistration",
+          "kind": "value"
+        },
+        {
+          "name": "buildDiPlans",
+          "kind": "value"
+        },
+        {
           "name": "buildPlugin",
           "kind": "value"
         },
@@ -2970,120 +2978,68 @@
       "name": "@aponiajs/compiler",
       "exports": [
         {
-          "name": "AsyncLocalStorageBorrowContext",
+          "name": "buildDynamicModuleDiPlan",
           "kind": "value"
         },
         {
-          "name": "AsyncRwLock",
+          "name": "checkGeneratedInvokerContract",
           "kind": "value"
         },
         {
-          "name": "AsyncRwLockOptions",
+          "name": "DynamicModuleAsyncArm",
           "kind": "type"
         },
         {
-          "name": "BorrowContext",
+          "name": "DynamicModuleDiPlan",
           "kind": "type"
         },
         {
-          "name": "BorrowFailureReason",
+          "name": "DynamicModuleDiPlanImport",
           "kind": "type"
         },
         {
-          "name": "BorrowMode",
+          "name": "DynamicModuleDiPlanProvider",
           "kind": "type"
         },
         {
-          "name": "BorrowOptions",
+          "name": "DynamicModuleDiPlanResult",
           "kind": "type"
         },
         {
-          "name": "BorrowToken",
-          "kind": "type"
-        },
-        {
-          "name": "createStateMachine",
+          "name": "dynamicModuleFactoryMethod",
           "kind": "value"
         },
         {
-          "name": "DeepReadonly",
+          "name": "DynamicModuleImportResolver",
           "kind": "type"
         },
         {
-          "name": "EventName",
+          "name": "DynamicModuleRegistrationKind",
           "kind": "type"
         },
         {
-          "name": "LifetimeHandleController",
+          "name": "DynamicModuleRegistrationMethod",
           "kind": "type"
         },
         {
-          "name": "LifetimeScope",
+          "name": "DynamicModuleRegistrationPlanInput",
+          "kind": "type"
+        },
+        {
+          "name": "GENERATED_INVOKER_STAGE_ORDER",
           "kind": "value"
         },
         {
-          "name": "LifetimeScopeOptions",
+          "name": "GeneratedInvokerContractFinding",
           "kind": "type"
         },
         {
-          "name": "NextState",
+          "name": "GeneratedInvokerContractFindingCode",
           "kind": "type"
         },
         {
-          "name": "once",
-          "kind": "value"
-        },
-        {
-          "name": "Owned",
-          "kind": "value"
-        },
-        {
-          "name": "provideSharedState",
-          "kind": "value"
-        },
-        {
-          "name": "RwCell",
-          "kind": "value"
-        },
-        {
-          "name": "Scoped",
-          "kind": "value"
-        },
-        {
-          "name": "SharedStateOptions",
+          "name": "GeneratedInvokerStage",
           "kind": "type"
-        },
-        {
-          "name": "SharedStateRegistration",
-          "kind": "type"
-        },
-        {
-          "name": "SharedStateService",
-          "kind": "value"
-        },
-        {
-          "name": "StateMachine",
-          "kind": "type"
-        },
-        {
-          "name": "StateMachineDefinition",
-          "kind": "type"
-        },
-        {
-          "name": "StateMachineOptions",
-          "kind": "type"
-        },
-        {
-          "name": "StateName",
-          "kind": "type"
-        },
-        {
-          "name": "type RwCellOptions",
-          "kind": "value"
-        },
-        {
-          "name": "withLifetime",
-          "kind": "value"
         }
       ]
     },
@@ -4459,6 +4415,127 @@
         },
         {
           "name": "type IdempotencyModuleSyncOptions",
+          "kind": "value"
+        }
+      ]
+    },
+    {
+      "name": "@aponiajs/lifetimes",
+      "exports": [
+        {
+          "name": "AsyncLocalStorageBorrowContext",
+          "kind": "value"
+        },
+        {
+          "name": "AsyncRwLock",
+          "kind": "value"
+        },
+        {
+          "name": "AsyncRwLockOptions",
+          "kind": "type"
+        },
+        {
+          "name": "BorrowContext",
+          "kind": "type"
+        },
+        {
+          "name": "BorrowFailureReason",
+          "kind": "type"
+        },
+        {
+          "name": "BorrowMode",
+          "kind": "type"
+        },
+        {
+          "name": "BorrowOptions",
+          "kind": "type"
+        },
+        {
+          "name": "BorrowToken",
+          "kind": "type"
+        },
+        {
+          "name": "createStateMachine",
+          "kind": "value"
+        },
+        {
+          "name": "DeepReadonly",
+          "kind": "type"
+        },
+        {
+          "name": "EventName",
+          "kind": "type"
+        },
+        {
+          "name": "LifetimeHandleController",
+          "kind": "type"
+        },
+        {
+          "name": "LifetimeScope",
+          "kind": "value"
+        },
+        {
+          "name": "LifetimeScopeOptions",
+          "kind": "type"
+        },
+        {
+          "name": "NextState",
+          "kind": "type"
+        },
+        {
+          "name": "once",
+          "kind": "value"
+        },
+        {
+          "name": "Owned",
+          "kind": "value"
+        },
+        {
+          "name": "provideSharedState",
+          "kind": "value"
+        },
+        {
+          "name": "RwCell",
+          "kind": "value"
+        },
+        {
+          "name": "Scoped",
+          "kind": "value"
+        },
+        {
+          "name": "SharedStateOptions",
+          "kind": "type"
+        },
+        {
+          "name": "SharedStateRegistration",
+          "kind": "type"
+        },
+        {
+          "name": "SharedStateService",
+          "kind": "value"
+        },
+        {
+          "name": "StateMachine",
+          "kind": "type"
+        },
+        {
+          "name": "StateMachineDefinition",
+          "kind": "type"
+        },
+        {
+          "name": "StateMachineOptions",
+          "kind": "type"
+        },
+        {
+          "name": "StateName",
+          "kind": "type"
+        },
+        {
+          "name": "type RwCellOptions",
+          "kind": "value"
+        },
+        {
+          "name": "withLifetime",
           "kind": "value"
         }
       ]

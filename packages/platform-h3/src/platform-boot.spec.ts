@@ -14,9 +14,11 @@ import {
   Module,
   Scope,
   createToken,
+  frameworkVersion,
   provideValue,
   type CanActivate,
   type ExceptionFilter,
+  type LoggerService,
   type BeforeApplicationShutdown,
   type Interceptor,
   type OnApplicationShutdown,
@@ -276,7 +278,7 @@ describe("strict code generation and route authorization", () => {
     throw new Error("Expected the operation to throw an AponiaError.");
   }
 
-  test("refuses every route when strict code generation is enabled, because no invoker is compiled ahead of time", async () => {
+  test("refuses a route with no generated invoker when strict code generation is enabled", async () => {
     const factory = createBootstrapFactory(fakeHost());
 
     const error = await captureAponiaError(() =>
@@ -285,6 +287,75 @@ describe("strict code generation and route authorization", () => {
 
     expect(error.code).toBe("UNSAFE_CODE_GENERATION");
     expect(error.message).toContain("has no generated invoker");
+  });
+
+  test("boots under strict code generation with a generated invoker artifact", async () => {
+    @Controller("strict")
+    class StrictController {
+      @Get()
+      read(): string {
+        return "compiled";
+      }
+    }
+
+    @Module({ controllers: [StrictController] })
+    class StrictModule {}
+
+    const factory = createBootstrapFactory(fakeHost());
+    const application = await factory.create(StrictModule, {
+      logger: false,
+      strictCodegen: true,
+      singlePassPipeline: true,
+      fastDispatch: false,
+      invokers: Object.freeze({
+        framework: frameworkVersion,
+        elysia: null,
+        invokers: new Map([[StrictController, () => new Map([["read", () => "generated"]])]]),
+      }),
+    });
+
+    // The marker proves the generated binding served the request: the
+    // handler itself returns "compiled".
+    const response = await application.handle(new Request("http://localhost/strict"));
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("generated");
+    await application.close();
+  });
+
+  test("boots under strict code generation with the decorated fallback, logging the route", async () => {
+    @Controller("strict")
+    class StrictController {
+      @Get()
+      read(): string {
+        return "compiled";
+      }
+    }
+
+    @Module({ controllers: [StrictController] })
+    class StrictModule {}
+
+    const lines: string[] = [];
+    const logger: LoggerService = {
+      log: (message) => {
+        lines.push(String(message));
+      },
+      fatal: () => {},
+      error: () => {},
+      warn: () => {},
+    };
+    const factory = createBootstrapFactory(fakeHost());
+    const application = await factory.create(StrictModule, {
+      logger,
+      strictCodegen: true,
+      allowDecoratedFallback: true,
+      fastDispatch: false,
+    });
+
+    const response = await application.handle(new Request("http://localhost/strict"));
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("compiled");
+    expect(lines.some((line) => line.includes("GET /strict"))).toBe(true);
+    await application.close();
   });
 
   test("refuses a request-scoped controller when strict code generation is enabled", async () => {

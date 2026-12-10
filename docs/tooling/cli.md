@@ -337,7 +337,7 @@ For source runs, `bunfig.toml` preloads `@aponiajs/platform-elysia/register`. Th
 
 The default `AppModule` imports `DevtoolsModule.forRoot(...)` with literal options. It passes the same logger as the factory, so devtools can expose the startup log. Set `APONIA_DEVTOOLS=true` to enable `/__devtools` on the application's address. The registration is recorded as descriptor data — its literal options are replayed in the generated module — so the default root stays eligible for generated module descriptors. A registration whose options the build cannot record still declines the root, and the in-memory compiler then boots the decorated root and mounts the devtools module. [Dynamic module descriptors](./dynamic-module-descriptors.md) [Devtools](../services/devtools.md)
 
-Pass the [route invoker artifact](#route-invokers) and set `strictCodegen: true` on `AponiaFactory.create` to require generated invokers. Boot fails with `UNSAFE_CODE_GENERATION` if a compiled route has no usable generated invoker or a controller is request-scoped.
+Pass the [route invoker artifact](#route-invokers) and set `strictCodegen: true` on `AponiaFactory.create` to require generated invokers. Boot fails with `UNSAFE_CODE_GENERATION` if a compiled route has no usable generated invoker or a controller is request-scoped. This holds on every platform: Elysia consumes the artifact through its own route compiler, and Hono, H3, and Node run the single-pass pipeline with a generated binding as the handler stage when `singlePassPipeline: true`. Without the pipeline flag a generated invoker is coverage-only for `strictCodegen` while the platform's own compilation serves the request. Set `allowDecoratedFallback: true` beside `strictCodegen` to fall back to the decorated lowering for a route with no generated invoker instead of failing the boot; the fallback is never silent — the boot logs one line per route that falls back, naming the route. The default of `strictCodegen` stays `false`; flipping it to `true` is [open] for the v2.0.0 cut.
 
 ## Libraries
 
@@ -384,7 +384,7 @@ When the selected directory has a `build` script, the CLI runs `bun run build` t
 
 ### Route invokers
 
-An invoker binds route arguments and calls a controller method. To provide invokers ahead of startup, build the project and pass the exported artifact from `<sourceRoot>/invokers.generated.ts` to the Elysia factory.
+An invoker binds route arguments and calls a controller method. To provide invokers ahead of startup, build the project and pass the exported artifact from `<sourceRoot>/invokers.generated.ts` to the factory — Elysia, Hono, H3, and Node all accept it.
 
 ```ts
 import { AponiaFactory } from "@aponiajs/platform-elysia";
@@ -397,6 +397,8 @@ const application = await AponiaFactory.create(AppModule, {
 ```
 
 The artifact records the AponiaJS and Elysia versions used during the build. The runtime validates the AponiaJS version and uses the Elysia version for diagnostics. If the runtime refuses an artifact, `RoutesResolver` logs the reason and route bindings compile at startup. The same compilation handles routes the generator declines and applications that omit the artifact.
+
+The generated module also exports the frozen `generatedInvokerStageOrder` — the single-pass stages in the order every invoker runs them (`match`, `guard`, `decode`, `handler`, `serialize`). Each emitted invoker is the handler stage of that pipeline: the platform runs the guards before the decode and the decode before the invoker, so a guard refusal never pays the parse cost. `checkGeneratedInvokerContract` in `@aponiajs/compiler` proves the stage order a module states and the absence of reflection reads in it.
 
 ### Module descriptors
 
@@ -485,7 +487,7 @@ error[APO-E102]: mutable shared state in long-lived class "CounterService": fiel
 8 |     this.count += 1;
   |     ^^^^^^^^^^^^^^^^
   |
-  = help: guard "count" with RwCell or SharedStateService from @aponiajs/compiler, or move the state into a request-scoped provider.
+  = help: guard "count" with RwCell or SharedStateService from @aponiajs/lifetimes, or move the state into a request-scoped provider.
 ```
 
 The rules are APO-E101 (request-scoped value stored in a singleton field), APO-E102 (mutable shared singleton state), APO-E103 (transaction handle escaping its callback), APO-E104 (route body without validation), and APO-E105 (owned value never consumed or closed). See [Safety invariants](../build/invariants.md#static-safety-analysis-aponia-check) for the full table and the deliberate limits: these rules are heuristics over source, not a proof that a program is safe.

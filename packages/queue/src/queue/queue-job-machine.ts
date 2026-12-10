@@ -1,4 +1,4 @@
-import { createStateMachine, type StateMachine } from "@aponiajs/compiler";
+import { createStateMachine, type StateMachine } from "@aponiajs/lifetimes";
 import type { QueueJobState } from "../interfaces/queue-job.interface.ts";
 
 /**

@@ -54,6 +54,7 @@
   },
   "dependencies": {
     "@aponiajs/common": "workspace:*",
+    "@aponiajs/compiler": "workspace:*",
     "@aponiajs/schematics": "workspace:*",
     "change-case": "^5.4.4",
     "inflection": "^3.0.2",
@@ -63,6 +64,8 @@
   },
   "devDependencies": {
     "@aponiajs/platform-elysia": "workspace:*",
+    "@aponiajs/platform-h3": "workspace:*",
+    "@aponiajs/platform-hono": "workspace:*",
     "@types/yargs-parser": "^21.0.3"
   },
   "engines": {

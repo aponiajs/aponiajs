@@ -43,6 +43,7 @@ export const versionedPackageFiles = [
   "packages/metrics/package.json",
   "packages/opentelemetry/package.json",
   "packages/idempotency/package.json",
+  "packages/lifetimes/package.json",
   "packages/redis/package.json",
 ] as const;
 
@@ -67,6 +68,7 @@ export const versionedWorkspacePaths = [
   "packages/graphql",
   "packages/http",
   "packages/idempotency",
+  "packages/lifetimes",
   "packages/mapped-types",
   "packages/mcp",
   "packages/metrics",

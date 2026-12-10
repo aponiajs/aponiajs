@@ -1,15 +1,15 @@
 # Safety Invariants
 
-When a callback borrows state or a request owns a resource, application code needs a way to enforce when that access ends. `@aponiajs/compiler` provides scoped lifetimes, exclusive mutation, typestate, and single-use values. The [request context guide](./request-context.md) covers the rest of the HTTP integration.
+When a callback borrows state or a request owns a resource, application code needs a way to enforce when that access ends. `@aponiajs/lifetimes` provides scoped lifetimes, exclusive mutation, typestate, and single-use values. The [request context guide](./request-context.md) covers the rest of the HTTP integration.
 
-`@aponiajs/compiler` is a safety runtime, not a compiler: it enforces these invariants while the application runs. It does not parse or transform source. The static half of the same safety story is `aponia check`, which analyses source before the application boots; see [Static safety analysis](#static-safety-analysis-aponia-check) below.
+`@aponiajs/lifetimes` is a safety runtime: it enforces these invariants while the application runs. It does not parse or transform source. The static half of the same safety story is `aponia check`, which analyses source before the application boots; see [Static safety analysis](#static-safety-analysis-aponia-check) below.
 
 ## Scoped lifetimes
 
 Use a `Scoped<T>` handle when code may keep a reference beyond the work that owns it. `withLifetime` opens a `LifetimeScope` and exits it when the callback settles. `get()` checks that the scope is open. `moveOut()` transfers the value and revokes its handle immediately. Reading a revoked handle throws `STALE_LIFETIME`.
 
 ```ts
-import { withLifetime } from "@aponiajs/compiler";
+import { withLifetime } from "@aponiajs/lifetimes";
 
 const session = await withLifetime(async (scope) => scope.track({ userId: "42" }).get(), {
   label: "request",
@@ -39,7 +39,7 @@ Use `AsyncRwLock` when asynchronous callers should wait. Readers can run togethe
 `provideSharedState(initial)` returns `{ token, provider, service }`. Register the provider and inject the token when other classes need the same state. The service exposes `read`, `write`, `readAsync`, and `writeAsync`.
 
 ```ts
-import { provideSharedState } from "@aponiajs/compiler";
+import { provideSharedState } from "@aponiajs/lifetimes";
 
 export const counter = provideSharedState({ value: 0 }, { label: "counter" });
 
@@ -55,7 +55,7 @@ The write holds exclusive access until the callback settles. `counter.service.re
 When the current state determines which events are valid, describe those rules with `createStateMachine()`. The function infers literal state and event names. Each transition returns a new machine at the target state. TypeScript rejects a call that names an event unavailable from the current state.
 
 ```ts
-import { createStateMachine } from "@aponiajs/compiler";
+import { createStateMachine } from "@aponiajs/lifetimes";
 
 const draft = createStateMachine({
   initial: "draft",
@@ -79,7 +79,7 @@ The queue uses one machine for all job transitions. `run` moves a pending job to
 Use `Owned<T>` when a value should be consumed once. `peek()` returns the value without changing the wrapper's state. `consume()` takes it, and a later call throws `CONSUMED_STATE`. Both `using` and `await using` mark the wrapper as consumed at the end of the scope. Close any underlying resource through its own cleanup API. `once(fn)` marks the call as used before invoking `fn`, so a failed first call also consumes the wrapper.
 
 ```ts
-import { Owned, once } from "@aponiajs/compiler";
+import { Owned, once } from "@aponiajs/lifetimes";
 
 using lease = new Owned({ key: "42" });
 const value = lease.consume();
@@ -146,7 +146,7 @@ error[APO-E102]: mutable shared state in long-lived class "CounterService": fiel
 8 |     this.count += 1;
   |     ^^^^^^^^^^^^^^^^
   |
-  = help: guard "count" with RwCell or SharedStateService from @aponiajs/compiler, or move the state into a request-scoped provider.
+  = help: guard "count" with RwCell or SharedStateService from @aponiajs/lifetimes, or move the state into a request-scoped provider.
 ```
 
 A diagnostic with no location — a runtime refusal with no source file, a CLI failure — renders the code, title, note, and help with no snippet, and never invents a `file:line`:
@@ -224,4 +224,4 @@ bun packages/cli/bin/aponia.ts check --strict-safety examples/basic
 bun run test:vite-plus
 ```
 
-See [@aponiajs/compiler](../../packages/compiler/README.md) for the public exports and [Request context](./request-context.md) for the HTTP integration.
+See [@aponiajs/lifetimes](../../packages/compiler/README.md) for the public exports and [Request context](./request-context.md) for the HTTP integration.
