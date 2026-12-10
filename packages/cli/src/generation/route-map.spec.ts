@@ -35,6 +35,7 @@ const emptyDescriptors: DescriptorSourceFile["descriptors"] = Object.freeze({
   gateways: [],
   dynamicModules: [],
   validationModels: [],
+  pluginImports: [],
 });
 
 function route(

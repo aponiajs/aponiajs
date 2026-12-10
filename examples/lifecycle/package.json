@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@aponiajs/common": "workspace:*",
+    "@aponiajs/lifetimes": "workspace:*",
     "@aponiajs/platform-elysia": "workspace:*",
     "elysia": "2.0.0-rc.4"
   }

@@ -102,7 +102,11 @@ separate focused modules. `src/index.ts` is the only public barrel.
   path, so a partially generated application is a supported state. Emitted
   entries are keyed by the handler's property key, never by route index: an
   invoker depends only on the handler, and the runtime's metadata order does not
-  match a source walk when decorators are stacked.
+  match a source walk when decorators are stacked. A `@Context()` that names one
+  property is emittable — the read is `context["property"]`, off the context
+  itself, exactly as the runtime's compiled binding reads it — while a
+  `@Context()` that takes the whole context still declines, because no generated
+  module can name its type.
 - The emitted module exports one artifact holding the invokers beside the
   AponiaJS version from `version.ts` and the Elysia version resolved from the
   project, because the platform refuses an artifact built by another release and
@@ -199,7 +203,11 @@ separate focused modules. `src/index.ts` is the only public barrel.
   whole when the release disagrees, when it holds no module record, or when it
   holds no descriptor for the root module the application named, and lowers the
   decorated root instead: substituting a graph is a whole-artifact decision, so
-  nothing here has to make a per-module one.
+  nothing here has to make a per-module one. An `imports` entry that names a
+  `definePlugin(...)` value bound to a `const` is imported by name and mounted
+  as-is: the value is a frozen module import already, so replaying the call
+  would build a second plugin under the same key. A binding its file keeps
+  private, or a name two bindings share, declines the module instead.
 - A module is emitted whole or not at all. A module whose collections could not
   be read, whose controller or provider dependencies could not be reduced to
   importable tokens, whose route or schema slot could not be copied, or whose

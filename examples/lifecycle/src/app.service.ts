@@ -1,4 +1,5 @@
 import { Injectable, type OnApplicationShutdown, type OnModuleInit } from "@aponiajs/common";
+import { RwCell } from "@aponiajs/lifetimes";
 
 /**
  * What the hooks announced, in order.
@@ -15,10 +16,14 @@ export const announcements: string[] = [];
  */
 @Injectable()
 export class AppService implements OnModuleInit, OnApplicationShutdown {
-  #started = false;
+  // The started flag is written by a lifecycle hook, outside the constructor,
+  // so it lives in a borrow-checked cell rather than a plain field.
+  #started = new RwCell({ started: false });
 
   onModuleInit(): void {
-    this.#started = true;
+    this.#started.write((state) => {
+      state.started = true;
+    });
     announcements.push("onModuleInit");
   }
 
@@ -27,6 +32,6 @@ export class AppService implements OnModuleInit, OnApplicationShutdown {
   }
 
   record(): { started: boolean } {
-    return { started: this.#started };
+    return { started: this.#started.read((state) => state.started) };
   }
 }

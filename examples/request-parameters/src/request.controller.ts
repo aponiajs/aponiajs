@@ -24,7 +24,7 @@ import { createItemSchema, type CreateItem } from "./item.model.ts";
  */
 @Controller("parameters")
 export class RequestController {
-  @Post("body", createItemSchema)
+  @Post("body", { body: createItemSchema.body })
   readBody(
     @Body() body: CreateItem,
     @Body("name") name: string,
@@ -82,8 +82,8 @@ export class RequestController {
   }
 
   @Get("context")
-  readContext(@Context() context: HandlerContext): { path: string } {
-    return { path: context.path };
+  readContext(@Context("path") path: string): { path: string } {
+    return { path };
   }
 
   @Get("whole-context")

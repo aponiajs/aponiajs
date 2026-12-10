@@ -116,10 +116,18 @@ export function emitControllerInvokers(
  * context — is decided while mounting, from decorator metadata and the
  * handler's own source. Source analysis cannot reproduce that decision, and
  * guessing wrong would silently change what a handler receives.
+ *
+ * A handler that takes the whole context through `@Context()` is declined
+ * for the same reason: the invoker's parameter would have to be the
+ * application's context type, which this package cannot name. A `@Context()`
+ * that names one property is emittable: the read is `context["property"]`,
+ * which the runtime already performs for a property-scoped context binding.
  */
 function declineReason(route: AnalyzedRoute): string | undefined {
   if (route.parameters.length > 0) {
-    const wholeContext = route.parameters.some((parameter) => parameter.kind === "context");
+    const wholeContext = route.parameters.some(
+      (parameter) => parameter.kind === "context" && parameter.property === undefined,
+    );
     return wholeContext
       ? "the handler takes the whole context through a decorator, whose type this package cannot name"
       : undefined;
@@ -223,17 +231,29 @@ function renderContextType(
   methodName: string,
   parameters: readonly EmittableRouteParameter[],
 ): string {
-  const fields = parameters.map((parameter) => {
+  const fields = parameters.flatMap((parameter) => {
     const value = `Parameters<${className}[${JSON.stringify(methodName)}]>[${parameter.index}]`;
+    if (parameter.kind === "context") {
+      // A property-scoped context read is `context["property"]`, off the
+      // context itself rather than a `context` field of it, so it contributes
+      // no named field; the index signature below types the read.
+      return [];
+    }
     if (parameter.property === undefined) {
-      return `readonly ${parameter.kind}: ${value}`;
+      return [`readonly ${parameter.kind}: ${value}`];
     }
     if (parameter.kind === "cookie") {
-      return `readonly ${parameter.kind}: Readonly<Record<string, { readonly value: ${value} }>>`;
+      return [`readonly ${parameter.kind}: Readonly<Record<string, { readonly value: ${value} }>>`];
     }
 
-    return `readonly ${parameter.kind}: Readonly<Record<string, ${value}>>`;
+    return [`readonly ${parameter.kind}: Readonly<Record<string, ${value}>>`];
   });
+  if (parameters.some((parameter) => parameter.kind === "context")) {
+    // One index signature, however many context properties the handler reads:
+    // the value each read produces is asserted to the annotation the
+    // application wrote, so the signature only has to let the read type-check.
+    fields.push("readonly [key: string]: unknown");
+  }
 
   return `{ ${fields.join("; ")} }`;
 }
@@ -295,6 +315,10 @@ function parameterExpression(parameter: AnalyzedRouteParameter): string {
 
 function contextSource(parameter: AnalyzedRouteParameter): string {
   switch (parameter.kind) {
+    case "context":
+      // Mirrors the runtime: a property-scoped `@Context()` reads the property
+      // off the context itself, not off a `context` field of it.
+      return "context";
     case "set":
       return "context.set";
     case "request":

@@ -256,6 +256,24 @@ export interface AnalyzedValidationModel {
   readonly unreadable: readonly string[];
 }
 
+/**
+ * A native plugin import a file binds to a top-level `const`, so an
+ * `@Module()` in another file can import it by name.
+ *
+ * Only a `const` qualifies, for the same reason only a `const` qualifies for
+ * a dynamic registration binding: a `let` or a `var` can be reassigned after
+ * the `definePlugin` call ran, so its initializer is not necessarily the
+ * value the application imports. The binding is recorded whether or not its
+ * file exports it; whether the generated module can import it is the
+ * emitter's question, answered from the file's own exports.
+ */
+export interface AnalyzedPluginImportBinding {
+  /** The `const` name the importing module writes, exactly as declared. */
+  readonly name: string;
+  /** Whether the file exports the binding, so a generated module can import it. */
+  readonly exported: boolean;
+}
+
 /** Everything one source file declares, in declaration order. */
 export interface AnalyzedModuleDescriptors {
   readonly modules: readonly AnalyzedModule[];
@@ -269,4 +287,10 @@ export interface AnalyzedModuleDescriptors {
    * import one by name. See `AnalyzedDynamicModuleBinding`.
    */
   readonly dynamicModules: readonly AnalyzedDynamicModuleBinding[];
+  /**
+   * The native plugin imports the file binds to top-level `const`
+   * declarations, in declaration order, so an `@Module()` in another file can
+   * import one by name. See `AnalyzedPluginImportBinding`.
+   */
+  readonly pluginImports: readonly AnalyzedPluginImportBinding[];
 }

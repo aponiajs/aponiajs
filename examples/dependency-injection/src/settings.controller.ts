@@ -1,11 +1,14 @@
 import { Controller, Get, Inject } from "@aponiajs/common";
+import { RwCell } from "@aponiajs/lifetimes";
 import { SettingsService } from "./settings.service.ts";
 import { REQUEST_BUDGET } from "./settings.tokens.ts";
 
 /** Exposes what each provider resolved to, so a test can assert it over HTTP. */
 @Controller("settings")
 export class SettingsController {
-  #reads = 0;
+  // The read count is mutable shared state on a singleton controller, so it
+  // lives in a borrow-checked cell rather than a plain field.
+  #reads = new RwCell({ reads: 0 });
 
   constructor(
     private readonly settingsService: SettingsService,
@@ -29,7 +32,11 @@ export class SettingsController {
 
   @Get("reads")
   countReads(): { reads: number } {
-    this.#reads += 1;
-    return { reads: this.#reads };
+    return {
+      reads: this.#reads.write((state) => {
+        state.reads += 1;
+        return state.reads;
+      }),
+    };
   }
 }

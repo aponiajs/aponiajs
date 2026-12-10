@@ -12,10 +12,13 @@ import { SettingsService } from "./settings.service.ts";
 /**
  * Every provider kind in one module.
  *
- * `INTERNAL_BUDGET` is never exported, so importing modules cannot see it.
- * `REQUEST_BUDGET` aliases it for the modules that are allowed to read it.
+ * `INTERNAL_BUDGET` is left out of `exports`, so importing modules cannot
+ * see it — the alias `REQUEST_BUDGET` is what they read. The file still
+ * exports the binding itself, so the build can name the one token the
+ * providers share: a token is a fresh symbol per `createToken` call, so the
+ * generated module must import this binding rather than recreate it.
  */
-const INTERNAL_BUDGET = createToken<number>("INTERNAL_BUDGET");
+export const INTERNAL_BUDGET = createToken<number>("INTERNAL_BUDGET");
 
 @Module({
   providers: [

@@ -1,16 +1,21 @@
 import { Context, Controller, Get, State } from "@aponiajs/common";
-import { type HandlerContext, type AppState } from "@aponiajs/platform-elysia";
+import { type AppState } from "@aponiajs/platform-elysia";
 import { clock } from "./clock.plugin.ts";
 
 /**
- * Reading what a native plugin adds. The plugin type is named explicitly,
- * because compiling a controller erases its module imports.
+ * Reading what a native plugin adds. Each handler names the plugin values it
+ * reads through a property-scoped `@Context()`, so the build can generate an
+ * invoker for it; the whole context stays unnamed, because no generated
+ * module can name its type. The plugin type is named explicitly on the
+ * store, because compiling a controller erases its module imports.
  */
 @Controller("plugins")
 export class PluginContextController {
   @Get()
   read(
-    @Context() context: HandlerContext<clock>,
+    @Context("now") now: () => string,
+    @Context("traceId") traceId: string,
+    @Context("scope") scope: string,
     @State() store: AppState<clock>,
   ): {
     now: string;
@@ -20,22 +25,24 @@ export class PluginContextController {
   } {
     store.requests += 1;
     return {
-      now: context.now(),
-      traceId: context.traceId,
-      scope: context.scope,
+      now: now(),
+      traceId,
+      scope,
       requests: store.requests,
     };
   }
 
   @Get("plugin-local")
-  readPluginLocal(@Context() context: HandlerContext<clock>): { pluginOnly: string | null } {
-    const value = (context as Record<string, unknown>).pluginOnly;
-
-    return { pluginOnly: typeof value === "string" ? value : null };
+  readPluginLocal(@Context("pluginOnly") pluginOnly: string | undefined): {
+    pluginOnly: string | null;
+  } {
+    // A derive scoped to the plugin never reaches a controller mounted beside
+    // it, so the read stays `undefined` and the route answers `null`.
+    return { pluginOnly: pluginOnly ?? null };
   }
 
   @Get("budget")
-  readBudget(@Context() context: HandlerContext): { budget: unknown } {
-    return { budget: (context as Record<string, unknown>).budget ?? null };
+  readBudget(@Context("budget") budget: number | undefined): { budget: unknown } {
+    return { budget: budget ?? null };
   }
 }
