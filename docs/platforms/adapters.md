@@ -9,6 +9,7 @@ forward requests to an application you have already booted.
 | `@aponiajs/platform-elysia` | Platform | yes             | yes          |
 | `@aponiajs/platform-hono`   | Platform | yes             | yes          |
 | `@aponiajs/platform-h3`     | Platform | yes             | yes          |
+| `@aponiajs/platform-node`   | Platform | yes             | yes          |
 | `@aponiajs/serverless`      | Adapter  | no              | no           |
 | `@aponiajs/nitro`           | Adapter  | no              | no           |
 
@@ -21,16 +22,17 @@ differences.
 
 ## Two adapter shapes
 
-The three HTTP platforms return managed applications that implement
+The four HTTP platforms return managed applications that implement
 `AponiaApplicationContract`. The contract covers request handling, listening,
 dependency lookup, application configuration, and shutdown. See the
 [application object](../build/migrating-from-nest.md#the-application-object) for
 its methods and their NestJS equivalents.
 
-| Platform    | How it mounts routes                                                                                                                        |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Hono and H3 | Each factory compiles the graph and passes its routes to a `KernelAdapter`. The adapter registers them on the host router.                  |
-| Elysia      | The factory mounts routes with Elysia's executor, validation, and plugin composition. Elysia also supplies `HandlerContext` and Eden types. |
+| Platform    | How it mounts routes                                                                                                                                                    |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hono and H3 | Each factory compiles the graph and passes its routes to a `KernelAdapter`. The adapter registers them on the host router.                                              |
+| Node        | The factory compiles the graph and passes its routes to a `KernelAdapter`. The adapter matches them with the platform's own router and listens on a Node `http` server. |
+| Elysia      | The factory mounts routes with Elysia's executor, validation, and plugin composition. Elysia also supplies `HandlerContext` and Eden types.                             |
 
 Delivery adapters wrap a booted application in the entrypoint the host expects.
 For example, Web Fetch uses a function that accepts a `Request` and returns a
@@ -67,11 +69,18 @@ await application.listen(3000);
 
 For H3, import the factory from `@aponiajs/platform-h3` and use the same call.
 
+For Node, import the factory from `@aponiajs/platform-node` and use the same
+call. `listen()` binds a native Node `http` server and `getHttpServer()`
+returns it. The same application boots unchanged on Bun and Node.
+
 If you need the native Hono or H3 application, call `createNative`. To mount a
 booted application as middleware in an existing host, use
 `toHonoPlatformHandler(application)` or `toH3PlatformHandler(application)`.
 Register the middleware after any host middleware that must run first. A request
 with no matching Aponia route continues down the host's middleware chain.
+To mount a booted application in a server the caller owns on Node, use
+`toNodeRequestListener(application)` as the server's request listener; it
+answers the routes Aponia owns and answers `404` for the rest.
 
 ## Delivery adapters
 
@@ -131,18 +140,22 @@ native application use the same boundary. Range requests stay with the runtime.
 ## WebSockets
 
 Choose a host that can upgrade requests before registering a gateway. Hono
-upgrades through `hono/bun`, H3 through `crossws`, and Elysia through its native
-WebSocket capability. H3 can register upgrades on its native application and on
-its Bun listener. A host with no gateway capability fails at bootstrap with
-`UNSUPPORTED_PLATFORM_FEATURE`. See [WebSocket gateways](./websockets.md) for
+upgrades through `hono/bun`, H3 through `crossws`, Node through the optional
+`ws` peer, and Elysia through its native WebSocket capability. H3 can register
+upgrades on its native application and on its Bun listener. Node runs a
+gateway's guards before the socket opens, so a refused upgrade answers HTTP
+`403` instead of opening a socket. A host with no gateway capability fails at
+bootstrap with `UNSUPPORTED_PLATFORM_FEATURE`. See [WebSocket gateways](./websockets.md) for
 socket types, the `{ event, data }` wire format, and reply behavior.
 
 ## Static Fast-Dispatch (`fastDispatch`)
 
-All three platforms enable constant-time static dispatch by default
+All four platforms enable constant-time static dispatch by default
 (`fastDispatch: true`). Eligible zero-argument static routes can bypass the
 router in `handle()`. Hono and H3 also register eligible routes with
-`Bun.serve({ routes })` when you call `listen()`.
+`Bun.serve({ routes })` when you call `listen()`; Node consults the compiled
+table only for `GET` requests when you call `listen()`, and every other method
+falls through to the platform's own router.
 
 Middleware, HTTP policies, request hooks, versioning, request context, static
 assets, native plugins, and global pipes can rule out the fast path. Set
@@ -162,5 +175,6 @@ to check platform boundaries and the documentation contract.
 [Elysia](../../packages/platform-elysia/README.md) ·
 [Hono](../../packages/platform-hono/README.md) ·
 [H3](../../packages/platform-h3/README.md) ·
+[Node](../../packages/platform-node/README.md) ·
 [Nitro](../../packages/nitro/README.md) ·
 [Serverless](../../packages/serverless/README.md)

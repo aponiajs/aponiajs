@@ -2,10 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { readdir } from "node:fs/promises";
 
 /**
- * The three platform packages. A platform depends only on the shared packages
+ * The four platform packages. A platform depends only on the shared packages
  * and its own runtime peer; it never depends on another platform.
  */
-const platforms = ["platform-elysia", "platform-hono", "platform-h3"] as const;
+const platforms = ["platform-elysia", "platform-hono", "platform-h3", "platform-node"] as const;
 
 /** The `@aponiajs/*` packages a platform may depend on. */
 const sharedPackages = new Set(["@aponiajs/common", "@aponiajs/core"]);
@@ -34,7 +34,7 @@ async function sourceFiles(root: string): Promise<string[]> {
 }
 
 describe("platform independence", () => {
-  test("the platform family is exactly Elysia, Hono, and H3", async () => {
+  test("the platform family is exactly Elysia, Hono, H3, and Node", async () => {
     const entries = await readdir("packages", { withFileTypes: true });
     const found = entries
       .filter((entry) => entry.isDirectory() && entry.name.startsWith("platform-"))

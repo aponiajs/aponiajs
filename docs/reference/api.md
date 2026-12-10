@@ -1403,6 +1403,16 @@ Snapshot contract version 1.
 - `downloadFile` (value)
 - `toHonoPlatformHandler` (value)
 
+## `@aponiajs/platform-node`
+
+- `AponiaFactory` (value)
+- `AponiaHttpApplication` (value)
+- `NodeAponiaApplication` (type)
+- `NodeApplication` (type)
+- `createNodeHost` (value)
+- `downloadFile` (value)
+- `toNodeRequestListener` (value)
+
 ## `@aponiajs/queue`
 
 - `InjectQueue` (value)

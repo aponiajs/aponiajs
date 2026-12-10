@@ -76,6 +76,15 @@ export interface StaticFileSource {
   readonly exists: boolean | Promise<boolean>;
   /** The file's modification time in milliseconds, when the host states one. */
   readonly lastModified?: number;
+  /**
+   * The file's content type, when the host states one.
+   *
+   * A runtime whose file API carries the type (Bun's `Blob`) states nothing
+   * and the response keeps the type the body already has; a runtime whose file
+   * API carries no type (Node's streams) states it here, so the response does
+   * not leave the client guessing.
+   */
+  readonly contentType?: string;
 }
 
 /** Opens one resolved path with the runtime's own file API. */
@@ -112,6 +121,9 @@ export async function answerStaticAsset(
   }
   if (source.lastModified !== undefined) {
     headers.set("last-modified", new Date(source.lastModified).toUTCString());
+  }
+  if (source.contentType !== undefined) {
+    headers.set("content-type", source.contentType);
   }
   return new Response(source.body, { headers });
 }

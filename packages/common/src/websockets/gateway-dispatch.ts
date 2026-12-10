@@ -50,6 +50,7 @@ export function createGatewayDispatcher(
   const admittedIds = new Set<string>();
   const admissions = new WeakMap<GatewaySocket, Promise<boolean>>();
   const admissionsById = new Map<string, Promise<boolean>>();
+  const handshakeAdmissions = new WeakMap<Request, Promise<boolean>>();
   const addPeer = (socket: GatewaySocket): void => {
     if (socket.id === undefined) {
       peers.add(socket);
@@ -84,10 +85,37 @@ export function createGatewayDispatcher(
     async afterInit(): Promise<void> {
       await callLifecycle(instance, "afterInit", gatewayServer);
     },
+    /**
+     * Decides the upgrade before the socket opens.
+     *
+     * The guards run against a synthetic socket carrying the upgrade request,
+     * and the verdict is memoized by that request so `open()` does not
+     * evaluate the same guards a second time. A refusal answers `403`; a
+     * guard that throws is a refusal too, because there is no socket yet to
+     * close with `1011`.
+     */
+    async handshake(request: Request): Promise<Response | undefined> {
+      const admission = (async (): Promise<boolean> => {
+        try {
+          return await admits(guards, handshakeSocket(request), plan.path, gatewayInstance);
+        } catch {
+          return false;
+        }
+      })();
+      handshakeAdmissions.set(request, admission);
+      return (await admission) ? undefined : new Response("Forbidden", { status: 403 });
+    },
     async open(socket: GatewaySocket): Promise<void> {
       const admission = (async (): Promise<boolean> => {
         try {
-          if (!(await admits(guards, socket, plan.path, gatewayInstance))) {
+          const prior =
+            socket.request === undefined ? undefined : handshakeAdmissions.get(socket.request);
+          if (prior !== undefined) {
+            if (!(await prior)) {
+              socket.close(1008, "Forbidden");
+              return false;
+            }
+          } else if (!(await admits(guards, socket, plan.path, gatewayInstance))) {
             socket.close(1008, "Forbidden");
             return false;
           }
@@ -362,6 +390,23 @@ function parseEnvelope(
 
 function encode(event: string, data: unknown): string {
   return JSON.stringify({ event, data });
+}
+
+/**
+ * The synthetic socket a pre-upgrade handshake evaluates guards against.
+ *
+ * It carries the upgrade request so a guard can read it, and its operations
+ * are no-ops: there is no socket yet to send to or close.
+ */
+function handshakeSocket(request: Request): GatewaySocket {
+  return {
+    request,
+    emit: () => undefined,
+    send: () => undefined,
+    close: () => undefined,
+    subscribe: () => undefined,
+    publish: () => undefined,
+  };
 }
 
 async function admits(

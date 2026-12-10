@@ -26,6 +26,7 @@ behavior the framework promises.
 | `nitro`                | Nitro 3 RC server route delivery adapter                                                               | 3160 | `bun run example:nitro`                |
 | `hono`                 | A decorated application booted onto the Hono platform                                                  | 3180 | `bun run example:hono`                 |
 | `h3`                   | A decorated application booted onto the H3 platform                                                    | 3190 | `bun run example:h3`                   |
+| `node`                 | A decorated application booted onto the native Node platform                                           | 3003 | `bun run example:node`                 |
 | `mvc`                  | Laravel-style nested feature views, Blade templates, and automatic HTMX adaptation                     | 3170 | `bun run example:mvc`                  |
 
 Run every suite the way CI does:

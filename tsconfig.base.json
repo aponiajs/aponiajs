@@ -45,6 +45,7 @@
       "@aponiajs/platform-elysia": ["./packages/platform-elysia/src/index.ts"],
       "@aponiajs/platform-h3": ["./packages/platform-h3/src/index.ts"],
       "@aponiajs/platform-hono": ["./packages/platform-hono/src/index.ts"],
+      "@aponiajs/platform-node": ["./packages/platform-node/src/index.ts"],
       "@aponiajs/queue": ["./packages/queue/src/index.ts"],
       "@aponiajs/rate-limit": ["./packages/rate-limit/src/index.ts"],
       "@aponiajs/redis": ["./packages/redis/src/index.ts"],

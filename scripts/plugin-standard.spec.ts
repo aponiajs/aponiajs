@@ -45,11 +45,12 @@ const platformPackages = new Set([
   "platform-elysia",
   "platform-h3",
   "platform-hono",
+  "platform-node",
   "serverless",
 ]);
 
 const runtimeImport =
-  /from\s+"(?:elysia(?:\/|")|@elysia\/|hono(?:\/|")|h3(?:\/|")|nitro(?:\/|")|@aponiajs\/platform-(?:elysia|hono|h3|nitro))/;
+  /from\s+"(?:elysia(?:\/|")|@elysia\/|hono(?:\/|")|h3(?:\/|")|nitro(?:\/|")|ws(?:\/|")|@aponiajs\/platform-(?:elysia|hono|h3|node|nitro))/;
 
 const workspaceRoot = new URL("..", import.meta.url).pathname;
 

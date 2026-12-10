@@ -113,6 +113,7 @@ export const publishArtifactDirectories = Object.freeze({
   view: "35-view",
   "platform-hono": "36-platform-hono",
   "platform-h3": "37-platform-h3",
+  "platform-node": "37a-platform-node",
   config: "38-config",
   cqrs: "39-cqrs",
   "mapped-types": "40-mapped-types",

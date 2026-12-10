@@ -14,6 +14,7 @@ A package is **Complete** when it has a public interface, Bun tests, documentati
 | `@aponiajs/platform-elysia` | Complete | Elysia routes, validation, enhancers, gateways, and versioning                                                                            |
 | `@aponiajs/platform-h3`     | Complete | H3 host backed by the shared framework kernel                                                                                             |
 | `@aponiajs/platform-hono`   | Complete | Hono host backed by the shared framework kernel                                                                                           |
+| `@aponiajs/platform-node`   | Complete | Node http host backed by the shared framework kernel                                                                                      |
 | `@aponiajs/cli`             | Complete | Project and resource generation, library checks, and MCP feature generation                                                               |
 | `@aponiajs/schematics`      | Complete | Nest-shaped collection, per-schematic schemas and factories, and copied templates                                                         |
 | `create-aponia`             | Complete | Project creation through the `bun create aponia` entrypoint                                                                               |
