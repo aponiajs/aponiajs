@@ -66,4 +66,58 @@ describe("checkGeneratedInvokerContract", () => {
     ]);
     expect(Object.isFrozen(findings)).toBe(true);
   });
+
+  test("fails a module that names the stage order without the frozen-array shape", () => {
+    // The first marker is not followed by `=` and the second is not
+    // followed by `Object.freeze([`: neither reads, so the order is missing.
+    const findings = checkGeneratedInvokerContract(
+      "const generatedInvokerStageOrder;\n" +
+        "const generatedInvokerStageOrder = Object.freeze({});",
+    );
+
+    expect(findings.map((finding) => finding.code)).toEqual(["INVOKER_STAGE_ORDER_MISSING"]);
+  });
+
+  test("fails a module whose frozen stage order is empty", () => {
+    const findings = checkGeneratedInvokerContract(
+      "export const generatedInvokerStageOrder = Object.freeze([]);",
+    );
+
+    expect(findings.map((finding) => finding.code)).toEqual(["INVOKER_STAGE_ORDER_MISSING"]);
+  });
+
+  test("reads no stage order from a frozen array that never closes, without hanging on the space run", () => {
+    const spaces = " ".repeat(5000);
+    const source = `export const generatedInvokerStageOrder = Object.freeze([${spaces}`;
+
+    // The old stage-order expression backtracked far worse than
+    // quadratically here (about 22 seconds at 5,000 spaces); the explicit
+    // parse reads each character once, so this stays far under a second.
+    const started = performance.now();
+    const findings = checkGeneratedInvokerContract(source);
+    const elapsed = performance.now() - started;
+
+    expect(findings.map((finding) => finding.code)).toEqual(["INVOKER_STAGE_ORDER_MISSING"]);
+    expect(elapsed).toBeLessThan(1000);
+  });
+
+  test("reads the stage order from a frozen array after a long space run", () => {
+    const spaces = " ".repeat(5000);
+    const source = [
+      `export const generatedInvokerStageOrder = Object.freeze([${spaces}`,
+      '  "match",',
+      '  "guard",',
+      '  "decode",',
+      '  "handler",',
+      '  "serialize",',
+      "]);",
+    ].join("\n");
+
+    const started = performance.now();
+    const findings = checkGeneratedInvokerContract(source);
+    const elapsed = performance.now() - started;
+
+    expect(findings).toEqual([]);
+    expect(elapsed).toBeLessThan(1000);
+  });
 });
