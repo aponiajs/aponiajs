@@ -5,6 +5,7 @@ import { Controller, Get, Module } from "@aponiajs/common";
 import { AponiaFactory } from "../packages/platform-elysia/src/index.ts";
 import {
   checkExamplesStrictCodegen,
+  denoTarget,
   devtoolsTarget,
   elysiaTarget,
   EXAMPLE_STRICT_CODEGEN_TARGETS,
@@ -42,7 +43,7 @@ describe("example strictCodegen targets", () => {
 
   test("names a real platform per target", () => {
     for (const target of EXAMPLE_STRICT_CODEGEN_TARGETS) {
-      expect(["elysia", "hono", "h3", "node"]).toContain(target.platform);
+      expect(["elysia", "hono", "h3", "node", "deno"]).toContain(target.platform);
     }
   });
 
@@ -378,14 +379,21 @@ describe("checkExamplesStrictCodegen", () => {
       honoTarget("fixture-hono", fixturePath),
       h3Target("fixture-h3", fixturePath),
       nodeTarget("fixture-node", fixturePath),
+      denoTarget("fixture-deno", fixturePath),
     ]);
 
-    expect(results).toHaveLength(4);
+    expect(results).toHaveLength(5);
     for (const result of results) {
       expect(result.passed).toBe(false);
       expect(result.code).toBe("UNSAFE_CODE_GENERATION");
     }
-    expect(results.map((result) => result.platform)).toEqual(["elysia", "hono", "h3", "node"]);
+    expect(results.map((result) => result.platform)).toEqual([
+      "elysia",
+      "hono",
+      "h3",
+      "node",
+      "deno",
+    ]);
   });
 
   test("refuses the fixture module through the devtools factory helper", async () => {

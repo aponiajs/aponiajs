@@ -1,0 +1,33 @@
+# @aponiajs/cloudflare
+
+> AponiaJS on Cloudflare Workers: a Worker fetch handler, with WebSocket gateways in Durable Objects.
+
+## What this package exports
+
+- `AponiaFactory`: `create` boots the graph and returns the managed application; `createNative` returns the Cloudflare application.
+- `toCloudflareHandler(application, options?)`: a Workers `fetch` handler that threads `env` as `info.native` and `ctx.waitUntil` as `info.waitUntil`, and forwards WebSocket upgrades to `options.forwardUpgrade` when set.
+- `defineCloudflareWorker(application, options?)`: a frozen `{ fetch }` Worker entrypoint.
+- `cloudflareEnv(context)`: the bindings threaded into a route's context, or `undefined` when none were.
+- `createAponiaDurableObject(gateways, path, options?)`: a Durable Object class serving one gateway path; `options.createPair` and `options.createUpgradeResponse` inject the `WebSocketPair` machinery, so the package compiles and tests where `workerd` is absent.
+
+## Behavior a consumer can rely on
+
+- The dispatcher answers through the platform's own router, so a request Aponia has no route for answers `404`.
+- Middleware registered before the dispatcher runs before Aponia's guards and handlers.
+- Routes, validation, enhancers, pipes, middleware, versioning, the prefix, SSE, and lifecycle are the same contract as the Elysia platform.
+- There is no `listen()`: the host states no listener, and the managed application's `listen` refuses with `UNSUPPORTED_PLATFORM_FEATURE`.
+- `@Ip()` answers `undefined` on Workers: the runtime states no peer address.
+- `staticAssets` is refused at boot: serve files through Workers Static Assets.
+
+## WebSocket gateways
+
+- Gateways live in Durable Objects, one class per gateway path; the fetch handler answers an upgrade with `426` (`WEBSOCKET_UPGRADE_REQUIRED`).
+- Gateway guards run before the socket opens: a refusal answers HTTP `403`, an unknown path `404`.
+- The envelope is `{ event, data }`; failures are `exception` frames with no stack or cause.
+- A hibernation wake re-runs the gateway's `open()` before dispatching the message; handlers must be idempotent across resume. No timer runs while hibernating, so there is no idle sweep or ping policy.
+
+## Links
+
+- [Repository guide](https://github.com/aponiajs/aponiajs/blob/release/beta/AGENTS.md)
+- [Adapters](https://github.com/aponiajs/aponiajs/blob/release/beta/docs/platforms/adapters.md)
+- [Platform parity](https://github.com/aponiajs/aponiajs/blob/release/beta/docs/platforms/platform-parity.md)

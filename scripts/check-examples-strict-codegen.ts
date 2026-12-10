@@ -6,6 +6,7 @@ import { AponiaFactory } from "../packages/platform-elysia/src/index.ts";
 import { AponiaFactory as HonoAponiaFactory } from "../packages/platform-hono/src/index.ts";
 import { AponiaFactory as H3AponiaFactory } from "../packages/platform-h3/src/index.ts";
 import { AponiaFactory as NodeAponiaFactory } from "../packages/platform-node/src/index.ts";
+import { AponiaFactory as DenoAponiaFactory } from "../packages/platform-deno/src/index.ts";
 
 /**
  * The per-example `strictCodegen` check: boots every example with
@@ -36,7 +37,7 @@ import { AponiaFactory as NodeAponiaFactory } from "../packages/platform-node/sr
  * aggregate gate down for code the lane never runs.
  */
 
-export type StrictCodegenPlatform = "elysia" | "hono" | "h3" | "node";
+export type StrictCodegenPlatform = "elysia" | "hono" | "h3" | "node" | "deno";
 
 /** One example to check: its name, its platform, and how to boot it. */
 export interface StrictCodegenTarget {
@@ -370,6 +371,30 @@ export function nodeTarget(name: string, modulePath: string): StrictCodegenTarge
   });
 }
 
+export function denoTarget(name: string, modulePath: string): StrictCodegenTarget {
+  return Object.freeze({
+    name,
+    platform: "deno",
+    boot: async (strict: boolean): Promise<BootableApplication> => {
+      if (!strict) {
+        return DenoAponiaFactory.create(await loadExampleModule(modulePath), { logger: false });
+      }
+      return strictBoot(
+        name,
+        modulePath,
+        (directory) => loadExampleModule(join(directory, "src", "app.module.ts")),
+        () => loadExampleModule(modulePath),
+        (module, invokers) =>
+          DenoAponiaFactory.create(module, {
+            logger: false,
+            strictCodegen: true,
+            ...(invokers === undefined ? {} : { invokers }),
+          }),
+      );
+    },
+  });
+}
+
 /**
  * The devtools example builds its module through a factory instead of
  * exporting it, and the factory takes the same logger the boot does. The
@@ -415,7 +440,9 @@ export function devtoolsTarget(
 /** Every example in `examples/`, one target per directory. */
 export const EXAMPLE_STRICT_CODEGEN_TARGETS: readonly StrictCodegenTarget[] = Object.freeze([
   elysiaTarget("basic", "../examples/basic/src/app.module.ts"),
+  honoTarget("cloudflare", "../examples/cloudflare/src/app.module.ts"),
   elysiaTarget("configuration", "../examples/configuration/src/app.module.ts"),
+  denoTarget("deno", "../examples/deno/src/app.module.ts"),
   elysiaTarget("dependency-injection", "../examples/dependency-injection/src/app.module.ts"),
   elysiaTarget("descriptors", "../examples/descriptors/src/app.module.ts"),
   devtoolsTarget(),

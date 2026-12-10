@@ -40,17 +40,19 @@ const neutralSeams = new Set([
 const platformPackages = new Set([
   "aponiajs",
   "cli",
+  "cloudflare",
   "create-aponia",
   "nitro",
   "platform-elysia",
   "platform-h3",
   "platform-hono",
   "platform-node",
+  "platform-deno",
   "serverless",
 ]);
 
 const runtimeImport =
-  /from\s+"(?:elysia(?:\/|")|@elysia\/|hono(?:\/|")|h3(?:\/|")|nitro(?:\/|")|ws(?:\/|")|@aponiajs\/platform-(?:elysia|hono|h3|node|nitro))/;
+  /from\s+"(?:elysia(?:\/|")|@elysia\/|hono(?:\/|")|h3(?:\/|")|nitro(?:\/|")|ws(?:\/|")|@aponiajs\/platform-(?:elysia|hono|h3|node|deno|nitro))/;
 
 const workspaceRoot = new URL("..", import.meta.url).pathname;
 

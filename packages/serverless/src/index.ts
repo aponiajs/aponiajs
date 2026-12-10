@@ -1,5 +1,7 @@
 export { toFetchHandler } from "./fetch/fetch.handler.ts";
 export type { FetchHandler } from "./fetch/fetch.handler.ts";
+export { toNetlifyHandler, toVercelHandler } from "./edge/edge.handler.ts";
+export type { EdgeHandler } from "./edge/edge.handler.ts";
 export { createLambdaHandler } from "./lambda/lambda.handler.ts";
 export { createStreamingLambdaHandler } from "./lambda/lambda.streaming.handler.ts";
 export type {

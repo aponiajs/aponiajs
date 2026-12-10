@@ -245,6 +245,16 @@ const packageLayouts: readonly PackageLayout[] = [
     directories: ["application", "host", "routing"],
   },
   {
+    sourceRoot: "packages/cloudflare/src",
+    files: ["index.ts"],
+    directories: ["application", "durable-object", "interfaces", "worker"],
+  },
+  {
+    sourceRoot: "packages/platform-deno/src",
+    files: ["index.ts"],
+    directories: ["application", "host"],
+  },
+  {
     sourceRoot: "packages/platform-node/src",
     files: ["index.ts"],
     directories: ["application", "host", "routing"],
@@ -272,7 +282,7 @@ const packageLayouts: readonly PackageLayout[] = [
   {
     sourceRoot: "packages/serverless/src",
     files: ["index.ts"],
-    directories: ["fetch", "interfaces", "lambda"],
+    directories: ["edge", "fetch", "interfaces", "lambda"],
   },
   {
     sourceRoot: "packages/session/src",

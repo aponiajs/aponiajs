@@ -43,10 +43,12 @@ Bun workspace. Framework packages live in `packages/`:
 | `@aponiajs/view`            | Blade views, components, props, slots, and shared data                                | `common`                                                                                         |
 | `@aponiajs/serverless`      | AWS Lambda and Web Fetch adapters for an application                                  | —                                                                                                |
 | `@aponiajs/nitro`           | Nitro delivery adapter for an application                                             | `serverless`, peer `nitro`                                                                       |
+| `@aponiajs/cloudflare`      | Cloudflare Workers delivery with Durable Object gateways                              | `common`, `core`                                                                                 |
 | `@aponiajs/platform-elysia` | Elysia adapter, HTTP routes, WebSocket gateways, plugins                              | `common`, `core`; peer `elysia`, `typebox`                                                       |
 | `@aponiajs/platform-h3`     | AponiaJS on the H3 runtime                                                            | `common`, `core`; peer `h3`, `crossws`                                                           |
 | `@aponiajs/platform-hono`   | AponiaJS on the Hono runtime                                                          | `common`, `core`; peer `hono`                                                                    |
 | `@aponiajs/platform-node`   | AponiaJS on the native Node `http` runtime                                            | `common`, `core`; optional peer `ws`                                                             |
+| `@aponiajs/platform-deno`   | AponiaJS on the native Deno `Deno.serve` runtime                                      | `common`, `core`                                                                                 |
 | `@aponiajs/cli`             | `aponia new` and `aponia generate` schematics                                         | `@aponiajs/schematics`, `change-case`, `ts-morph`, `yargs-parser`, `inflection`, `oxfmt` (exact) |
 | `@aponiajs/schematics`      | The Nest-shaped schematic collection `aponia-cli.json` names                          | `change-case`, `inflection`                                                                      |
 | `create-aponia`             | `bun create aponia` entrypoint into the same generator                                | `@aponiajs/cli`                                                                                  |
@@ -108,55 +110,57 @@ Every package and supporting directory carries its own `AGENTS.md` with the
 invariants that apply there. Read this file first, then the one next to the code
 being changed:
 
-| Guide                                                              | Covers                                                         |
-| ------------------------------------------------------------------ | -------------------------------------------------------------- |
-| [`packages/common`](./packages/common/AGENTS.md)                   | Decorators, descriptors, tokens, errors, logging               |
-| [`packages/compiler`](./packages/compiler/AGENTS.md)               | Build-time compiler: DI plans, generated-invoker contract      |
-| [`packages/lifetimes`](./packages/lifetimes/AGENTS.md)             | Scoped lifetimes, borrow views, typestate, linear consumption  |
-| [`packages/core`](./packages/core/AGENTS.md)                       | Module graph, visibility, container                            |
-| [`packages/cache`](./packages/cache/AGENTS.md)                     | The bounded application-cache package                          |
-| [`packages/compression`](./packages/compression/AGENTS.md)         | The Brotli/gzip response-compression package                   |
-| [`packages/events`](./packages/events/AGENTS.md)                   | The typed in-process event package                             |
-| [`packages/http`](./packages/http/AGENTS.md)                       | The SSRF-safe outbound HTTP package                            |
-| [`packages/rate-limit`](./packages/rate-limit/AGENTS.md)           | The fixed-window rate-limit package                            |
-| [`packages/security`](./packages/security/AGENTS.md)               | The security headers and CSRF package                          |
-| [`packages/session`](./packages/session/AGENTS.md)                 | The signed session cookie package                              |
-| [`packages/auth`](./packages/auth/AGENTS.md)                       | The JWT authentication and authorization package               |
-| [`packages/queue`](./packages/queue/AGENTS.md)                     | The job queue and transactional outbox package                 |
-| [`packages/database`](./packages/database/AGENTS.md)               | The Drizzle database boundary, repositories, and migrations    |
-| [`packages/platform-elysia`](./packages/platform-elysia/AGENTS.md) | Bootstrap, route mapping, native plugins, context types        |
-| [`packages/platform-h3`](./packages/platform-h3/AGENTS.md)         | The H3 platform: host binding, factory, middleware             |
-| [`packages/platform-hono`](./packages/platform-hono/AGENTS.md)     | The Hono platform: host binding, factory, middleware           |
-| [`packages/platform-node`](./packages/platform-node/AGENTS.md)     | The Node platform: native listener, own router, `ws` gateways  |
-| [`packages/cli`](./packages/cli/AGENTS.md)                         | Schematics, templates, generated layout                        |
-| [`packages/client`](./packages/client/AGENTS.md)                   | The typed client from a generated route map                    |
-| [`packages/schematics`](./packages/schematics/AGENTS.md)           | The Nest-shaped schematic collection and its templates         |
-| [`packages/create-aponia`](./packages/create-aponia/AGENTS.md)     | The `bun create aponia` entrypoint                             |
-| [`packages/cron`](./packages/cron/AGENTS.md)                       | The scheduled-jobs plugin package                              |
-| [`packages/cors`](./packages/cors/AGENTS.md)                       | The cross-origin plugin package                                |
-| [`packages/devtools`](./packages/devtools/AGENTS.md)               | The opt-in devtools package, served by the application itself  |
-| [`packages/graphql`](./packages/graphql/AGENTS.md)                 | The GraphQL endpoint package, served by its own registration   |
-| [`packages/mcp`](./packages/mcp/AGENTS.md)                         | The MCP endpoint package, mounted from the official SDK        |
-| [`packages/testing`](./packages/testing/AGENTS.md)                 | The test kit: test applications, provider overrides, teardown  |
-| [`packages/openapi`](./packages/openapi/AGENTS.md)                 | The OpenAPI document package, served by its own registration   |
-| [`packages/microservices`](./packages/microservices/AGENTS.md)     | Message patterns, CBOR client/server, optional broker adapters |
-| [`packages/view`](./packages/view/AGENTS.md)                       | Blade views, components, props, slots, and shared data         |
-| [`packages/serverless`](./packages/serverless/AGENTS.md)           | AWS Lambda and Web Fetch adapters for an application           |
-| [`packages/nitro`](./packages/nitro/AGENTS.md)                     | Nitro delivery adapter for an application                      |
-| [`packages/config`](./packages/config/AGENTS.md)                   | Nest-style `.env`, namespaces, and validated config            |
-| [`packages/cqrs`](./packages/cqrs/AGENTS.md)                       | `CommandBus`, `QueryBus`, `EventBus`, `@Saga`, `AggregateRoot` |
-| [`packages/mapped-types`](./packages/mapped-types/AGENTS.md)       | `PartialType`, `PickType`, `OmitType`, `IntersectionType`      |
-| [`packages/serve-static`](./packages/serve-static/AGENTS.md)       | Static file and SPA serving via `ServeStaticModule`            |
-| [`packages/terminus`](./packages/terminus/AGENTS.md)               | `TerminusModule`, `HealthCheckService`, health indicators      |
-| [`packages/metrics`](./packages/metrics/AGENTS.md)                 | Prometheus metrics exposition, HTTP histograms, runtime gauges |
-| [`packages/opentelemetry`](./packages/opentelemetry/AGENTS.md)     | OpenTelemetry tracing, W3C propagation, and HTTP server spans  |
-| [`packages/idempotency`](./packages/idempotency/AGENTS.md)         | `Idempotency-Key` deduplication, conflict guard, and replay    |
-| [`packages/redis`](./packages/redis/AGENTS.md)                     | Redis client lifecycle and distributed store implementations   |
-| [`packages/aponiajs`](./packages/aponiajs/AGENTS.md)               | The reserved, still-private facade                             |
-| [`scripts`](./scripts/AGENTS.md)                                   | Release channel derivation and documentation guards            |
-| [`docs`](./docs/AGENTS.md)                                         | The published documentation set and what guards it             |
-| [`docs/learn`](./docs/learn/README.md)                             | The ordered chapters that teach the framework                  |
-| [`examples`](./examples/AGENTS.md)                                 | Executable applications built with the framework               |
+| Guide                                                              | Covers                                                                      |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| [`packages/common`](./packages/common/AGENTS.md)                   | Decorators, descriptors, tokens, errors, logging                            |
+| [`packages/compiler`](./packages/compiler/AGENTS.md)               | Build-time compiler: DI plans, generated-invoker contract                   |
+| [`packages/lifetimes`](./packages/lifetimes/AGENTS.md)             | Scoped lifetimes, borrow views, typestate, linear consumption               |
+| [`packages/core`](./packages/core/AGENTS.md)                       | Module graph, visibility, container                                         |
+| [`packages/cache`](./packages/cache/AGENTS.md)                     | The bounded application-cache package                                       |
+| [`packages/compression`](./packages/compression/AGENTS.md)         | The Brotli/gzip response-compression package                                |
+| [`packages/events`](./packages/events/AGENTS.md)                   | The typed in-process event package                                          |
+| [`packages/http`](./packages/http/AGENTS.md)                       | The SSRF-safe outbound HTTP package                                         |
+| [`packages/rate-limit`](./packages/rate-limit/AGENTS.md)           | The fixed-window rate-limit package                                         |
+| [`packages/security`](./packages/security/AGENTS.md)               | The security headers and CSRF package                                       |
+| [`packages/session`](./packages/session/AGENTS.md)                 | The signed session cookie package                                           |
+| [`packages/auth`](./packages/auth/AGENTS.md)                       | The JWT authentication and authorization package                            |
+| [`packages/queue`](./packages/queue/AGENTS.md)                     | The job queue and transactional outbox package                              |
+| [`packages/database`](./packages/database/AGENTS.md)               | The Drizzle database boundary, repositories, and migrations                 |
+| [`packages/platform-elysia`](./packages/platform-elysia/AGENTS.md) | Bootstrap, route mapping, native plugins, context types                     |
+| [`packages/platform-h3`](./packages/platform-h3/AGENTS.md)         | The H3 platform: host binding, factory, middleware                          |
+| [`packages/platform-hono`](./packages/platform-hono/AGENTS.md)     | The Hono platform: host binding, factory, middleware                        |
+| [`packages/platform-node`](./packages/platform-node/AGENTS.md)     | The Node platform: native listener, own router, `ws` gateways               |
+| [`packages/platform-deno`](./packages/platform-deno/AGENTS.md)     | The Deno platform: native listener, own router, `upgradeWebSocket` gateways |
+| [`packages/cli`](./packages/cli/AGENTS.md)                         | Schematics, templates, generated layout                                     |
+| [`packages/client`](./packages/client/AGENTS.md)                   | The typed client from a generated route map                                 |
+| [`packages/schematics`](./packages/schematics/AGENTS.md)           | The Nest-shaped schematic collection and its templates                      |
+| [`packages/create-aponia`](./packages/create-aponia/AGENTS.md)     | The `bun create aponia` entrypoint                                          |
+| [`packages/cron`](./packages/cron/AGENTS.md)                       | The scheduled-jobs plugin package                                           |
+| [`packages/cors`](./packages/cors/AGENTS.md)                       | The cross-origin plugin package                                             |
+| [`packages/devtools`](./packages/devtools/AGENTS.md)               | The opt-in devtools package, served by the application itself               |
+| [`packages/graphql`](./packages/graphql/AGENTS.md)                 | The GraphQL endpoint package, served by its own registration                |
+| [`packages/mcp`](./packages/mcp/AGENTS.md)                         | The MCP endpoint package, mounted from the official SDK                     |
+| [`packages/testing`](./packages/testing/AGENTS.md)                 | The test kit: test applications, provider overrides, teardown               |
+| [`packages/openapi`](./packages/openapi/AGENTS.md)                 | The OpenAPI document package, served by its own registration                |
+| [`packages/microservices`](./packages/microservices/AGENTS.md)     | Message patterns, CBOR client/server, optional broker adapters              |
+| [`packages/view`](./packages/view/AGENTS.md)                       | Blade views, components, props, slots, and shared data                      |
+| [`packages/serverless`](./packages/serverless/AGENTS.md)           | AWS Lambda and Web Fetch adapters for an application                        |
+| [`packages/nitro`](./packages/nitro/AGENTS.md)                     | Nitro delivery adapter for an application                                   |
+| [`packages/cloudflare`](./packages/cloudflare/AGENTS.md)           | Cloudflare Workers delivery, Durable Object gateways                        |
+| [`packages/config`](./packages/config/AGENTS.md)                   | Nest-style `.env`, namespaces, and validated config                         |
+| [`packages/cqrs`](./packages/cqrs/AGENTS.md)                       | `CommandBus`, `QueryBus`, `EventBus`, `@Saga`, `AggregateRoot`              |
+| [`packages/mapped-types`](./packages/mapped-types/AGENTS.md)       | `PartialType`, `PickType`, `OmitType`, `IntersectionType`                   |
+| [`packages/serve-static`](./packages/serve-static/AGENTS.md)       | Static file and SPA serving via `ServeStaticModule`                         |
+| [`packages/terminus`](./packages/terminus/AGENTS.md)               | `TerminusModule`, `HealthCheckService`, health indicators                   |
+| [`packages/metrics`](./packages/metrics/AGENTS.md)                 | Prometheus metrics exposition, HTTP histograms, runtime gauges              |
+| [`packages/opentelemetry`](./packages/opentelemetry/AGENTS.md)     | OpenTelemetry tracing, W3C propagation, and HTTP server spans               |
+| [`packages/idempotency`](./packages/idempotency/AGENTS.md)         | `Idempotency-Key` deduplication, conflict guard, and replay                 |
+| [`packages/redis`](./packages/redis/AGENTS.md)                     | Redis client lifecycle and distributed store implementations                |
+| [`packages/aponiajs`](./packages/aponiajs/AGENTS.md)               | The reserved, still-private facade                                          |
+| [`scripts`](./scripts/AGENTS.md)                                   | Release channel derivation and documentation guards                         |
+| [`docs`](./docs/AGENTS.md)                                         | The published documentation set and what guards it                          |
+| [`docs/learn`](./docs/learn/README.md)                             | The ordered chapters that teach the framework                               |
+| [`examples`](./examples/AGENTS.md)                                 | Executable applications built with the framework                            |
 
 `scripts/agent-guides.spec.ts` keeps that list and the symlinks honest, and
 `scripts/learning-path.spec.ts` keeps the numbered chapters in `docs/learn/`
@@ -547,10 +551,10 @@ contract, CBOR request/reply envelopes, a client and server runtime, an
 in-memory reference transport, adapter factories for NATS, MQTT, RabbitMQ,
 Kafka, Redis Streams, SQS, Pub/Sub, and Service Bus, and `@MessagePattern()` /
 `@EventPattern()` handlers dispatched by the boot), `@aponiajs/mcp` (a Model Context Protocol endpoint mounted
-from the official SDK), delivery adapter (`@aponiajs/nitro`), first-class H3 and Hono platforms (`@aponiajs/platform-h3`,
-`@aponiajs/platform-hono`), and serverless adapters
-(`@aponiajs/serverless`: Web Fetch and AWS Lambda), a shared Nest application
-surface on Elysia, Hono, and H3 (`useGlobalGuards`, `useGlobalInterceptors`,
+from the official SDK), delivery adapters (`@aponiajs/nitro`, `@aponiajs/cloudflare`: Workers fetch delivery with Durable Object gateways), first-class H3, Hono, Node, and Deno platforms (`@aponiajs/platform-h3`,
+`@aponiajs/platform-hono`, `@aponiajs/platform-node`, `@aponiajs/platform-deno`), and serverless adapters
+(`@aponiajs/serverless`: Web Fetch, AWS Lambda, and Vercel/Netlify Edge), a shared Nest application
+surface on Elysia, Hono, H3, Node, and Deno (`useGlobalGuards`, `useGlobalInterceptors`,
 `useGlobalPipes`, `useGlobalFilters`, `enableCors`, `useSecurityHeaders`,
 `setGlobalPrefix`, `enableVersioning`, `enableShutdownHooks`, `useLogger`,
 `flushLogs`, `getHttpServer`, and `init`), Blade views

@@ -10,10 +10,11 @@ The gateway envelope translation: an API Gateway proxy event to a `Request`, a
 application code and no Elysia dependency; `ServerlessApplication` is a
 structural three-member contract.
 
-| Domain    | Owns                                            |
-| --------- | ----------------------------------------------- |
-| `fetch/`  | `toFetchHandler` and `FetchHandler`             |
-| `lambda/` | `createLambdaHandler` and the proxy event types |
+| Domain    | Owns                                                                             |
+| --------- | -------------------------------------------------------------------------------- |
+| `fetch/`  | `toFetchHandler` and `FetchHandler`                                              |
+| `edge/`   | `toVercelHandler`, `toNetlifyHandler`, and `EdgeHandler` for Vercel/Netlify Edge |
+| `lambda/` | `createLambdaHandler` and the proxy event types                                  |
 
 `src/index.ts` is the only public barrel.
 
