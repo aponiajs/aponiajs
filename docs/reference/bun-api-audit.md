@@ -29,7 +29,7 @@ grep -rn "Bun\." scripts/ examples/ tools/ packages/*/bin/ --include="*.ts" --in
                                                             # 270 lines
 grep -rn 'from ["'"'"']bun["'"'"']' packages/ scripts/ examples/ tools/ --include="*.ts"
                                                             # `from "bun"` imports
-grep -rn "globalThis\.Bun" packages/ scripts/ examples/    # no further hits
+grep -rn "globalThis\.Bun" packages/ scripts/ examples/    # 2 hits: stub save/restore in packages/view/test/view.conformance.ts:17,29 — not Bun API calls
 ```
 
 Every hotspot named in the plan was then read in context rather than trusted from the
@@ -43,7 +43,7 @@ Node equivalents named below were checked by running them on Node v24.22.1 on th
 machine [verified], except where the row says otherwise. The `Bun.password`
 cross-compatibility check ran a real round-trip: a hash produced by
 `Bun.password.hash` on Bun 1.4.4 was reproduced byte-for-byte by Node's
-`crypto.argon2Sync('argon2id', ...)` with the same salt and parameters, compared with
+`crypto.argon2Sync('argon2id', { message, nonce, parallelism, tagLength, memory, passes, type })` with the same salt and parameters, compared with
 `crypto.timingSafeEqual` [verified].
 
 ## How to read this document
@@ -130,7 +130,7 @@ itself would stay in the standard library; only the PHC codec is custom code.
 
 Two facts narrow the work [verified]:
 
-- Node v24.22.1's `crypto.argon2Sync('argon2id', ...)` reproduces a Bun-issued
+- Node v24.22.1's `crypto.argon2Sync('argon2id', { message, nonce, parallelism, tagLength, memory, passes, type })` reproduces a Bun-issued
   argon2id tag byte-for-byte with the same salt and parameters, so hashes Bun
   already issued remain verifiable on Node — no password reset migration is
   implied by the switch.
@@ -333,9 +333,11 @@ Two CLI design notes, both [verified] from `packages/cli/AGENTS.md`:
   fix — so the scan stays but the dependency goes." A Node shim must not
   reintroduce that dependency; `node:fs` `glob` (checked on Node v24.22.1) is
   the replacement, with its Node 22 availability [open].
-- `Bun.spawn` calls that literally spawn `"bun"` (`run-cli.ts:154,427`,
-  `upgrade-generator.ts:53`, `workspace-generators.ts:59,638`,
-  `dev-server.ts:128`, `start-server.ts:52` with the default exec) hard-code the
+- `Bun.spawn` calls that spawn `"bun"` (`run-cli.ts:154,427`,
+  `upgrade-generator.ts:53`, `workspace-generators.ts:59,638`;
+  `dev-server.ts:128` and `start-server.ts:52` reach `"bun"` through a
+  default/fallback — `devCommand()` line 18 and the `exec ?? … ?? "bun"`
+  fallback line 30 — not a literal on the spawn line) hard-code the
   Bun toolchain into generated-project workflows. A Node-running CLI would need
   to spawn the project's own package manager and runner instead — a small
   behavior decision per call site, not just a `spawn` swap.
