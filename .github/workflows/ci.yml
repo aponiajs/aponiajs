@@ -191,6 +191,26 @@ jobs:
       - name: Verify published package metadata with publint and attw
         run: bun run verify:packaging
 
+  benchmark:
+    name: Benchmark gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Install frozen dependencies
+        run: bun ci
+
+      - name: Fail when the benchmark regresses beyond the baseline threshold
+        run: bun run scripts/benchmark-gate.ts
+
   security:
     name: Dependency security
     runs-on: ubuntu-latest
@@ -228,6 +248,7 @@ jobs:
       - conformance
       - integration
       - packaging
+      - benchmark
       - security
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -242,6 +263,7 @@ jobs:
           CONFORMANCE_RESULT: ${{ needs.conformance.result }}
           INTEGRATION_RESULT: ${{ needs.integration.result }}
           PACKAGING_RESULT: ${{ needs.packaging.result }}
+          BENCHMARK_RESULT: ${{ needs.benchmark.result }}
           SECURITY_RESULT: ${{ needs.security.result }}
         run: |
           test "$VERSION_RESULT" = "success"
@@ -251,4 +273,5 @@ jobs:
           test "$CONFORMANCE_RESULT" = "success"
           test "$INTEGRATION_RESULT" = "success"
           test "$PACKAGING_RESULT" = "success"
+          test "$BENCHMARK_RESULT" = "success"
           test "$SECURITY_RESULT" = "success"

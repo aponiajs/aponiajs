@@ -2,5 +2,5 @@ import { AponiaFactory, type HonoAponiaApplication } from "@aponiajs/platform-ho
 import { AppModule } from "../src/app.module.ts";
 
 export function createApplication(): Promise<HonoAponiaApplication> {
-  return AponiaFactory.create(AppModule, { logger: false });
+  return AponiaFactory.create(AppModule, { logger: false, singlePassPipeline: true });
 }

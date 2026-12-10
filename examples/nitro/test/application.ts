@@ -10,7 +10,10 @@ export interface NitroTestApplication {
 
 /** Each suite boots the real application on H3 and drives it through the Nitro handler. */
 export async function createApplication(): Promise<NitroTestApplication> {
-  const application = await AponiaFactory.create(AppModule, { logger: false });
+  const application = await AponiaFactory.create(AppModule, {
+    logger: false,
+    singlePassPipeline: true,
+  });
   return { application, handler: toNitroHandler(application) };
 }
 
