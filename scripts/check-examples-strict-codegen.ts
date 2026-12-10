@@ -1,4 +1,7 @@
+import { cp, mkdtemp, rm } from "node:fs/promises";
+import { join } from "node:path";
 import type { AponiaRootModule, LoggerService } from "@aponiajs/common";
+import { generateInvokers } from "../packages/cli/src/index.ts";
 import { AponiaFactory } from "../packages/platform-elysia/src/index.ts";
 import { AponiaFactory as HonoAponiaFactory } from "../packages/platform-hono/src/index.ts";
 import { AponiaFactory as H3AponiaFactory } from "../packages/platform-h3/src/index.ts";
@@ -9,13 +12,16 @@ import { AponiaFactory as NodeAponiaFactory } from "../packages/platform-node/sr
  * `strictCodegen: true` and records which ones pass.
  *
  * `strictCodegen: true` refuses to boot a route that has no generated
- * invoker, so on the current tree — before the codegen track lands — every
- * example with a route is expected to fail with `UNSAFE_CODE_GENERATION`.
- * That failure is the honest pre-codegen state, not a broken example: the
- * check first boots the same module *without* strict mode, so a failure
+ * invoker, so the strict boot first generates invokers for the example —
+ * the same `buildExample` flow `packages/cli/src/strict-codegen-examples.spec.ts`
+ * proves the mechanism with: the example's sources are copied beside the
+ * workspace, `generateInvokers` runs over the copy, and the copy's module
+ * and artifact are booted together. A target that cannot be prepared — the
+ * test fixture, which is not an example directory — boots strictly without
+ * invokers instead, so the refusal is reported as the mechanism working.
+ * The check first boots the same module *without* strict mode, so a failure
  * there is reported as a plain boot failure instead of being mistaken for
- * a codegen refusal. When the codegen track lands, re-running this script
- * is the verification that `strictCodegen: true` passes on every example.
+ * a codegen refusal.
  *
  * Example modules are imported lazily, by path, only when a target boots.
  * A static import would load every example's sources into any process
@@ -70,16 +76,154 @@ async function loadExampleModule(modulePath: string): Promise<AponiaRootModule> 
   return loaded.AppModule;
 }
 
+/**
+ * The generated invokers a factory accepts, from the Elysia factory's
+ * options: every platform takes the same `invokers` shape through the
+ * shared application options.
+ */
+type GeneratedInvokers = NonNullable<
+  Parameters<typeof AponiaFactory.create>[1]
+>["invokers"];
+
+/** A strict boot prepared from generated invokers, with its cleanup. */
+interface PreparedStrictBoot {
+  readonly module: AponiaRootModule;
+  readonly invokers: GeneratedInvokers;
+  /** Removes the temporary copy the invokers were generated from. */
+  readonly cleanup: () => Promise<void>;
+}
+
+/**
+ * Generates invokers for one example, mirroring the `buildExample` flow in
+ * `packages/cli/src/strict-codegen-examples.spec.ts`: the example's sources
+ * are copied beside the workspace, `generateInvokers` runs over the copy,
+ * and the copy's module and artifact are imported together, so the invoker
+ * map's controller tokens are the copy's own classes.
+ *
+ * Returns `undefined` when the module path is not an example's
+ * `app.module.ts` — the test fixture — so the caller boots strictly without
+ * invokers and the refusal is reported as today. Throws when generation
+ * declines a declaration or fails, so the decline is reported instead of
+ * being masked by a boot refusal.
+ */
+async function prepareStrictBoot(
+  name: string,
+  modulePath: string,
+  loadFromCopy: (directory: string) => Promise<AponiaRootModule>,
+): Promise<PreparedStrictBoot | undefined> {
+  const match = /examples\/([^/]+)\/src\/app\.module\.ts$/.exec(modulePath);
+  const exampleName = match?.[1];
+  if (exampleName === undefined) {
+    return undefined;
+  }
+  const sourceRoot = join(import.meta.dir, "..", "examples", exampleName, "src");
+  const directory = await mkdtemp(
+    join(import.meta.dir, "..", "examples", exampleName, "node_modules", ".aponia-strict-"),
+  );
+  const cleanup = async (): Promise<void> => {
+    await rm(directory, { recursive: true, force: true });
+  };
+  try {
+    await cp(sourceRoot, join(directory, "src"), {
+      recursive: true,
+      filter: (source) => !source.endsWith(".generated.ts") && !source.endsWith(".spec.ts"),
+    });
+    await Bun.write(
+      join(directory, "aponia-cli.json"),
+      `${JSON.stringify({ sourceRoot: "src" }, undefined, 2)}\n`,
+    );
+    const result = await generateInvokers({ cwd: directory, dryRun: false });
+    if (result.declined.length > 0 || result.routeMapDeclined.length > 0) {
+      const declines = [
+        ...result.declined.map((decline) => `${decline.module}: ${decline.reason}`),
+        ...result.routeMapDeclined.map(
+          (decline) => `${decline.controller}: ${decline.reason}`,
+        ),
+      ];
+      throw new Error(
+        `${name}: generateInvokers declined ${declines.length} declaration(s): ${declines.join("; ")}`,
+      );
+    }
+    const { controllerInvokerArtifact } = (await import(
+      join(directory, "src", "invokers.generated.ts")
+    )) as { readonly controllerInvokerArtifact: GeneratedInvokers };
+    const module = await loadFromCopy(directory);
+    return Object.freeze({ module, invokers: controllerInvokerArtifact, cleanup });
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
+}
+
+/**
+ * Wraps a booted application so closing it also removes the temporary copy
+ * its generated invokers came from. The copy must live until the application
+ * closes: the booted module was imported from it.
+ */
+function withCleanup(
+  application: BootableApplication,
+  cleanup: () => Promise<void>,
+): BootableApplication {
+  return Object.freeze({
+    handle: (request) => application.handle(request),
+    close: async () => {
+      try {
+        await application.close();
+      } finally {
+        await cleanup();
+      }
+    },
+  });
+}
+
+/**
+ * Boots one example strictly: with generated invokers when they can be
+ * prepared, without them when the target is not an example directory (the
+ * test fixture), so the refusal is reported as today.
+ */
+async function strictBoot(
+  name: string,
+  modulePath: string,
+  loadFromCopy: (directory: string) => Promise<AponiaRootModule>,
+  loadOriginal: () => Promise<AponiaRootModule>,
+  create: (
+    module: AponiaRootModule,
+    invokers: GeneratedInvokers | undefined,
+  ) => Promise<BootableApplication>,
+): Promise<BootableApplication> {
+  const prepared = await prepareStrictBoot(name, modulePath, loadFromCopy);
+  if (prepared === undefined) {
+    return create(await loadOriginal(), undefined);
+  }
+  try {
+    const application = await create(prepared.module, prepared.invokers);
+    return withCleanup(application, prepared.cleanup);
+  } catch (error) {
+    await prepared.cleanup();
+    throw error;
+  }
+}
+
 export function elysiaTarget(name: string, modulePath: string): StrictCodegenTarget {
   return Object.freeze({
     name,
     platform: "elysia",
     boot: async (strict: boolean): Promise<BootableApplication> => {
-      const module = await loadExampleModule(modulePath);
-      return AponiaFactory.create(module, {
-        logger: false,
-        ...(strict ? { strictCodegen: true } : {}),
-      });
+      if (!strict) {
+        return AponiaFactory.create(await loadExampleModule(modulePath), { logger: false });
+      }
+      return strictBoot(
+        name,
+        modulePath,
+        (directory) => loadExampleModule(join(directory, "src", "app.module.ts")),
+        () => loadExampleModule(modulePath),
+        (module, invokers) =>
+          AponiaFactory.create(module, {
+            logger: false,
+            strictCodegen: true,
+            ...(invokers === undefined ? {} : { invokers }),
+          }),
+      );
     },
   });
 }
@@ -89,11 +233,21 @@ export function honoTarget(name: string, modulePath: string): StrictCodegenTarge
     name,
     platform: "hono",
     boot: async (strict: boolean): Promise<BootableApplication> => {
-      const module = await loadExampleModule(modulePath);
-      return HonoAponiaFactory.create(module, {
-        logger: false,
-        ...(strict ? { strictCodegen: true } : {}),
-      });
+      if (!strict) {
+        return HonoAponiaFactory.create(await loadExampleModule(modulePath), { logger: false });
+      }
+      return strictBoot(
+        name,
+        modulePath,
+        (directory) => loadExampleModule(join(directory, "src", "app.module.ts")),
+        () => loadExampleModule(modulePath),
+        (module, invokers) =>
+          HonoAponiaFactory.create(module, {
+            logger: false,
+            strictCodegen: true,
+            ...(invokers === undefined ? {} : { invokers }),
+          }),
+      );
     },
   });
 }
@@ -103,11 +257,21 @@ export function h3Target(name: string, modulePath: string): StrictCodegenTarget 
     name,
     platform: "h3",
     boot: async (strict: boolean): Promise<BootableApplication> => {
-      const module = await loadExampleModule(modulePath);
-      return H3AponiaFactory.create(module, {
-        logger: false,
-        ...(strict ? { strictCodegen: true } : {}),
-      });
+      if (!strict) {
+        return H3AponiaFactory.create(await loadExampleModule(modulePath), { logger: false });
+      }
+      return strictBoot(
+        name,
+        modulePath,
+        (directory) => loadExampleModule(join(directory, "src", "app.module.ts")),
+        () => loadExampleModule(modulePath),
+        (module, invokers) =>
+          H3AponiaFactory.create(module, {
+            logger: false,
+            strictCodegen: true,
+            ...(invokers === undefined ? {} : { invokers }),
+          }),
+      );
     },
   });
 }
@@ -117,11 +281,21 @@ export function nodeTarget(name: string, modulePath: string): StrictCodegenTarge
     name,
     platform: "node",
     boot: async (strict: boolean): Promise<BootableApplication> => {
-      const module = await loadExampleModule(modulePath);
-      return NodeAponiaFactory.create(module, {
-        logger: false,
-        ...(strict ? { strictCodegen: true } : {}),
-      });
+      if (!strict) {
+        return NodeAponiaFactory.create(await loadExampleModule(modulePath), { logger: false });
+      }
+      return strictBoot(
+        name,
+        modulePath,
+        (directory) => loadExampleModule(join(directory, "src", "app.module.ts")),
+        () => loadExampleModule(modulePath),
+        (module, invokers) =>
+          NodeAponiaFactory.create(module, {
+            logger: false,
+            strictCodegen: true,
+            ...(invokers === undefined ? {} : { invokers }),
+          }),
+      );
     },
   });
 }
@@ -137,18 +311,38 @@ export function devtoolsTarget(
   modulePath = "../examples/devtools/src/app.module.ts",
   loggerPath = "../examples/devtools/src/logger.ts",
 ): StrictCodegenTarget {
+  const loadModule = async (
+    moduleFile: string,
+    loggerFile: string,
+  ): Promise<AponiaRootModule> => {
+    const { createAppModule } = (await import(moduleFile)) as unknown as DevtoolsModuleFile;
+    const { appLogger } = (await import(loggerFile)) as unknown as DevtoolsLoggerFile;
+    return createAppModule({ devtools: { enabled: false, logger: appLogger } });
+  };
   return Object.freeze({
     name: "devtools",
     platform: "elysia",
     boot: async (strict: boolean): Promise<BootableApplication> => {
-      const { createAppModule } = (await import(modulePath)) as unknown as DevtoolsModuleFile;
-      const { appLogger } = (await import(loggerPath)) as unknown as DevtoolsLoggerFile;
-      return AponiaFactory.create(
-        createAppModule({ devtools: { enabled: false, logger: appLogger } }),
-        {
+      if (!strict) {
+        return AponiaFactory.create(await loadModule(modulePath, loggerPath), {
           logger: false,
-          ...(strict ? { strictCodegen: true } : {}),
-        },
+        });
+      }
+      return strictBoot(
+        "devtools",
+        modulePath,
+        (directory) =>
+          loadModule(
+            join(directory, "src", "app.module.ts"),
+            join(directory, "src", "logger.ts"),
+          ),
+        () => loadModule(modulePath, loggerPath),
+        (module, invokers) =>
+          AponiaFactory.create(module, {
+            logger: false,
+            strictCodegen: true,
+            ...(invokers === undefined ? {} : { invokers }),
+          }),
       );
     },
   });

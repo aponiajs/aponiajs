@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { Controller, Get, Module } from "@aponiajs/common";
@@ -15,6 +15,10 @@ import {
   runCheckExamplesStrictCodegenEntry,
   type StrictCodegenTarget,
 } from "./check-examples-strict-codegen.ts";
+
+// Generating invokers for a real example is the same work the CLI's own
+// strict-codegen spec does, so this file takes the same 60 s timeout.
+setDefaultTimeout(60_000);
 
 /** The fixture module the platform helpers import by path in tests. */
 const fixturePath = "./strict-codegen-fixture.module.ts";
@@ -113,6 +117,21 @@ describe("checkExamplesStrictCodegen", () => {
     expect(results[0]?.passed).toBe(false);
     expect(results[0]?.code).toBe("UNSAFE_CODE_GENERATION");
     expect(results[0]?.reason).toContain("refused under strictCodegen");
+  });
+
+  test("passes a real example under strictCodegen once its invokers are generated", async () => {
+    const results = await checkExamplesStrictCodegen([
+      elysiaTarget("basic", "../examples/basic/src/app.module.ts"),
+    ]);
+
+    expect(results).toEqual([
+      {
+        name: "basic",
+        platform: "elysia",
+        passed: true,
+        reason: "boots under strictCodegen",
+      },
+    ]);
   });
 
   test("refuses the fixture module on every platform through the path helpers", async () => {
