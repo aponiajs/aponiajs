@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { httpErrors, type CanActivate, type MountedRoute } from "@aponiajs/common";
-import { compileStaticDispatchTable } from "./static-dispatch.ts";
+import {
+  httpErrors,
+  type CanActivate,
+  type MountedRoute,
+  type PlatformRouteContext,
+} from "@aponiajs/common";
+import Type from "typebox";
+import { createRouteExecutionRuntime } from "./route-handler.ts";
+import { compileRouteMatcher, compileStaticDispatchTable } from "./static-dispatch.ts";
 
 function makeMount(
   method: "GET" | "POST" | "HEAD",
@@ -221,5 +228,323 @@ describe("compileStaticDispatchTable", () => {
       expect((await table.dispatch(new Request(`http://localhost${path}`))!).status).toBe(403);
     }
     expect(await (await table.dispatch(new Request("http://localhost/m-ok"))!).text()).toBe("ok");
+  });
+});
+
+describe("compileRouteMatcher", () => {
+  test("matches literals, params, optional params, wildcards, and the root", () => {
+    expect(compileRouteMatcher("/users/:id").match("/users/42")).toEqual({ id: "42" });
+    expect(compileRouteMatcher("/users/:id").match("/users")).toBeUndefined();
+    expect(compileRouteMatcher("/users/:id").match("/users/42/posts")).toBeUndefined();
+    expect(compileRouteMatcher("/users/:id").match("/users/42/")).toEqual({ id: "42" });
+
+    expect(compileRouteMatcher("/users/:id?").match("/users")).toEqual({});
+    expect(compileRouteMatcher("/users/:id?").match("/users/42")).toEqual({ id: "42" });
+    expect(compileRouteMatcher("/users/:id?").match("/users/42/posts")).toBeUndefined();
+
+    expect(compileRouteMatcher("/assets/*").match("/assets/a/b")).toEqual({ "*": "a/b" });
+    expect(compileRouteMatcher("/assets/*").match("/assets")).toEqual({ "*": "" });
+    expect(compileRouteMatcher("/assets/*").match("/other")).toBeUndefined();
+
+    expect(compileRouteMatcher("/about").match("/about")).toEqual({});
+    expect(compileRouteMatcher("/about").match("/about/us")).toBeUndefined();
+
+    expect(compileRouteMatcher("/").match("/")).toEqual({});
+    expect(compileRouteMatcher("/").match("/users")).toBeUndefined();
+  });
+
+  test("percent-decodes captured segments and keeps malformed escapes raw", () => {
+    expect(compileRouteMatcher("/users/:id").match("/users/a%20b")).toEqual({ id: "a b" });
+    expect(compileRouteMatcher("/users/:id").match("/users/100%zz")).toEqual({ id: "100%zz" });
+  });
+
+  test("names the captured parameters in pattern order", () => {
+    expect(compileRouteMatcher("/users/:userId/posts/:postId").paramNames).toEqual([
+      "userId",
+      "postId",
+    ]);
+    expect(compileRouteMatcher("/assets/*").paramNames).toEqual(["*"]);
+    expect(compileRouteMatcher("/about").paramNames).toEqual([]);
+  });
+});
+
+describe("compileStaticDispatchTable single-pass tier", () => {
+  const runtime = createRouteExecutionRuntime({ routes: [] });
+
+  function makeParamMount(
+    method: "GET" | "POST",
+    path: string,
+    handler: (context: PlatformRouteContext) => unknown,
+    extra: Partial<MountedRoute> & {
+      readonly schema?: MountedRoute["route"]["schema"];
+    } = {},
+  ): MountedRoute {
+    const instance = { handle: handler };
+    return {
+      route: {
+        method,
+        path,
+        propertyKey: "handle",
+        parameters: [],
+        declaredParameterCount: 1,
+        pipes: [],
+        enhancers: { guards: [], interceptors: [], filters: [] },
+        schema: extra.schema,
+        serializer: undefined,
+      },
+      controller: class {} as never,
+      instance,
+      guards: extra.guards ?? [],
+      interceptors: extra.interceptors ?? [],
+      filters: extra.filters ?? [],
+      pipes: [],
+      ...(extra.resolveInstance === undefined ? {} : { resolveInstance: extra.resolveInstance }),
+    };
+  }
+
+  test("dispatches a param route with the captured parameters", async () => {
+    const seen: Record<string, string>[] = [];
+    const table = compileStaticDispatchTable(
+      [
+        makeParamMount("GET", "/users/:id", (context) => {
+          seen.push({ ...context.params });
+          return { id: context.params.id };
+        }),
+      ],
+      { singlePass: { runtime } },
+    );
+    expect(table).toBeDefined();
+    const response = await table!.dispatch(new Request("http://localhost/users/42"))!;
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ id: "42" });
+    expect(seen).toEqual([{ id: "42" }]);
+    expect(table!.dispatch(new Request("http://localhost/users"))).toBeUndefined();
+    expect(
+      table!.dispatch(new Request("http://localhost/users/42", { method: "POST" })),
+    ).toBeUndefined();
+    expect(table!.bunRoutes["/users/:id"]).toBeUndefined();
+  });
+
+  test("a table with only param routes is still built", async () => {
+    const table = compileStaticDispatchTable([makeParamMount("GET", "/users/:id", () => "one")], {
+      singlePass: { runtime },
+    });
+    expect(table).toBeDefined();
+    expect(await (await table!.dispatch(new Request("http://localhost/users/9"))!).text()).toBe(
+      "one",
+    );
+  });
+
+  test("without the singlePass option a param route falls through to the host", () => {
+    const table = compileStaticDispatchTable(
+      [makeParamMount("GET", "/users/:id", () => "one")],
+      {},
+    );
+    expect(table).toBeUndefined();
+  });
+
+  test("validates a query schema on a dispatched route and refuses invalid input with 422", async () => {
+    const table = compileStaticDispatchTable(
+      [
+        makeParamMount("GET", "/search", (context) => ({ n: context.query.n }), {
+          schema: { query: Type.Object({ n: Type.Number() }) },
+        }),
+      ],
+      { singlePass: { runtime } },
+    );
+    const ok = await table!.dispatch(new Request("http://localhost/search?n=42"))!;
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ n: 42 });
+    const bad = await table!.dispatch(new Request("http://localhost/search?n=nope"))!;
+    expect(bad.status).toBe(422);
+  });
+
+  test("a literal route wins over a param route for the same pathname", async () => {
+    const table = compileStaticDispatchTable(
+      [
+        makeParamMount("GET", "/users/:id", () => "param"),
+        makeParamMount("GET", "/users/new", () => "literal"),
+      ],
+      { singlePass: { runtime } },
+    );
+    expect(await (await table!.dispatch(new Request("http://localhost/users/new"))!).text()).toBe(
+      "literal",
+    );
+    expect(await (await table!.dispatch(new Request("http://localhost/users/7"))!).text()).toBe(
+      "param",
+    );
+  });
+
+  test("a denied POST with an invalid body answers 403 through the table, before decode", async () => {
+    const table = compileStaticDispatchTable(
+      [
+        makeParamMount("POST", "/items/:id", () => ({ ok: true }), {
+          guards: [{ canActivate: () => false }],
+          schema: { body: Type.Object({ name: Type.String() }) },
+        }),
+      ],
+      { singlePass: { runtime } },
+    );
+    const response = await table!.dispatch(
+      new Request("http://localhost/items/7", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: 42 }),
+      }),
+    )!;
+    expect(response.status).toBe(403);
+  });
+
+  test("a trailing slash still matches a param route", async () => {
+    const table = compileStaticDispatchTable(
+      [makeParamMount("GET", "/users/:id", (context) => context.params.id!)],
+      { singlePass: { runtime } },
+    );
+    expect(await (await table!.dispatch(new Request("http://localhost/users/42/"))!).text()).toBe(
+      "42",
+    );
+  });
+
+  test("a trailing slash still matches an exact route", async () => {
+    const table = compileStaticDispatchTable([makeMount("GET", "/ok", () => "ok")], {});
+    expect(table).toBeDefined();
+    expect(await (await table!.dispatch(new Request("http://localhost/ok/"))!).text()).toBe("ok");
+  });
+
+  test("a route whose handler is missing is skipped by the table", () => {
+    const good = makeMount("GET", "/ok", () => "ok");
+    const broken: MountedRoute = {
+      ...good,
+      route: { ...good.route, path: "/broken", propertyKey: "missing" },
+    };
+    const table = compileStaticDispatchTable([good, broken], {});
+    expect(table).toBeDefined();
+    expect(table!.dispatch(new Request("http://localhost/broken"))).toBeUndefined();
+    expect(table!.dispatch(new Request("http://localhost/ok"))).toBeDefined();
+  });
+
+  test("a param-route handler reads the lazy query, headers, cookie, and host slots", async () => {
+    const table = compileStaticDispatchTable(
+      [
+        makeParamMount("GET", "/users/:id", (context) => ({
+          id: context.params.id,
+          query: context.query,
+          headers: context.headers,
+          cookie: context.cookie,
+          host: context.host,
+        })),
+      ],
+      { singlePass: { runtime } },
+    );
+    const response = await table!.dispatch(
+      new Request("http://localhost/users/42?n=7", {
+        headers: { "x-trace": "t1", cookie: "session=abc" },
+      }),
+    )!;
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      id: "42",
+      query: { n: "7" },
+      headers: expect.objectContaining({ "x-trace": "t1" }),
+      cookie: { session: { value: "abc" } },
+      host: "localhost",
+    });
+  });
+
+  test("a param-route handler answers through the context status helper", async () => {
+    const table = compileStaticDispatchTable(
+      [
+        makeParamMount("GET", "/users/:id", (context) =>
+          context.status(201, { id: context.params.id }),
+        ),
+      ],
+      { singlePass: { runtime } },
+    );
+    const response = await table!.dispatch(new Request("http://localhost/users/42"))!;
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({ id: "42" });
+  });
+
+  test("a param route with passing schemas hands the handler coerced slot values", async () => {
+    const table = compileStaticDispatchTable(
+      [
+        makeParamMount(
+          "GET",
+          "/users/:id",
+          (context) => ({
+            id: context.params.id,
+            n: context.query.n,
+            trace: context.headers["x-trace"],
+            session: context.cookie.session,
+          }),
+          {
+            schema: {
+              params: Type.Object({ id: Type.Number() }),
+              query: Type.Object({ n: Type.Number() }),
+              headers: Type.Object({ "x-trace": Type.String() }),
+              cookie: Type.Object({ session: Type.String() }),
+            },
+          },
+        ),
+      ],
+      { singlePass: { runtime } },
+    );
+    const response = await table!.dispatch(
+      new Request("http://localhost/users/42?n=7", {
+        headers: { "x-trace": "t1", cookie: "session=abc" },
+      }),
+    )!;
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      id: 42,
+      n: 7,
+      trace: "t1",
+      session: { value: "abc" },
+    });
+  });
+
+  test("request-scoped and ALL routes stay out of the table", () => {
+    const scoped = makeParamMount("GET", "/scoped/:id", () => "scoped", {
+      resolveInstance: () => ({ handle: () => "scoped" }),
+    });
+    const all = makeParamMount("GET", "/all/:id", () => "all");
+    const allMount: MountedRoute = {
+      ...all,
+      route: { ...all.route, method: "ALL" },
+    };
+    const table = compileStaticDispatchTable([scoped, allMount], { singlePass: { runtime } });
+    expect(table).toBeUndefined();
+  });
+
+  test("a static route and a param route share one table", async () => {
+    const staticMount: MountedRoute = {
+      route: {
+        method: "GET",
+        path: "/ping",
+        propertyKey: "handle",
+        parameters: [],
+        declaredParameterCount: 0,
+        pipes: [],
+        enhancers: { guards: [], interceptors: [], filters: [] },
+        schema: undefined,
+        serializer: undefined,
+      },
+      controller: class {} as never,
+      instance: { handle: () => ({ ok: true }) },
+      guards: [],
+      interceptors: [],
+      filters: [],
+      pipes: [],
+    };
+    const table = compileStaticDispatchTable(
+      [staticMount, makeParamMount("GET", "/users/:id", (context) => context.params.id!)],
+      { singlePass: { runtime } },
+    );
+    expect(await (await table!.dispatch(new Request("http://localhost/ping"))!).json()).toEqual({
+      ok: true,
+    });
+    expect(await (await table!.dispatch(new Request("http://localhost/users/3"))!).text()).toBe(
+      "3",
+    );
   });
 });

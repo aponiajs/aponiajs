@@ -53,6 +53,13 @@ function unwrapStandardResult(
  * per-request metadata unwrapping, interpreted TypeBox parsing, and `async`
  * allocation on synchronous validators.
  *
+ * A TypeBox validator with `coerce` converts its input in place: a frozen
+ * input is cloned first, a non-frozen input is converted as given, so callers
+ * must hand it a request-owned value they do not reuse after validation. The
+ * compiled validator is called directly by the route pipeline; `validateSlot`
+ * below is the uncached cold path for callers without a boot step (gateways),
+ * not the hot path.
+ *
  * @param validator - The declared validator, or `undefined` for an open slot.
  * @param slot - The slot the validator guards.
  * @param coerce - Whether TypeBox should convert string values to the declared type.
@@ -107,9 +114,27 @@ export function compileSlotValidator(
   if (isValidatorSchema(resolved)) {
     const compiled = Compile(resolved as never) as Validator;
     return (value: unknown): unknown => {
-      // `Convert` mutates what it is handed, and decoded query/params/headers are frozen.
+      // `Convert` mutates what it is handed. A frozen input must be cloned
+      // first, or the conversion throws on the frozen object; a non-frozen
+      // input is converted in place, which is safe because every pipeline
+      // caller hands the validator a request-owned value and replaces the
+      // slot with the validated output. The ownership verdict per caller
+      // [verified]:
+      //
+      // - `body` is never cloned: the body slot compiles with `coerce:
+      //   false`, and `readBody` hands it a fresh `JSON.parse` result (or a
+      //   fresh copy when `stripDangerousKeys` removed a key), so there is
+      //   no clone to drop for JSON bodies.
+      // - `params` is not frozen (the Hono/H3 hosts spread the router's
+      //   record into a fresh object), so it converts in place with no clone.
+      // - `query`, `headers`, and `cookie` arrive frozen (`readQuery`,
+      //   `readHeaders`, and `readCookies` freeze their records), so the
+      //   clone stays for those slots until their producers stop freezing
+      //   request-owned records.
       const input =
-        coerce && typeof value === "object" && value !== null ? structuredClone(value) : value;
+        coerce && typeof value === "object" && value !== null && Object.isFrozen(value)
+          ? structuredClone(value)
+          : value;
       const candidate = coerce ? Convert(resolved as never, input) : input;
       if (compiled.Check(candidate)) {
         return compiled.Decode(candidate);
