@@ -16,6 +16,7 @@ transport, or deployment decisions belong to the application.
 | [Microservices](./microservices.md)           | Dispatch a request or event to a controller and choose an in-process or broker transport.                                                              |
 | [Model Context Protocol (MCP)](./mcp.md)      | Expose tools, resources, and prompts over HTTP or standard input and output.                                                                           |
 | [OpenAPI](./openapi.md)                       | Publish a document that describes the application's compiled HTTP routes.                                                                              |
+| [Typed client](./client.md)                   | Call an application's routes from a typed client, identical on Elysia, Hono, and H3.                                                                   |
 | [Devtools](./devtools.md)                     | Inspect the module graph, routes, logs, and request history during development.                                                                        |
 
 ## Start here

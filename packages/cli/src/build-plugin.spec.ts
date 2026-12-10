@@ -14,6 +14,7 @@ import {
   buildPluginName,
   descriptorModuleFileName,
   invokerModuleFileName,
+  routeMapModuleFileName,
 } from "./index.ts";
 import { aponiaVersion } from "./version.ts";
 
@@ -142,7 +143,7 @@ async function build(
   return logged.join("\n");
 }
 
-test("generates both artifacts before the bundler resolves an entrypoint that imports them", async () => {
+test("generates all three artifacts before the bundler resolves an entrypoint that imports them", async () => {
   const directory = await createProject({
     "src/users.service.ts": serviceSource,
     "src/users.controller.ts": controllerSource,
@@ -162,6 +163,7 @@ test("generates both artifacts before the bundler resolves an entrypoint that im
     [
       `CREATE ${join("src", invokerModuleFileName)}`,
       `CREATE ${join("src", descriptorModuleFileName)}`,
+      `CREATE ${join("src", routeMapModuleFileName)}`,
     ].join("\n"),
   );
   expect(await Bun.file(invokerPath).text()).toContain('"read"');

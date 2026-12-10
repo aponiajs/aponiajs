@@ -3,6 +3,7 @@ import { analyzeControllerRoutes } from "./controller-routes.ts";
 import { emitControllerInvokers } from "./controller-invokers.ts";
 import { descriptorModuleFileName, emitModuleDescriptors } from "./descriptor-emitter.ts";
 import { analyzeModuleDescriptors } from "./module-descriptors.ts";
+import { emitRouteMap, routeMapModuleFileName } from "./route-map.ts";
 import {
   readConfiguration,
   resolveInside,
@@ -49,11 +50,13 @@ export async function analyzeBuildProject(
   );
   const invokerPath = join(sourceRoot, invokerModuleFileName);
   const descriptorPath = join(sourceRoot, descriptorModuleFileName);
+  const routeMapPath = join(sourceRoot, routeMapModuleFileName);
   const sourceFiles = await scanSourceFiles("**/*.ts", sourceRoot, [
     "**/*.spec.ts",
     "**/*.test.ts",
     `**/${invokerModuleFileName}`,
     `**/${descriptorModuleFileName}`,
+    `**/${routeMapModuleFileName}`,
   ]);
   const controllers: AnalyzedController[] = [];
   const modules: AnalyzedModule[] = [];
@@ -89,11 +92,13 @@ export async function analyzeBuildProject(
     sourceRoot,
     invokerPath,
     descriptorPath,
+    routeMapPath,
     controllers: Object.freeze(controllers),
     modules: Object.freeze(modules),
     provenance,
     invokers: emitControllerInvokers(controllers, imports, provenance),
     descriptors: emitModuleDescriptors(analyzed, descriptorPath, provenance),
+    routeMap: emitRouteMap(analyzed, routeMapPath, { framework: provenance.framework }),
   });
 }
 

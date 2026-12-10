@@ -85,6 +85,7 @@ export async function listPublishablePackages(
 export const publishArtifactDirectories = Object.freeze({
   common: "01-common",
   compiler: "01a-compiler",
+  client: "01b-client",
   core: "02-core",
   "platform-elysia": "04-platform-elysia",
   schematics: "04a-schematics",

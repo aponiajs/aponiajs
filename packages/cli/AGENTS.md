@@ -16,23 +16,23 @@ The formatter is pure and imports nothing else from the runtime packages, so
 the exception does not pull any runtime behavior into the CLI. Nothing else
 in this package's source imports a runtime package.
 
-| Domain                                     | Owns                                                                        |
-| ------------------------------------------ | --------------------------------------------------------------------------- |
-| `bundler/`                                 | The opt-in Bun plugin that generates before a bundle resolves anything      |
-| `check/`                                   | The `aponia check` command: the APO-E101–E105 safety rules over source      |
-| `commands/`                                | Argument parsing, command contracts, help output, and `runCli`              |
-| `compiler/`                                | The one compiler engine: one-shot and incremental analysis, the dev watch   |
-| `generation/`                              | Naming, project discovery, file planning, renderers, module updates, writes |
-| `generation/controller-routes.ts`          | Build-time route analysis of controller source                              |
-| `generation/controller-invokers.ts`        | Emits route invokers as literal source for the Elysia platform              |
-| `generation/module-descriptors.ts`         | Build-time analysis of module, injectable, gateway, and model source        |
-| `generation/descriptor-emitter.ts`         | Emits the module graph as `defineModule` calls for the Elysia platform      |
-| `generation/source-imports.ts`             | Which names a file can read, and which one expression reads                 |
-| `generation/invoker-generator.ts`          | The `aponia build` command: scans a project and writes both modules         |
-| `generation/generated-source-formatter.ts` | Lays the written modules out with the project's formatter, else this one's  |
-| `generation/build-report.ts`               | The `CREATE`/`UPDATE`/`DECLINED` lines both entrypoints print               |
-| `version.ts`                               | The version stamped into generated manifests                                |
-| `templates/`                               | The canonical application starter input                                     |
+| Domain                                     | Owns                                                                                            |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `bundler/`                                 | The opt-in Bun plugin that generates before a bundle resolves anything                          |
+| `check/`                                   | The `aponia check` command: the APO-E101–E105 safety rules over source                          |
+| `commands/`                                | Argument parsing, command contracts, help output, and `runCli`                                  |
+| `compiler/`                                | The one compiler engine: one-shot and incremental analysis, the dev watch                       |
+| `generation/`                              | Naming, project discovery, file planning, renderers, module updates, writes                     |
+| `generation/controller-routes.ts`          | Build-time route analysis of controller source                                                  |
+| `generation/controller-invokers.ts`        | Emits route invokers as literal source for the Elysia platform                                  |
+| `generation/module-descriptors.ts`         | Build-time analysis of module, injectable, gateway, and model source                            |
+| `generation/descriptor-emitter.ts`         | Emits the module graph as `defineModule` calls for the Elysia platform                          |
+| `generation/source-imports.ts`             | Which names a file can read, and which one expression reads                                     |
+| `generation/invoker-generator.ts`          | The `aponia build` command: scans a project and writes the invokers, descriptors, and route map |
+| `generation/generated-source-formatter.ts` | Lays the written modules out with the project's formatter, else this one's                      |
+| `generation/build-report.ts`               | The `CREATE`/`UPDATE`/`DECLINED` lines both entrypoints print                                   |
+| `version.ts`                               | The version stamped into generated manifests                                                    |
+| `templates/`                               | The canonical application starter input                                                         |
 
 `generation/schematic-generator.ts` only orchestrates. Configuration lookup,
 file planning, rendering, module registration, and filesystem writes remain
@@ -163,8 +163,9 @@ separate focused modules. `src/index.ts` is the only public barrel.
   generator's own error, which already names the declaration to change.
 - `aponia build` only reads source: it never runs the application, so a
   controller that only exists after a side effect is invisible to it. It
-  regenerates `<sourceRoot>/invokers.generated.ts` and
-  `<sourceRoot>/descriptors.generated.ts` in place on every run and reports each
+  regenerates `<sourceRoot>/invokers.generated.ts`,
+  `<sourceRoot>/descriptors.generated.ts`, and
+  `<sourceRoot>/routes.generated.ts` in place on every run and reports each
   as `UPDATE` rather than refusing an existing target, which is the one place
   this package's change lines do not mean "did not exist before". A descriptor
   module left behind after a module was renamed is stale until the next build,
@@ -244,7 +245,7 @@ separate focused modules. `src/index.ts` is the only public barrel.
   because it is a fact about one file; whether the resulting expression is one
   another file can name is the emitter's, which asks it with
   `readExpressionImports` against the model file's own imports.
-- Both emitters are covered in the Bun lane only.
+- All three emitters are covered in the Bun lane only.
   `src/generated-invokers.integration.spec.ts` and
   `src/generated-descriptors.integration.spec.ts` reach
   `@aponiajs/platform-elysia` on purpose: they are the only places the emitters
@@ -325,22 +326,24 @@ separate focused modules. `src/index.ts` is the only public barrel.
   that moves one of those blocks throws by name rather than writing documentation
   for a module the project does not mount, and the generator's Bun case asserts
   that no generated file mentions the surface.
-- The starter commits both generated modules and `src/main.ts` adopts both
-  artifacts, so a freshly generated application serves through generated route
-  invokers and boots from the declared module graph before any build has run.
+- The starter commits the three generated modules and `src/main.ts` adopts
+  the invokers and descriptors artifacts, so a freshly generated application
+  serves through generated route invokers and boots from the declared module
+  graph before any build has run, and its route map is what a typed client
+  reads.
   `bun run dev`, `bun start`, and `bun test` therefore work on a checkout that
   has never been built, and now run with the optimization rather than without it.
   The entrypoint goes on naming the decorated `AppModule` and lets the platform
   decide which graph serves it, which is what keeps the fallback intact: a build
   that declined the starter's module, or a checkout whose artifact was written by
   another release, boots the decorated graph rather than failing. The template
-  holds them as `src/invokers.generated.ts.tmpl` and
-  `src/descriptors.generated.ts.tmpl`, which is what gives each module its
-  `{{APONIA_VERSION}}` stamp back on render.
+  holds them as `src/invokers.generated.ts.tmpl`,
+  `src/descriptors.generated.ts.tmpl`, and `src/routes.generated.ts.tmpl`,
+  which is what gives each module its `{{APONIA_VERSION}}` stamp back on render.
   The framework stamp is the one field that must be substituted rather than
   literal: the runtime compares it with the release that is running, so a literal
   version would make every artifact a fresh application ships refuse itself. A
-  build reports both as `UPDATE`, which is the one place this package's change
+  build reports all three as `UPDATE`, which is the one place this package's change
   lines do not mean "did not exist before".
 - `src/starter-artifact-freshness.spec.ts` regenerates the starter's own
   sources and fails when what it produces differs from the committed modules.

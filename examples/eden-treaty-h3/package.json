@@ -1,0 +1,22 @@
+{
+  "name": "@aponiajs/example-eden-treaty-h3",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch src/main.ts",
+    "start": "bun run src/main.ts",
+    "build": "bun build ./src/main.ts --outdir ./dist --target bun",
+    "test": "bun test ../../examples/eden-treaty-h3/test/*.e2e-spec.ts",
+    "check": "vp check"
+  },
+  "dependencies": {
+    "@aponiajs/client": "workspace:*",
+    "@aponiajs/common": "workspace:*",
+    "@aponiajs/core": "workspace:*",
+    "@aponiajs/platform-h3": "workspace:*",
+    "elysia": "2.0.0-rc.4",
+    "h3": "^2.0.8",
+    "zod": "^4.6.6"
+  }
+}

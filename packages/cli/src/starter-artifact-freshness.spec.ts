@@ -39,9 +39,10 @@ const elysiaStamp = /^ {2}elysia: .*,$/m;
 /**
  * Guards the optimization, not safety.
  *
- * The starter commits the two modules a build writes, so a freshly generated
+ * The starter commits the three modules a build writes, so a freshly generated
  * application answers through generated route invokers and boots through the
- * declared module graph without a build having run. The runtime is already safe
+ * declared module graph without a build having run, and its route map is what
+ * a typed client reads. The runtime is already safe
  * against a stale artifact: `invoker-artifact.ts` and
  * `module-descriptor-artifact.ts` each compare the artifact's framework stamp
  * with the release that is running, refuse the artifact whole when they differ,
@@ -69,9 +70,11 @@ test("the starter's committed generated modules are what the generator produces 
   });
   const invokerPath = join(project.projectDirectory, "src/invokers.generated.ts");
   const descriptorPath = join(project.projectDirectory, "src/descriptors.generated.ts");
+  const routeMapPath = join(project.projectDirectory, "src/routes.generated.ts");
   const committed = {
     invokers: await Bun.file(invokerPath).text(),
     descriptors: await Bun.file(descriptorPath).text(),
+    routeMap: await Bun.file(routeMapPath).text(),
   };
 
   await generateInvokers({ cwd: project.projectDirectory, dryRun: false });
@@ -79,16 +82,21 @@ test("the starter's committed generated modules are what the generator produces 
   const regenerated = {
     invokers: await Bun.file(invokerPath).text(),
     descriptors: await Bun.file(descriptorPath).text(),
+    routeMap: await Bun.file(routeMapPath).text(),
   };
 
   // The stamp is what the platform compares before it accepts either artifact
   // at all, so both committed modules have to carry the release that is running.
   expect(committed.invokers).toContain(`framework: ${JSON.stringify(aponiaVersion)},`);
   expect(committed.descriptors).toContain(`framework: ${JSON.stringify(aponiaVersion)},`);
+  expect(committed.routeMap).toContain(`framework: ${JSON.stringify(aponiaVersion)},`);
   expect(regenerated.invokers.replace(elysiaStamp, `  elysia: "<provenance>",`)).toBe(
     committed.invokers.replace(elysiaStamp, `  elysia: "<provenance>",`),
   );
   expect(regenerated.descriptors.replace(elysiaStamp, `  elysia: "<provenance>",`)).toBe(
     committed.descriptors.replace(elysiaStamp, `  elysia: "<provenance>",`),
   );
+  // The route map carries no `elysia` provenance, so nothing is normalized:
+  // the committed map has to be byte-identical to what the generator writes.
+  expect(regenerated.routeMap).toBe(committed.routeMap);
 });

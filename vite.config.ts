@@ -20,6 +20,7 @@ export default defineConfig({
       "@aponiajs/view": new URL("./packages/view/src/index.ts", import.meta.url).pathname,
       "@aponiajs/common": new URL("./packages/common/src/index.ts", import.meta.url).pathname,
       "@aponiajs/compiler": new URL("./packages/compiler/src/index.ts", import.meta.url).pathname,
+      "@aponiajs/client": new URL("./packages/client/src/index.ts", import.meta.url).pathname,
       "@aponiajs/core": new URL("./packages/core/src/index.ts", import.meta.url).pathname,
       "@aponiajs/events": new URL("./packages/events/src/index.ts", import.meta.url).pathname,
       "@aponiajs/http": new URL("./packages/http/src/index.ts", import.meta.url).pathname,

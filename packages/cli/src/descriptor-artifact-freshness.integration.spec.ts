@@ -128,6 +128,7 @@ async function buildThroughSourceChange(): Promise<Fixture> {
   expect(first.changes).toEqual([
     { kind: "CREATE", path: join("src", "invokers.generated.ts") },
     { kind: "CREATE", path: join("src", "descriptors.generated.ts") },
+    { kind: "CREATE", path: join("src", "routes.generated.ts") },
   ]);
 
   await Bun.write(join(sourceRoot, "widgets.controller.ts"), widgetsControllerSource);

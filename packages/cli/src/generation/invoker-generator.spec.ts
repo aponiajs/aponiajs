@@ -7,6 +7,7 @@ import {
   generateInvokers,
   invokerModuleFileName,
   parseArguments,
+  routeMapModuleFileName,
   runCli,
 } from "../index.ts";
 
@@ -134,7 +135,10 @@ test("writes a generated invoker module beside the sources", async () => {
 
   const result = await generateInvokers({ cwd: projectRoot, dryRun: false });
 
-  expect(result.changes).toEqual([{ kind: "CREATE", path: join("src", invokerModuleFileName) }]);
+  expect(result.changes).toEqual([
+    { kind: "CREATE", path: join("src", invokerModuleFileName) },
+    { kind: "CREATE", path: join("src", routeMapModuleFileName) },
+  ]);
 
   const generated = await Bun.file(join(projectRoot, "src", invokerModuleFileName)).text();
   expect(generated).toContain('import { UsersController } from "./users/users.controller.ts";');
@@ -150,7 +154,10 @@ test("replaces the module on a second run rather than refusing", async () => {
 
   const result = await generateInvokers({ cwd: projectRoot, dryRun: false });
 
-  expect(result.changes).toEqual([{ kind: "UPDATE", path: join("src", invokerModuleFileName) }]);
+  expect(result.changes).toEqual([
+    { kind: "UPDATE", path: join("src", invokerModuleFileName) },
+    { kind: "UPDATE", path: join("src", routeMapModuleFileName) },
+  ]);
 });
 
 test("writes nothing on a dry run", async () => {
@@ -170,6 +177,7 @@ test("writes a descriptor module beside the invoker module", async () => {
   expect(result.changes).toEqual([
     { kind: "CREATE", path: join("src", invokerModuleFileName) },
     { kind: "CREATE", path: join("src", descriptorModuleFileName) },
+    { kind: "CREATE", path: join("src", routeMapModuleFileName) },
   ]);
   expect(result.declined).toEqual([]);
 
@@ -189,6 +197,7 @@ test("replaces the descriptor module on a second run rather than refusing", asyn
   expect(result.changes).toEqual([
     { kind: "UPDATE", path: join("src", invokerModuleFileName) },
     { kind: "UPDATE", path: join("src", descriptorModuleFileName) },
+    { kind: "UPDATE", path: join("src", routeMapModuleFileName) },
   ]);
 });
 
@@ -197,7 +206,10 @@ test("writes no descriptor module when the project declares no @Module()", async
 
   const result = await generateInvokers({ cwd: projectRoot, dryRun: false });
 
-  expect(result.changes).toEqual([{ kind: "CREATE", path: join("src", invokerModuleFileName) }]);
+  expect(result.changes).toEqual([
+    { kind: "CREATE", path: join("src", invokerModuleFileName) },
+    { kind: "CREATE", path: join("src", routeMapModuleFileName) },
+  ]);
   expect(result.declined).toEqual([]);
   expect(await Bun.file(join(projectRoot, "src", descriptorModuleFileName)).exists()).toBe(false);
 });
@@ -219,7 +231,10 @@ export class UsersModule {}
 
   const result = await generateInvokers({ cwd: projectRoot, dryRun: false });
 
-  expect(result.changes).toEqual([{ kind: "CREATE", path: join("src", invokerModuleFileName) }]);
+  expect(result.changes).toEqual([
+    { kind: "CREATE", path: join("src", invokerModuleFileName) },
+    { kind: "CREATE", path: join("src", routeMapModuleFileName) },
+  ]);
   expect(await Bun.file(join(projectRoot, "src", descriptorModuleFileName)).exists()).toBe(false);
 });
 
@@ -255,6 +270,7 @@ export class UsersModule {}
   expect(result.changes).toEqual([
     { kind: "UPDATE", path: join("src", invokerModuleFileName) },
     { kind: "UPDATE", path: join("src", descriptorModuleFileName) },
+    { kind: "UPDATE", path: join("src", routeMapModuleFileName) },
   ]);
   const generated = await Bun.file(join(projectRoot, "src", descriptorModuleFileName)).text();
   expect(generated).toContain("export const moduleDescriptorArtifact = Object.freeze({");
@@ -279,7 +295,10 @@ export class UsersModule {}
 
   const result = await generateInvokers({ cwd: projectRoot, dryRun: false });
 
-  expect(result.changes).toEqual([{ kind: "CREATE", path: join("src", invokerModuleFileName) }]);
+  expect(result.changes).toEqual([
+    { kind: "CREATE", path: join("src", invokerModuleFileName) },
+    { kind: "CREATE", path: join("src", routeMapModuleFileName) },
+  ]);
   expect(result.declined).toEqual([
     {
       kind: "module",
@@ -299,7 +318,10 @@ test("honours the configured source root", async () => {
 
   const result = await generateInvokers({ cwd: projectRoot, dryRun: false });
 
-  expect(result.changes).toEqual([{ kind: "CREATE", path: join("app", invokerModuleFileName) }]);
+  expect(result.changes).toEqual([
+    { kind: "CREATE", path: join("app", invokerModuleFileName) },
+    { kind: "CREATE", path: join("app", routeMapModuleFileName) },
+  ]);
   expect(await Bun.file(join(projectRoot, "app", invokerModuleFileName)).exists()).toBe(true);
 });
 
@@ -348,11 +370,12 @@ test("reports the change and the next step through runCli", async () => {
 
   expect(output).toEqual([
     `CREATE ${join("src", invokerModuleFileName)}`,
+    `CREATE ${join("src", routeMapModuleFileName)}`,
     "Next: import it in your entrypoint and pass its controllerInvokers to AponiaFactory.create.",
   ]);
 });
 
-test("reports both generated modules and a decline through runCli", async () => {
+test("reports all three generated modules and a decline through runCli", async () => {
   const projectRoot = await createProject({
     module: `import { Module } from "@aponiajs/common";
 import { UsersController } from "./users.controller.ts";
@@ -375,12 +398,13 @@ export class UsersModule {}
     log.mockRestore();
   }
 
-  expect(output).toHaveLength(3);
+  expect(output).toHaveLength(4);
   expect(output[0]).toBe(`CREATE ${join("src", invokerModuleFileName)}`);
-  expect(output[1]).toBe(
+  expect(output[1]).toBe(`CREATE ${join("src", routeMapModuleFileName)}`);
+  expect(output[2]).toBe(
     `DECLINED module UsersModule: @Module in ${join(await realpath(projectRoot), "src", "users", "users.module.ts")} declares "providers" outside its options literal.`,
   );
-  expect(output[2]).toBe(
+  expect(output[3]).toBe(
     "Next: import it in your entrypoint and pass its controllerInvokers to AponiaFactory.create.",
   );
 });
@@ -477,5 +501,6 @@ export class UsersService {
   expect(result.changes).toEqual([
     { kind: "CREATE", path: join("src", invokerModuleFileName) },
     { kind: "CREATE", path: join("src", descriptorModuleFileName) },
+    { kind: "CREATE", path: join("src", routeMapModuleFileName) },
   ]);
 });

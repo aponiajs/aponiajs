@@ -415,6 +415,10 @@
           "kind": "type"
         },
         {
+          "name": "DeclinedRouteMapController",
+          "kind": "type"
+        },
+        {
           "name": "descriptorModuleFileName",
           "kind": "value"
         },
@@ -428,6 +432,10 @@
         },
         {
           "name": "emitModuleDescriptors",
+          "kind": "value"
+        },
+        {
+          "name": "emitRouteMap",
           "kind": "value"
         },
         {
@@ -448,6 +456,10 @@
         },
         {
           "name": "EmittedModuleDescriptors",
+          "kind": "type"
+        },
+        {
+          "name": "EmittedRouteMap",
           "kind": "type"
         },
         {
@@ -531,6 +543,14 @@
           "kind": "type"
         },
         {
+          "name": "routeMapModuleFileName",
+          "kind": "value"
+        },
+        {
+          "name": "RouteMapProvenance",
+          "kind": "type"
+        },
+        {
           "name": "runCli",
           "kind": "value"
         },
@@ -589,6 +609,107 @@
         {
           "name": "watchCompiler",
           "kind": "value"
+        }
+      ]
+    },
+    {
+      "name": "@aponiajs/client",
+      "exports": [
+        {
+          "name": "assertRouteMapFresh",
+          "kind": "value"
+        },
+        {
+          "name": "ClientApplication",
+          "kind": "type"
+        },
+        {
+          "name": "ClientFetch",
+          "kind": "type"
+        },
+        {
+          "name": "ClientResult",
+          "kind": "type"
+        },
+        {
+          "name": "ClientRouteError",
+          "kind": "value"
+        },
+        {
+          "name": "createClient",
+          "kind": "value"
+        },
+        {
+          "name": "CreateClientOptions",
+          "kind": "type"
+        },
+        {
+          "name": "DeclinedRouteMapController",
+          "kind": "type"
+        },
+        {
+          "name": "ExtractPathParams",
+          "kind": "type"
+        },
+        {
+          "name": "InferResponse",
+          "kind": "type"
+        },
+        {
+          "name": "LiveRoute",
+          "kind": "type"
+        },
+        {
+          "name": "QueryValue",
+          "kind": "type"
+        },
+        {
+          "name": "readLiveRoutes",
+          "kind": "value"
+        },
+        {
+          "name": "RouteCallOptions",
+          "kind": "type"
+        },
+        {
+          "name": "RouteHeaders",
+          "kind": "type"
+        },
+        {
+          "name": "RouteMapArtifact",
+          "kind": "type"
+        },
+        {
+          "name": "RouteMapRoute",
+          "kind": "type"
+        },
+        {
+          "name": "RouteMethodFn",
+          "kind": "type"
+        },
+        {
+          "name": "RouteParams",
+          "kind": "type"
+        },
+        {
+          "name": "RouteQuery",
+          "kind": "type"
+        },
+        {
+          "name": "SplitPath",
+          "kind": "type"
+        },
+        {
+          "name": "StaleRouteMapError",
+          "kind": "value"
+        },
+        {
+          "name": "StaleRouteMapReason",
+          "kind": "type"
+        },
+        {
+          "name": "Treaty",
+          "kind": "type"
         }
       ]
     },

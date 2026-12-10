@@ -6,6 +6,7 @@ import {
   descriptorModuleFileName,
   emitEmptyModuleDescriptorArtifact,
 } from "./descriptor-emitter.ts";
+import { routeMapModuleFileName } from "./route-map.ts";
 import { writePendingFiles } from "./file-writer.ts";
 import { formatGeneratedSource } from "./generated-source-formatter.ts";
 import type {
@@ -47,8 +48,10 @@ export async function generateInvokers(
     provenance,
     invokers: emitted,
     descriptors,
+    routeMap,
     invokerPath: outputPath,
     descriptorPath,
+    routeMapPath,
   } = analysis;
   const safety = await compileProject({
     root: projectRoot,
@@ -118,6 +121,16 @@ export async function generateInvokers(
       type: "content",
     });
   }
+  // The route map is always written: an application with no emittable
+  // controller still gets a map with no routes, so the client refuses it loudly
+  // against the live route table instead of reading a file the previous build
+  // left behind.
+  pending.push({
+    path: routeMapPath,
+    content: await formatGeneratedSource(projectRoot, routeMapModuleFileName, routeMap.source),
+    kind: (await Bun.file(routeMapPath).exists()) ? "UPDATE" : "CREATE",
+    type: "content",
+  });
   const result = await writePendingFiles(projectRoot, pending, options.dryRun);
-  return { ...result, declined: descriptors.declined };
+  return { ...result, declined: descriptors.declined, routeMapDeclined: routeMap.declined };
 }

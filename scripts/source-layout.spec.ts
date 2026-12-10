@@ -72,6 +72,11 @@ const packageLayouts: readonly PackageLayout[] = [
     ],
   },
   {
+    sourceRoot: "packages/client/src",
+    files: ["client.ts", "index.ts", "route-map.ts"],
+    directories: ["errors", "interfaces", "transports"],
+  },
+  {
     sourceRoot: "packages/common/src",
     files: ["index.ts", "version.ts"],
     directories: [

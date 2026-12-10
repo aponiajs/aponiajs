@@ -2,14 +2,8 @@ import { Body, Controller, Get, Inject, Post, UseGuards } from "@aponiajs/common
 import { AuthGuard, PermissionsGuard, Roles, RolesGuard } from "@aponiajs/auth";
 import { z } from "zod";
 import { UsersService } from "./users.service.ts";
+import { CreateUser } from "./users.schemas.ts";
 import type { AuditRecord, PublicUser } from "./users.types.ts";
-
-const CreateUser = z.object({
-  email: z.email(),
-  name: z.string().min(1),
-  password: z.string().min(8),
-  roles: z.array(z.string().min(1)).optional(),
-});
 
 /** The administrator surface: list users, create one, read the audit trail. */
 @Controller("users")
