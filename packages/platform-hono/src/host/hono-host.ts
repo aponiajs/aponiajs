@@ -7,6 +7,7 @@ import {
   readHeaders,
   readQuery,
   RouteContextMask,
+  sliceHost,
   statusCodeOf,
   stripRoutePrefix,
   type GatewayHooks,
@@ -379,7 +380,7 @@ class LazyHonoRouteContext {
   }
 
   get host(): string {
-    return (this.#url ??= new URL(this.request.url)).host;
+    return sliceHost(this.request.url);
   }
 
   get ip(): string | undefined {

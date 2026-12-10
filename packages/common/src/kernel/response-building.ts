@@ -84,18 +84,65 @@ export function buildResponse(
     return Response.json(value, statusInit);
   }
 
-  const headers = new Headers();
-  for (const [name, entry] of Object.entries(set.headers)) {
-    if (entry === undefined) {
-      continue;
+  // A declared header pays for headers, but not for a `Headers` object when
+  // every value is single: a plain record is a valid `HeadersInit`, and the
+  // record is keyed by the lowercased name so a second declaration that only
+  // differs by case replaces the first, exactly as `Headers.set` would. A
+  // multi-value entry (two `set-cookie` values) still needs `append`, so one
+  // anywhere in the settings takes the `Headers` path instead — the pre-scan
+  // below is one cheap pass over a record that usually holds one entry.
+  let hasArrayValue = false;
+  for (const name in set.headers) {
+    if (Object.hasOwn(set.headers, name) && Array.isArray(set.headers[name])) {
+      hasArrayValue = true;
+      break;
     }
-    if (Array.isArray(entry)) {
-      for (const item of entry) {
-        headers.append(name, String(item));
+  }
+
+  let headers: Headers | Record<string, string>;
+  let hasContentType = false;
+  if (hasArrayValue) {
+    const collected = new Headers();
+    for (const name in set.headers) {
+      if (!Object.hasOwn(set.headers, name)) {
+        continue;
       }
-      continue;
+      const entry = set.headers[name];
+      if (entry === undefined) {
+        continue;
+      }
+      if (Array.isArray(entry)) {
+        for (const item of entry) {
+          collected.append(name, String(item));
+        }
+        if (name.toLowerCase() === "content-type" && entry.length > 0) {
+          hasContentType = true;
+        }
+        continue;
+      }
+      if (name.toLowerCase() === "content-type") {
+        hasContentType = true;
+      }
+      collected.set(name, String(entry));
     }
-    headers.set(name, String(entry));
+    headers = collected;
+  } else {
+    const collected: Record<string, string> = {};
+    for (const name in set.headers) {
+      if (!Object.hasOwn(set.headers, name)) {
+        continue;
+      }
+      const entry = set.headers[name];
+      if (entry === undefined) {
+        continue;
+      }
+      const lowerName = name.toLowerCase();
+      if (lowerName === "content-type") {
+        hasContentType = true;
+      }
+      collected[lowerName] = String(entry);
+    }
+    headers = collected;
   }
 
   if (value === undefined || value === null) {
@@ -110,14 +157,22 @@ export function buildResponse(
   }
 
   if (typeof value === "string") {
-    if (!headers.has("content-type")) {
-      headers.set("content-type", "text/plain; charset=utf-8");
+    if (!hasContentType) {
+      if (headers instanceof Headers) {
+        headers.set("content-type", "text/plain; charset=utf-8");
+      } else {
+        headers["content-type"] = "text/plain; charset=utf-8";
+      }
     }
     return new Response(method === "HEAD" ? null : value, { status, headers });
   }
 
-  if (!headers.has("content-type")) {
-    headers.set("content-type", "application/json; charset=utf-8");
+  if (!hasContentType) {
+    if (headers instanceof Headers) {
+      headers.set("content-type", "application/json; charset=utf-8");
+    } else {
+      headers["content-type"] = "application/json; charset=utf-8";
+    }
   }
   const body = JSON.stringify(value);
   return new Response(method === "HEAD" ? null : body, { status, headers });
