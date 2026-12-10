@@ -166,6 +166,26 @@ test("CodeQL scans the TypeScript surface with pinned actions", async () => {
   expect(workflow).toMatch(/github\/codeql-action\/analyze@[0-9a-f]{40}/);
 });
 
+test("release.yml grants the reusable publish workflow its nested jobs' permissions", async () => {
+  const release = await Bun.file(".github/workflows/release.yml").text();
+  const publishJob = release.split("  publish:")[1] ?? "";
+  const permissions = publishJob.split("permissions:")[1]?.split("uses:")[0] ?? "";
+
+  // A reusable-workflow call is the permission ceiling for every nested job,
+  // so the caller must grant the union publish.yml's jobs request: the codeql
+  // gate needs actions: read and security-events: write, and the sbom job
+  // needs contents: write. GitHub validates this statically when the run
+  // starts, so a narrower grant fails the whole run before any job executes.
+  const publish = await Bun.file(".github/workflows/publish.yml").text();
+  expect(publish).toContain("security-events: write");
+  expect(publish).toContain("contents: write");
+
+  expect(permissions).toContain("contents: write");
+  expect(permissions).toContain("id-token: write");
+  expect(permissions).toContain("actions: read");
+  expect(permissions).toContain("security-events: write");
+});
+
 test("a tag-pinned CodeQL action is refused", () => {
   const tagPinned = "github/codeql-action/init@v4";
 
