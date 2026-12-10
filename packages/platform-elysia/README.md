@@ -472,7 +472,7 @@ mounted itself: a route a `registerRoutes` callback or a definition's own
 ## Downloads
 
 A handler that returns a file streams it with a detected content type, `accept-ranges`,
-and range support, but the response carries no name. `downloadFile` writes the one
+and range support, but the response carries no name. `file` writes the one
 header that names it and returns the value the platform already streams:
 
 ```ts
@@ -483,13 +483,13 @@ import {
   ResponseSettings,
   type ResponseSettingsState,
 } from "@aponiajs/common";
-import { downloadFile } from "@aponiajs/platform-elysia";
+import { file } from "@aponiajs/platform-elysia";
 
 @Controller("reports")
 export class ReportController {
   @Get(":id")
   read(@Param("id") id: string, @ResponseSettings() set: ResponseSettingsState) {
-    return downloadFile(set, `/srv/reports/${id}.csv`, `${id}.csv`);
+    return file(set, `/srv/reports/${id}.csv`, `${id}.csv`);
   }
 }
 ```

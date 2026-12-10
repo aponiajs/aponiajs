@@ -132,7 +132,7 @@ uWebSockets.js would own `listen` and the upgrade itself.
   `info.ip`, then the listener socket's `remoteAddress`, then `undefined`
   in-process. The address is the socket's, unnormalized: an IPv4 client on a
   dual-stack listener appears as `::ffff:127.0.0.1`.
-- `downloadFile(settings, path, filename, options)` sets the shared
+- `file(settings, path, filename, options)` sets the shared
   `content-disposition` value and returns the file response, streamed from an
   opened descriptor. A file that cannot be opened throws.
 - `staticAssets` serves directories with the shared path rule and headers.

@@ -1342,10 +1342,6 @@
           "kind": "value"
         },
         {
-          "name": "DownloadFileOptions",
-          "kind": "type"
-        },
-        {
           "name": "DtoConstructor",
           "kind": "type"
         },
@@ -1383,6 +1379,10 @@
         },
         {
           "name": "FactoryProvider",
+          "kind": "type"
+        },
+        {
+          "name": "FileOptions",
           "kind": "type"
         },
         {
@@ -5489,14 +5489,6 @@
           "kind": "value"
         },
         {
-          "name": "downloadFile",
-          "kind": "value"
-        },
-        {
-          "name": "DownloadFileOptions",
-          "kind": "type"
-        },
-        {
           "name": "ElysiaApplication",
           "kind": "type"
         },
@@ -5522,6 +5514,14 @@
         },
         {
           "name": "EtagOptions",
+          "kind": "type"
+        },
+        {
+          "name": "file",
+          "kind": "value"
+        },
+        {
+          "name": "FileOptions",
           "kind": "type"
         },
         {
@@ -5762,7 +5762,7 @@
           "kind": "value"
         },
         {
-          "name": "downloadFile",
+          "name": "file",
           "kind": "value"
         },
         {
@@ -5795,7 +5795,7 @@
           "kind": "value"
         },
         {
-          "name": "downloadFile",
+          "name": "file",
           "kind": "value"
         },
         {
@@ -5828,7 +5828,7 @@
           "kind": "value"
         },
         {
-          "name": "downloadFile",
+          "name": "file",
           "kind": "value"
         },
         {

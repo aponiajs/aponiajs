@@ -315,7 +315,6 @@ Snapshot contract version 1.
 - `DiscoveredProvider` (type)
 - `DiscoveryModule` (value)
 - `DiscoveryService` (value)
-- `DownloadFileOptions` (type)
 - `DtoConstructor` (type)
 - `DynamicModule` (type)
 - `DynamicModuleOptions` (type)
@@ -326,6 +325,7 @@ Snapshot contract version 1.
 - `ExecutionContext` (type)
 - `FORWARD_REF_SYMBOL` (value)
 - `FactoryProvider` (type)
+- `FileOptions` (type)
 - `ForbiddenException` (value)
 - `ForwardReference` (type)
 - `GatewayHandlerPlan` (type)
@@ -1420,7 +1420,6 @@ Snapshot contract version 1.
 - `CorsOptions` (type)
 - `DeclaredControllerDefinition` (type)
 - `DeclaredWebSocketGateway` (type)
-- `DownloadFileOptions` (type)
 - `ElysiaApplication` (type)
 - `ElysiaBridgePluginDefinition` (type)
 - `ElysiaBridgePluginModule` (type)
@@ -1428,6 +1427,7 @@ Snapshot contract version 1.
 - `ElysiaPlugin` (type)
 - `ElysiaResponseSettings` (type)
 - `EtagOptions` (type)
+- `FileOptions` (type)
 - `HandlerContext` (type)
 - `HostComponentInfo` (type)
 - `HttpError` (value)
@@ -1484,7 +1484,7 @@ Snapshot contract version 1.
 - `defineControllerRoutes` (value)
 - `definePlugin` (value)
 - `defineWebSocketGateway` (value)
-- `downloadFile` (value)
+- `file` (value)
 - `getApplicationDiagnostics` (value)
 - `getApplicationFromStore` (value)
 - `httpError` (value)
@@ -1502,7 +1502,7 @@ Snapshot contract version 1.
 - `H3AponiaApplication` (type)
 - `H3Application` (type)
 - `createH3Host` (value)
-- `downloadFile` (value)
+- `file` (value)
 - `toH3PlatformHandler` (value)
 
 ## `@aponiajs/platform-hono`
@@ -1512,7 +1512,7 @@ Snapshot contract version 1.
 - `HonoAponiaApplication` (type)
 - `HonoApplication` (type)
 - `createHonoHost` (value)
-- `downloadFile` (value)
+- `file` (value)
 - `toHonoPlatformHandler` (value)
 
 ## `@aponiajs/platform-node`
@@ -1525,7 +1525,7 @@ Snapshot contract version 1.
 - `WsLoader` (type)
 - `WsModule` (type)
 - `createNodeHost` (value)
-- `downloadFile` (value)
+- `file` (value)
 - `loadWs` (value)
 - `toNodeRequestListener` (value)
 

@@ -9,18 +9,18 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { unlink } from "node:fs/promises";
-import { AponiaFactory, downloadFile, type AponiaApplication } from "../index.ts";
+import { AponiaFactory, file, type AponiaApplication } from "../index.ts";
 
 /** A settings object shaped like the one the compiled invoker hands a handler. */
 function settings(): ResponseSettingsState {
   return { headers: {} };
 }
 
-describe("downloadFile", () => {
+describe("file", () => {
   test("names an attachment by default, with both name parameters", () => {
     const set = settings();
 
-    downloadFile(set, "/tmp/report.txt", "report.txt");
+    file(set, "/tmp/report.txt", "report.txt");
 
     expect(set.headers["content-disposition"]).toBe(
       "attachment; filename=\"report.txt\"; filename*=UTF-8''report.txt",
@@ -30,7 +30,7 @@ describe("downloadFile", () => {
   test("names a render when the caller asks for one", () => {
     const set = settings();
 
-    downloadFile(set, "/tmp/report.txt", "report.txt", { disposition: "inline" });
+    file(set, "/tmp/report.txt", "report.txt", { disposition: "inline" });
 
     expect(set.headers["content-disposition"]).toBe(
       "inline; filename=\"report.txt\"; filename*=UTF-8''report.txt",
@@ -40,7 +40,7 @@ describe("downloadFile", () => {
   test("encodes a name outside ASCII and keeps the value inside the ASCII range", () => {
     const set = settings();
 
-    downloadFile(set, "/tmp/report.csv", "Ω 2026.csv");
+    file(set, "/tmp/report.csv", "Ω 2026.csv");
 
     const value = String(set.headers["content-disposition"]);
     expect(value).toBe("attachment; filename=\"_ 2026.csv\"; filename*=UTF-8''%CE%A9%202026.csv");
@@ -54,7 +54,7 @@ describe("downloadFile", () => {
   test("escapes a quote in the fallback and encodes it in the extended value", () => {
     const set = settings();
 
-    downloadFile(set, "/tmp/report.txt", 're"port.txt');
+    file(set, "/tmp/report.txt", 're"port.txt');
 
     expect(set.headers["content-disposition"]).toBe(
       'attachment; filename="re\\"port.txt"; filename*=UTF-8\'\'re%22port.txt',
@@ -64,7 +64,7 @@ describe("downloadFile", () => {
   test("encodes the three characters an extended value cannot carry", () => {
     const set = settings();
 
-    downloadFile(set, "/tmp/report.txt", "a*b'c%d.txt");
+    file(set, "/tmp/report.txt", "a*b'c%d.txt");
 
     // `'` separates the charset from the value and `%` starts an escape inside an
     // extended value, which is why neither is an attr-char and why the constant
@@ -77,7 +77,7 @@ describe("downloadFile", () => {
   test("keeps a control character out of the quoted fallback", () => {
     const set = settings();
 
-    downloadFile(set, "/tmp/report.txt", "re\u0001port\u007f.txt");
+    file(set, "/tmp/report.txt", "re\u0001port\u007f.txt");
 
     const value = String(set.headers["content-disposition"]);
     // A control character is legal in the extended value's percent-encoding and
@@ -98,7 +98,7 @@ describe("downloadFile", () => {
       let thrown: unknown;
 
       try {
-        downloadFile(set, "/tmp/report.csv", filename);
+        file(set, "/tmp/report.csv", filename);
       } catch (error) {
         thrown = error;
       }
@@ -117,7 +117,7 @@ const downloadPath = join(tmpdir(), `aponia-download-${process.pid}.txt`);
 class DownloadController {
   @Get()
   read(@ResponseSettings() set: ResponseSettingsState) {
-    return downloadFile(set, downloadPath, "Ω 2026.txt");
+    return file(set, downloadPath, "Ω 2026.txt");
   }
 
   @Get("raw")

@@ -23,7 +23,7 @@ function assertNameable(filename: string): void {
     const refusal = refusedFilenameCharacters.get(character);
     if (refusal !== undefined) {
       throw new TypeError(
-        `downloadFile refuses a filename carrying ${refusal}: the header value names a download, so it may not locate one and may not carry a line break.`,
+        `file refuses a filename carrying ${refusal}: the header value names a download, so it may not locate one and may not carry a line break.`,
       );
     }
   }

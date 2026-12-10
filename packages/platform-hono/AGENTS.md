@@ -14,7 +14,7 @@ and imports the shared request contract from `@aponiajs/platform-core`.
 | -------------- | ------------------------------------------------------------- |
 | `application/` | `AponiaFactory`, the managed application type, the middleware |
 | `host/`        | `createHonoHost` and the request info one Hono context states |
-| `routing/`     | `downloadFile`, the shared disposition header over `Bun.file` |
+| `routing/`     | `file`, the shared disposition header over `Bun.file`         |
 
 `src/index.ts` is the only public barrel.
 

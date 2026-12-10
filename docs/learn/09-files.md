@@ -37,17 +37,17 @@ The route returns `200` and `{ "name": "notes.txt", "size": 5 }`. A bare `t.File
 
 ## Download
 
-To serve an existing report, add the following imports and `download` method to `FilesController`. The `downloadFile` helper sets an encoded `content-disposition` header and gives Elysia the file to stream. Use an existing local CSV at the path you pass to the helper.
+To serve an existing report, add the following imports and `download` method to `FilesController`. The `file` helper sets an encoded `content-disposition` header and gives Elysia the file to stream. Use an existing local CSV at the path you pass to the helper.
 
 ```ts
 import { Get, ResponseSettings, type ResponseSettingsState } from "@aponiajs/common";
-import { downloadFile } from "@aponiajs/platform-elysia";
+import { file } from "@aponiajs/platform-elysia";
 ```
 
 ```ts
 @Get("download")
 download(@ResponseSettings() set: ResponseSettingsState) {
-  return downloadFile(set, "/srv/reports/2026.csv", "2026.csv");
+  return file(set, "/srv/reports/2026.csv", "2026.csv");
 }
 ```
 

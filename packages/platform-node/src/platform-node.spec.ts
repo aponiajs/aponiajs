@@ -20,7 +20,7 @@ import {
   type ResponseSettingsState,
   type RouteContext,
 } from "@aponiajs/common";
-import { AponiaFactory, createNodeHost, downloadFile } from "./index.ts";
+import { AponiaFactory, createNodeHost, file } from "./index.ts";
 
 @Controller("greetings")
 class GreetingController {
@@ -67,7 +67,7 @@ class GreetingController {
 
   @Get("file")
   file(@ResponseSettings() settings: ResponseSettingsState): Response {
-    return downloadFile(settings, join(import.meta.dir, "index.ts"), "index.ts");
+    return file(settings, join(import.meta.dir, "index.ts"), "index.ts");
   }
 }
 

@@ -1,6 +1,6 @@
 import type { ResponseSettingsState } from "@aponiajs/common";
-import { contentDisposition, type DownloadFileOptions } from "@aponiajs/common";
-import { file, type ElysiaFile } from "elysia";
+import { contentDisposition, type FileOptions } from "@aponiajs/common";
+import { file as elysiaFile, type ElysiaFile } from "elysia";
 
 /**
  * Names a download and returns the file the platform streams.
@@ -8,7 +8,7 @@ import { file, type ElysiaFile } from "elysia";
  * A handler already streams a file it returns — with a detected content type,
  * `accept-ranges`, and range support — but it cannot name one. This writes the
  * single header that names it into the settings the handler was handed, and
- * returns `file(path)` unchanged, so the response stays Elysia's.
+ * returns Elysia's file for that path unchanged, so the response stays Elysia's.
  *
  * @param settings - the `@ResponseSettings()` object the compiled invoker passes.
  * @param path - the file to stream, as `Bun.file` and Elysia's `file` read it.
@@ -20,19 +20,19 @@ import { file, type ElysiaFile } from "elysia";
  * @example
  * ```ts
  * download(@ResponseSettings() settings: ResponseSettingsState) {
- *   return downloadFile(settings, "./report.pdf", "report.pdf");
+ *   return file(settings, "./report.pdf", "report.pdf");
  * }
  * ```
  */
-export function downloadFile(
+export function file(
   settings: ResponseSettingsState,
   path: string,
   filename: string,
-  options?: DownloadFileOptions,
+  options?: FileOptions,
 ): ElysiaFile {
   settings.headers["content-disposition"] = contentDisposition(
     options?.disposition ?? "attachment",
     filename,
   );
-  return file(path);
+  return elysiaFile(path);
 }

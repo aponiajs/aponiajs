@@ -2408,7 +2408,7 @@
     },
     {
       "from": "packages/platform-elysia/src/routing/download-file.types.ts",
-      "to": "packages/platform-elysia/src/interfaces/download-file.interface.ts",
+      "to": "packages/platform-elysia/src/interfaces/file.interface.ts",
       "category": "source"
     },
     {
@@ -2473,7 +2473,7 @@
     },
     {
       "from": "packages/platform-elysia/tests-vp/download-file.conformance.ts",
-      "to": "packages/platform-elysia/test/download-file.conformance.ts",
+      "to": "packages/platform-elysia/test/file.conformance.ts",
       "category": "conformance"
     },
     {
@@ -2663,7 +2663,7 @@
     },
     {
       "from": "packages/platform-elysia/tests/download-file.test.ts",
-      "to": "packages/platform-elysia/src/routing/download-file.spec.ts",
+      "to": "packages/platform-elysia/src/routing/file.spec.ts",
       "category": "test"
     },
     {
@@ -2998,7 +2998,7 @@
     },
     {
       "from": "packages/platform-h3/tests/download-file.test.ts",
-      "to": "packages/platform-h3/src/routing/download-file.spec.ts",
+      "to": "packages/platform-h3/src/routing/file.spec.ts",
       "category": "test"
     },
     {
@@ -3043,7 +3043,7 @@
     },
     {
       "from": "packages/platform-hono/tests/download-file.test.ts",
-      "to": "packages/platform-hono/src/routing/download-file.spec.ts",
+      "to": "packages/platform-hono/src/routing/file.spec.ts",
       "category": "test"
     },
     {

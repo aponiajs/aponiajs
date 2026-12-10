@@ -7,7 +7,7 @@
 - `AponiaFactory`: `create` boots the graph and returns the managed application; `createNative` returns the Node application.
 - `toNodeRequestListener(application)`: a Node request listener that answers the routes Aponia owns and answers `404` for the rest.
 - `createNodeHost()`: the runtime binding the platform factory runs on.
-- `downloadFile(settings, path, filename, options)`: a streamed download response with the shared disposition header.
+- `file(settings, path, filename, options)`: a streamed download response with the shared disposition header.
 
 ## Behavior a consumer can rely on
 

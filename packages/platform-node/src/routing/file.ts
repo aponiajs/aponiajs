@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 import type { ResponseSettingsState } from "@aponiajs/common";
-import { contentDisposition, type DownloadFileOptions } from "@aponiajs/common";
+import { contentDisposition, type FileOptions } from "@aponiajs/common";
 import { fileReadStream } from "../host/static-assets.ts";
 import { mimeTypeForPath } from "./mime-types.ts";
 
@@ -23,15 +23,15 @@ import { mimeTypeForPath } from "./mime-types.ts";
  * @example
  * ```ts
  * download(@ResponseSettings() settings: ResponseSettingsState) {
- *   return downloadFile(settings, "./report.pdf", "report.pdf");
+ *   return file(settings, "./report.pdf", "report.pdf");
  * }
  * ```
  */
-export function downloadFile(
+export function file(
   settings: ResponseSettingsState,
   path: string,
   filename: string,
-  options?: DownloadFileOptions,
+  options?: FileOptions,
 ): Response {
   settings.headers["content-disposition"] = contentDisposition(
     options?.disposition ?? "attachment",

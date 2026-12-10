@@ -6,7 +6,7 @@ import {
   type ResponseSettingsState,
 } from "@aponiajs/common";
 import type { ElysiaFile } from "elysia";
-import { AponiaFactory, downloadFile, type DownloadFileOptions } from "../src/index.ts";
+import { AponiaFactory, file, type FileOptions } from "../src/index.ts";
 
 type VitePlusTest = typeof import("vite-plus/test");
 
@@ -16,11 +16,11 @@ declare const expect: VitePlusTest["expect"];
 // The settled contract, pinned: the helper writes the settings it is handed and
 // returns the file the platform streams. A signature that grew a parameter or
 // started returning a Response fails `bun run check` here.
-const settled = downloadFile satisfies (
+const settled = file satisfies (
   settings: ResponseSettingsState,
   path: string,
   filename: string,
-  options?: DownloadFileOptions,
+  options?: FileOptions,
 ) => ElysiaFile;
 
 @Controller("conformance")
@@ -29,7 +29,7 @@ class ConformanceController {
   read(@ResponseSettings() set: ResponseSettingsState) {
     // The lane never reads the body, so the path only has to be one that exists
     // wherever the two lanes run from: the repository root.
-    return downloadFile(set, "package.json", "conformance.txt");
+    return file(set, "package.json", "conformance.txt");
   }
 }
 

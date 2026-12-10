@@ -61,13 +61,13 @@ Run `bun run example:files` to try the [upload example](../../examples/files/REA
 
 ## Downloads
 
-On Elysia, returning a `File`, `Bun.file(...)`, or Elysia `file(...)` streams a file with a detected media type and range support. To send a save name, use `downloadFile()`. It sets `Content-Disposition` and hands the file back to the platform. This matters for non-ASCII names because placing a code point above `U+00FF` directly in the header can cause `application.handle()` to reject with `TypeError` before it produces a response.
+On Elysia, returning a `File`, `Bun.file(...)`, or Elysia `file(...)` streams a file with a detected media type and range support. To send a save name, use `file()`. It sets `Content-Disposition` and hands the file back to the platform. This matters for non-ASCII names because placing a code point above `U+00FF` directly in the header can cause `application.handle()` to reject with `TypeError` before it produces a response.
 
 This controller responds to `GET /reports/measurements` with a CSV attachment named `measurements.csv`. Save the controller as `src/report.controller.ts` and the CSV as `data/measurements.csv`. The server resolves the path from the controller file so the response works from any working directory.
 
 ```ts
 import { Controller, Get, ResponseSettings, type ResponseSettingsState } from "@aponiajs/common";
-import { downloadFile } from "@aponiajs/platform-elysia";
+import { file } from "@aponiajs/platform-elysia";
 import { resolve } from "node:path";
 
 const reportPath = resolve(import.meta.dir, "../data/measurements.csv");
@@ -76,7 +76,7 @@ const reportPath = resolve(import.meta.dir, "../data/measurements.csv");
 export class ReportController {
   @Get("measurements")
   read(@ResponseSettings() set: ResponseSettingsState) {
-    return downloadFile(set, reportPath, "measurements.csv");
+    return file(set, reportPath, "measurements.csv");
   }
 }
 ```

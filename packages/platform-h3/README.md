@@ -68,7 +68,7 @@ own routes.
 - The `versioning` option's header and media-type negotiation and the health
   probes are shared with the other platforms. Inspection is the Elysia
   platform's and is not provided here.
-- `downloadFile(settings, path, filename, options)` sets the shared
+- `file(settings, path, filename, options)` sets the shared
   `content-disposition` value and returns the file response.
 - `staticAssets` serves directories with the shared path rule and headers.
 - `cors`, `securityHeaders`, `etag`, and `compression` apply at the request

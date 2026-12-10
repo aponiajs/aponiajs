@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { downloadFile } from "./download-file.ts";
+import { file } from "./file.ts";
 
 describe("download file", () => {
   test("sets the disposition and the content type and streams the file", async () => {
@@ -11,7 +11,7 @@ describe("download file", () => {
       const path = join(directory, "report.json");
       await writeFile(path, '{"ok":true}');
       const settings = { status: undefined, headers: {} as Record<string, string> };
-      const response = downloadFile(settings, path, "report.json");
+      const response = file(settings, path, "report.json");
       expect(settings.headers["content-disposition"]).toContain(
         'attachment; filename="report.json"',
       );
@@ -26,7 +26,7 @@ describe("download file", () => {
     const settings = { status: undefined, headers: {} as Record<string, string> };
     // The file is never opened: the disposition is set before the open.
     expect(() =>
-      downloadFile(settings, join(tmpdir(), "no-such-file.bin"), "my report.pdf", {
+      file(settings, join(tmpdir(), "no-such-file.bin"), "my report.pdf", {
         disposition: "inline",
       }),
     ).toThrow(/Cannot open the download file/);
@@ -36,7 +36,7 @@ describe("download file", () => {
   test("throws when the file cannot be opened", () => {
     const settings = { status: undefined, headers: {} as Record<string, string> };
     expect(() =>
-      downloadFile(settings, join(tmpdir(), "aponia-node-no-such-file.bin"), "missing.bin"),
+      file(settings, join(tmpdir(), "aponia-node-no-such-file.bin"), "missing.bin"),
     ).toThrow(/Cannot open the download file/);
   });
 });

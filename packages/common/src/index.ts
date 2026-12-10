@@ -568,7 +568,7 @@ export { joinPaths } from "./routing/route-path.ts";
 export type { RoutePlan } from "./interfaces/route-plan.interface.ts";
 export { normalizeRoutePrefix, stripRoutePrefix } from "./routing/route-prefix.ts";
 export { contentDisposition } from "./routing/content-disposition.ts";
-export type { DownloadFileOptions } from "./interfaces/content-disposition.interface.ts";
+export type { FileOptions } from "./interfaces/content-disposition.interface.ts";
 export {
   answerStaticAsset,
   normalizeStaticAssets,

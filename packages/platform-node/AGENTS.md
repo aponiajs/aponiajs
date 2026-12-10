@@ -15,7 +15,7 @@ request contract from `@aponiajs/platform-core`.
 | -------------- | ----------------------------------------------------------------------------------- |
 | `application/` | `AponiaFactory`, the managed application type, `toNodeRequestListener`              |
 | `host/`        | `createNodeHost`, the Node listener, the route matcher, request/response conversion |
-| `routing/`     | `downloadFile`, the MIME table, the shared disposition header over a file stream    |
+| `routing/`     | `file`, the MIME table, the shared disposition header over a file stream            |
 
 `src/index.ts` is the only public barrel.
 

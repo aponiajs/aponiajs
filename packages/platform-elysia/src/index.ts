@@ -64,10 +64,10 @@ export type {
   RouteHandler,
   RoutePlan,
 } from "@aponiajs/common";
-export { downloadFile } from "./routing/download-file.ts";
+export { file } from "./routing/file.ts";
 export { sse } from "elysia";
 export type { SSEPayload as SseEvent } from "elysia";
-export type { DownloadFileOptions } from "./interfaces/download-file.interface.ts";
+export type { FileOptions } from "./interfaces/file.interface.ts";
 export { defineControllerRoutes } from "./controllers/controller-definition.ts";
 export {
   CONTROLLER_KIND,

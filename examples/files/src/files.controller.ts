@@ -6,7 +6,7 @@ import {
   ResponseSettings,
   type ResponseSettingsState,
 } from "@aponiajs/common";
-import { downloadFile } from "@aponiajs/platform-elysia";
+import { file } from "@aponiajs/platform-elysia";
 import { t } from "elysia";
 import { resolve } from "node:path";
 
@@ -53,11 +53,11 @@ export class FilesController {
 
   @Get("download")
   download(@ResponseSettings() set: ResponseSettingsState) {
-    return downloadFile(set, reportPath, "measurements.csv");
+    return file(set, reportPath, "measurements.csv");
   }
 
   @Get("download/named")
   render(@ResponseSettings() set: ResponseSettingsState) {
-    return downloadFile(set, reportPath, "Ω 2026.csv", { disposition: "inline" });
+    return file(set, reportPath, "Ω 2026.csv", { disposition: "inline" });
   }
 }
