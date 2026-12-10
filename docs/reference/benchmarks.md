@@ -275,18 +275,19 @@ They are decided by the interleaved comparison above, which holds the
 machine constant, and that comparison is itself [open] for the same
 noise reason. Both need a pinned-machine re-run.
 
-## Benchmark gate in CI
+## Benchmark gate (local only)
 
-`.github/workflows/ci.yml` has a `benchmark` job that runs
-`bun run scripts/benchmark-gate.ts` on every push and pull request. The
-gate runs the ten cases in three rounds, takes the per-case median,
-parses the baseline from the `## Baseline` table in this page — never a
-second list — and fails when any case measures slower than baseline by
-more than 10%. The comparison is the pure `compareBenchmarkResults` in
-`scripts/benchmark.ts`, covered by `scripts/benchmark.spec.ts` with
-pass, fail, boundary, missing-case, and unknown-case tests; the gate
-script itself is covered by `scripts/benchmark-gate.spec.ts`, including
-a pass and a fail through the real entry point.
+The benchmark gate is local-only tooling: it does not run in CI. Run it
+by hand with `bun run scripts/benchmark-gate.ts` on the machine the
+baseline was recorded on. The gate runs the ten cases in three rounds,
+takes the per-case median, parses the baseline from the `## Baseline`
+table in this page — never a second list — and fails when any case
+measures slower than baseline by more than 10%. The comparison is the
+pure `compareBenchmarkResults` in `scripts/benchmark.ts`, covered by
+`scripts/benchmark.spec.ts` with pass, fail, boundary, missing-case, and
+unknown-case tests; the gate script itself is covered by
+`scripts/benchmark-gate.spec.ts`, including a pass and a fail through the
+real entry point.
 
 The gate is proven to fail a slowed build: `scripts/benchmark-gate.spec.ts`
 covers a fail through the real entry point, with a tiny real run against
@@ -301,32 +302,29 @@ observed by hand and are reported as observations, not as encoded proofs:
   the run and is not in the repository.
 
 One caveat, stated in the gate's own documentation: the baseline was
-recorded on the maintainer's workstation, not on the CI runner class,
-and this machine measures several cases far above the baseline. A gate
-that compares across machines can pass vacuously on a fast machine and
-fail spuriously on a slow one. The median-of-three-rounds dampens
-single-round noise but does not fix the cross-machine comparison; the
-baseline must be re-recorded on the CI runner class before the gate's
-verdict is treated as a release signal. The procedure for that is the
+recorded on the maintainer's workstation, not on the machine running
+the gate, and this machine measures several cases far above the
+baseline. A gate that compares across machines can pass vacuously on a
+fast machine and fail spuriously on a slow one. The median-of-three-rounds
+dampens single-round noise but does not fix the cross-machine comparison;
+re-record the baseline on the machine you run the gate on before treating
+its verdict as a regression signal. The procedure for that is the
 next section.
 
-## Re-recording the baseline on the CI runner class
+## Re-recording the baseline
 
-The gate's verdict is a release signal only when the baseline it reads
-was recorded on the same runner class the gate runs on. The `## Baseline`
+The gate's verdict is a regression signal only when the baseline it reads
+was recorded on the same machine the gate runs on. The `## Baseline`
 section header names the runner class, the machine, the date, and the
 Bun version of its recording; read that header before trusting a gate
-result. A header that names a workstation, or a runner class other than
-the one in `.github/workflows/ci.yml` (`runs-on: ubuntu-latest`), means
-the gate is comparing across machines and its verdict is advisory only.
+result. A header that names a different machine means the gate is
+comparing across machines and its verdict is advisory only.
 
-Re-record when the runner class changes, when the Bun version pinned in
-CI changes, or after a change that is expected to move the numbers (a
-kernel rewrite, a new pipeline mode). The recording must run on a
-machine of the runner class — a GitHub-hosted `ubuntu-latest` runner, or
-a local machine that matches it — not on a developer workstation, and
-not on this shared-CPU cell, whose throughput varies several-fold
-between runs.
+Re-record when the machine changes, when the Bun version changes, or
+after a change that is expected to move the numbers (a kernel rewrite,
+a new pipeline mode). The recording must run on the machine the gate
+will run on — not on a developer workstation, and not on this
+shared-CPU cell, whose throughput varies several-fold between runs.
 
 ```bash
 bun run scripts/record-baseline.ts --runner-class ubuntu-latest --write

@@ -76,39 +76,27 @@ describe("workspace package list", () => {
     expect(ordered[0]).toBe("01-common");
   });
 
-  test("workflow mkdir and pack lists equal the publishable set", async () => {
-    const publishable = await listPublishablePackages(root);
-    const directories = publishable.map((workspacePackage) => workspacePackage.directory).sort();
-    const artifactNames = Object.values(publishArtifactDirectories).sort();
-
-    for (const workflow of ["publish.yml", "canary.yml"]) {
+  test("publish and canary workflows pack through the single pack script", async () => {
+    // The workflows used to carry their own mkdir and pack lists, which
+    // drifted from the workspace. They now delegate to `scripts/pack.ts`,
+    // which reads the same package list the dry-run pack and the packaging
+    // checks read; the coverage that every publishable package is packed
+    // into its artifact directory is asserted in
+    // `scripts/release-dry-run.spec.ts`, against the real workspace.
+    for (const [workflow, artifact] of [
+      ["publish.yml", "release-artifacts"],
+      ["canary.yml", "canary-artifacts"],
+    ] as const) {
       const text = await Bun.file(join(root, ".github/workflows", workflow)).text();
-      const artifact = workflow === "publish.yml" ? "release-artifacts" : "canary-artifacts";
-
-      const mkdir = new RegExp(`mkdir -p ${artifact}/\\{([^}]+)\\}`).exec(text);
-      if (mkdir === null) {
-        throw new Error(`${workflow} must create one folder per artifact`);
-      }
-      expect(mkdir[1].split(",").sort()).toEqual(artifactNames);
-
-      const packed = [
-        ...text.matchAll(
-          /bun pm pack --cwd packages\/([a-z0-9-]+) --destination "\$GITHUB_WORKSPACE\/[^"]+\/([^"]+)"/g,
-        ),
-      ];
-      expect(packed.map((match) => match[1]).sort()).toEqual(directories);
-      for (const match of packed) {
-        const directory = match[1] as string;
-        const artifactDirectory = match[2] as string;
-        const expected = publishArtifactDirectory(directory);
-        if (expected === undefined) {
-          throw new Error(`${workflow} has no artifact directory for ${directory}`);
-        }
-        expect(
-          artifactDirectory,
-          `${workflow} packs ${directory} into its artifact directory`,
-        ).toBe(expected);
-      }
+      expect(text, `${workflow} must pack through scripts/pack.ts`).toContain(
+        `bun run scripts/pack.ts --destination ${artifact}`,
+      );
+      expect(text, `${workflow} must not carry its own pack list`).not.toContain(
+        "bun pm pack --cwd",
+      );
+      expect(text, `${workflow} must not carry its own mkdir list`).not.toContain(
+        `mkdir -p ${artifact}/`,
+      );
     }
   });
 

@@ -73,13 +73,34 @@ test("every publishable workspace is covered by release, canary, version, and do
   const directories = packages.map((workspacePackage) => workspacePackage.directory);
   const names = packages.map((workspacePackage) => workspacePackage.name).sort();
 
-  for (const workflowPath of [".github/workflows/publish.yml", ".github/workflows/canary.yml"]) {
+  // The publish and canary workflows pack through the single pack script
+  // instead of carrying their own mkdir and pack lists: `scripts/pack.ts`
+  // reads the same package list the dry-run pack and the packaging checks
+  // read, so a new package reaches npm without editing a workflow. The
+  // coverage that every publishable package is packed into its artifact
+  // directory is asserted in `scripts/release-dry-run.spec.ts`, against
+  // the real workspace.
+  for (const [workflowPath, artifact] of [
+    [".github/workflows/publish.yml", "release-artifacts"],
+    [".github/workflows/canary.yml", "canary-artifacts"],
+  ] as const) {
     const workflow = await Bun.file(workflowPath).text();
-    const packed = [...workflow.matchAll(/bun pm pack --cwd packages\/([a-z0-9-]+)/g)]
-      .map((match) => match[1] as string)
-      .sort();
-    expect(packed, `${workflowPath} must pack every publishable workspace`).toEqual(directories);
+    expect(workflow, `${workflowPath} must pack through scripts/pack.ts`).toContain(
+      `bun run scripts/pack.ts --destination ${artifact}`,
+    );
+    expect(workflow, `${workflowPath} must not carry its own pack list`).not.toContain(
+      "bun pm pack --cwd",
+    );
+    expect(workflow, `${workflowPath} must not carry its own mkdir list`).not.toContain(
+      `mkdir -p ${artifact}/`,
+    );
   }
+
+  const publishWorkflow = await Bun.file(".github/workflows/publish.yml").text();
+  expect(
+    publishWorkflow,
+    "publish.yml must point alias tags at every package via scripts/pack.ts",
+  ).toContain("for package in $(bun run scripts/pack.ts --print-names)");
 
   const versionedDirectories = versionedPackageFiles
     .filter((file) => file.startsWith("packages/"))
@@ -96,19 +117,6 @@ test("every publishable workspace is covered by release, canary, version, and do
   expect(lockDirectories, "versionedWorkspacePaths must cover every publishable workspace").toEqual(
     [...directories, "aponiajs"].sort(),
   );
-
-  const publishWorkflow = await Bun.file(".github/workflows/publish.yml").text();
-  const aliasLine = publishWorkflow.split("\n").find((line) => line.includes("for package in "));
-  if (aliasLine === undefined) {
-    throw new Error("publish.yml must point alias tags at every package.");
-  }
-  const aliasNames = aliasLine
-    .replace(/^.*for package in /, "")
-    .replace(/; do\s*$/, "")
-    .trim()
-    .split(/\s+/)
-    .sort();
-  expect(aliasNames, "publish.yml alias tags must cover every publishable package").toEqual(names);
 
   const packageDocs = await Bun.file("docs/reference/packages.md").text();
   const documented = [...packageDocs.matchAll(/^\|\s*\[?`(@aponiajs\/[^`]+|create-aponia)`/gm)]
@@ -129,7 +137,6 @@ test("CI isolates failures while preserving one required verify gate", async () 
     "conformance",
     "integration",
     "packaging",
-    "benchmark",
     "security",
   ] as const;
 
