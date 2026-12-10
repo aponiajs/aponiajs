@@ -1,4 +1,4 @@
-import { AponiaFactory } from "@aponiajs/platform-elysia";
+import { AponiaFactory } from "@aponiajs/platform-h3";
 import { toNitroHandler } from "@aponiajs/nitro";
 import { AppModule } from "./app.module.ts";
 
