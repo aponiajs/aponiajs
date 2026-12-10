@@ -85,10 +85,12 @@ export const libraryCatalog: readonly LibraryCatalogEntry[] = Object.freeze([
     "metrics",
     "observability",
   ]),
-  entry("@aponiajs/terminus", "module", "Health checks and indicators for liveness and readiness.", [
-    "health",
-    "observability",
-  ]),
+  entry(
+    "@aponiajs/terminus",
+    "module",
+    "Health checks and indicators for liveness and readiness.",
+    ["health", "observability"],
+  ),
   entry(
     "@aponiajs/opentelemetry",
     "plugin",
@@ -107,10 +109,12 @@ export const libraryCatalog: readonly LibraryCatalogEntry[] = Object.freeze([
     "queue",
     "jobs",
   ]),
-  entry("@aponiajs/database", "module", "Drizzle database boundary with transactions and migrations.", [
-    "database",
-    "drizzle",
-  ]),
+  entry(
+    "@aponiajs/database",
+    "module",
+    "Drizzle database boundary with transactions and migrations.",
+    ["database", "drizzle"],
+  ),
   entry("@aponiajs/config", "module", "Validated configuration with .env loading and namespaces.", [
     "config",
     "env",
@@ -141,10 +145,7 @@ export const libraryCatalog: readonly LibraryCatalogEntry[] = Object.freeze([
     "Idempotency-Key deduplication with conflict guard and replay.",
     ["idempotency", "http"],
   ),
-  entry("@aponiajs/redis", "module", "Redis client and distributed stores.", [
-    "redis",
-    "cache",
-  ]),
+  entry("@aponiajs/redis", "module", "Redis client and distributed stores.", ["redis", "cache"]),
   entry("@aponiajs/lifetimes", "module", "Scoped lifetimes, borrow views, and typestate.", [
     "lifetimes",
     "scope",

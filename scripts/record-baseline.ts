@@ -54,9 +54,7 @@ export interface RecordBaselineOptions {
     readonly warmup: number;
   }) => Promise<readonly BenchmarkResult[]>;
   /** The cold-start measurement, injectable so the entry is testable without spawning. */
-  readonly measure?: (options: {
-    readonly rounds: number;
-  }) => Promise<ColdStartMeasurement>;
+  readonly measure?: (options: { readonly rounds: number }) => Promise<ColdStartMeasurement>;
   /** The recording date (`YYYY-MM-DD`); today by default, injectable for tests. */
   readonly date?: string;
   /** The machine the run was recorded on; described from this machine by default. */
@@ -127,11 +125,7 @@ export function renderBaselineSection(
  * A document without the section fails loudly: a re-record that silently
  * appended a second baseline would leave the gate reading the old one.
  */
-export function replaceSection(
-  markdown: string,
-  heading: string,
-  replacement: string,
-): string {
+export function replaceSection(markdown: string, heading: string, replacement: string): string {
   const lines = markdown.split("\n");
   const start = lines.findIndex((line) => line.trim() === `## ${heading}`);
   if (start === -1) {
@@ -196,9 +190,7 @@ export function appendColdStartRecording(markdown: string, recording: string): s
   while (section.length > 0 && section[section.length - 1]?.trim() === "") {
     section.pop();
   }
-  return [...lines.slice(0, start), ...section, "", recording, "", ...lines.slice(end)].join(
-    "\n",
-  );
+  return [...lines.slice(0, start), ...section, "", recording, "", ...lines.slice(end)].join("\n");
 }
 
 export function parseRecordBaselineArguments(argv: readonly string[]): RecordBaselineEntryOptions {
@@ -274,7 +266,9 @@ export async function recordBaseline(
   const runnerClass = options.runnerClass;
   const write = options.write ?? false;
   if (write && (runnerClass === undefined || runnerClass.trim() === "")) {
-    throw new Error("--write requires --runner-class: a recording must name the runner class it was recorded on.");
+    throw new Error(
+      "--write requires --runner-class: a recording must name the runner class it was recorded on.",
+    );
   }
   const run = options.run ?? runBenchmark;
   const measure = options.measure ?? measureColdStart;
@@ -325,7 +319,11 @@ export async function recordBaseline(
   if (write) {
     await Bun.write(baselinePath, updated);
   }
-  return Object.freeze({ markdown: updated, wrote: write, runnerClass: runnerClass ?? "not stated" });
+  return Object.freeze({
+    markdown: updated,
+    wrote: write,
+    runnerClass: runnerClass ?? "not stated",
+  });
 }
 
 /**

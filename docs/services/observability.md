@@ -8,12 +8,12 @@ alerting rules; those belong to the deployment.
 
 ## The defaults
 
-| Surface | Default | What it serves |
-| ------- | ------- | -------------- |
-| OpenAPI document | On, unless `NODE_ENV` is `"production"` | `GET /openapi` (HTML index) and `GET /openapi/json` (the document) |
-| Prometheus metrics | On, when `MetricsModule` is imported | `GET /metrics` (Prometheus text) |
-| OpenTelemetry tracing | On, when `OpenTelemetryModule` is imported | One server span per HTTP request, through the OpenTelemetry API |
-| Health probes | Off, until `health: true` is passed to `AponiaFactory.create` | `GET /health/live` and `GET /health/ready` |
+| Surface               | Default                                                       | What it serves                                                     |
+| --------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------ |
+| OpenAPI document      | On, unless `NODE_ENV` is `"production"`                       | `GET /openapi` (HTML index) and `GET /openapi/json` (the document) |
+| Prometheus metrics    | On, when `MetricsModule` is imported                          | `GET /metrics` (Prometheus text)                                   |
+| OpenTelemetry tracing | On, when `OpenTelemetryModule` is imported                    | One server span per HTTP request, through the OpenTelemetry API    |
+| Health probes         | Off, until `health: true` is passed to `AponiaFactory.create` | `GET /health/live` and `GET /health/ready`                         |
 
 The defaults are wired in `examples/basic`, so a new application starts with
 all four surfaces on. [Basic example](../../examples/basic/src/app.module.ts)

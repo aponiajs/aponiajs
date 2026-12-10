@@ -46,7 +46,10 @@ describe("DiscoveryModule registration contract", () => {
     expect(discovery?.exports).toContain(DiscoveryService);
 
     const [feature] = compiled.imports.filter(
-      (entry) => typeof entry !== "function" && "moduleClass" in entry && entry.moduleClass === FeatureModule,
+      (entry) =>
+        typeof entry !== "function" &&
+        "moduleClass" in entry &&
+        entry.moduleClass === FeatureModule,
     );
     expect(feature).toBeDefined();
   });

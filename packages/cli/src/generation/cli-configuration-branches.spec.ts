@@ -167,8 +167,6 @@ describe("the upgrade generator", () => {
       "CacheModule.forRoot",
     );
     expect(await Bun.file(join(root, "package.json")).text()).toContain("version:patch");
-    expect(generateSchematic({ ...options, to: "3" })).rejects.toThrow(
-      'Option "--to" must be "2"',
-    );
+    expect(generateSchematic({ ...options, to: "3" })).rejects.toThrow('Option "--to" must be "2"');
   });
 });

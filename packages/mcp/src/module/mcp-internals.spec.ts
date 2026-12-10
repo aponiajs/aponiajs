@@ -272,9 +272,7 @@ describe("@aponiajs/mcp internals", () => {
   });
 });
 
-async function assertPlatformProbe(
-  responseMode: "auto" | "json",
-): Promise<void> {
+async function assertPlatformProbe(responseMode: "auto" | "json"): Promise<void> {
   @Injectable()
   class PlatformProbeTools {
     @Tool()

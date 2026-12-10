@@ -3,8 +3,11 @@ import {
   AponiaError,
   DiscoveryModule,
   DiscoveryService,
+  Injectable,
+  Module,
   ModuleRef,
   Scope,
+  compileRootModule,
   createToken,
   defineModule,
   forwardRef,
@@ -567,20 +570,18 @@ describe("createContainer plugin manifest check", () => {
   });
 
   test("resolves a global module's export in a module that never imports it", () => {
+    @Injectable()
     class Explorer {
       constructor(readonly discovery: DiscoveryService) {}
     }
-    const feature = defineModule({
-      id: "feature",
-      providers: [provideClass(Explorer, [DiscoveryService])],
-      exports: [Explorer],
-    });
-    const root = defineModule({
-      id: "global-root",
-      imports: [DiscoveryModule.forRoot(), feature],
-    });
 
-    const container = createContainer(root);
+    @Module({ providers: [Explorer], exports: [Explorer] })
+    class FeatureModule {}
+
+    @Module({ imports: [DiscoveryModule.forRoot(), FeatureModule] })
+    class AppModule {}
+
+    const container = createContainer(compileRootModule(AppModule));
     const explorer = container.get(Explorer);
 
     expect(explorer.discovery).toBeInstanceOf(DiscoveryService);

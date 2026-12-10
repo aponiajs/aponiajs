@@ -62,7 +62,12 @@ test("parses the upgrade target version", () => {
 test("parses the upgrade target version through the generate alias", () => {
   const command = parseArguments(["g", "upgrade", "--to", "2", "--dry-run"]);
 
-  expect(command).toMatchObject({ command: "generate", schematic: "upgrade", to: "2", dryRun: true });
+  expect(command).toMatchObject({
+    command: "generate",
+    schematic: "upgrade",
+    to: "2",
+    dryRun: true,
+  });
 });
 
 test("refuses each command shape the parser cannot accept", () => {

@@ -70,7 +70,9 @@ export class OpenApiModule {
         module: OpenApiModule,
         id: `OpenApiModule[${moduleKey}]`,
         instanceId: Symbol.for(`aponia.openapi:${moduleKey}`),
-        providers: [provideConfiguration(configuration, source === undefined ? undefined : { source })],
+        providers: [
+          provideConfiguration(configuration, source === undefined ? undefined : { source }),
+        ],
         exports: [configuration],
       });
     }

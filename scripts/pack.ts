@@ -52,7 +52,9 @@ async function defaultRun(args: readonly string[]): Promise<{
  * The `bun pm pack` arguments for one package. Pure, so the guard spec can
  * pin the command shape without executing it.
  */
-export function packCommand(workspacePackage: Pick<WorkspacePackage, "directory">): readonly string[] {
+export function packCommand(
+  workspacePackage: Pick<WorkspacePackage, "directory">,
+): readonly string[] {
   return Object.freeze([
     "pm",
     "pack",

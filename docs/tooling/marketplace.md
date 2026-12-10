@@ -26,11 +26,11 @@ hosted registry: it lives in `packages/cli/src/library/catalog.ts`, and
 
 ## Trust levels
 
-| Level | Meaning |
-| ----- | ------- |
-| `official` | A package published from this repository. The guard spec requires the name to match a published workspace package. |
-| `community-reviewed` | A community package a maintainer reviewed against the library contract. |
-| `unverified` | A package found through npm search, not reviewed. Search results from the registry arrive at this level. |
+| Level                | Meaning                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `official`           | A package published from this repository. The guard spec requires the name to match a published workspace package. |
+| `community-reviewed` | A community package a maintainer reviewed against the library contract.                                            |
+| `unverified`         | A package found through npm search, not reviewed. Search results from the registry arrive at this level.           |
 
 ## Proposing an entry
 

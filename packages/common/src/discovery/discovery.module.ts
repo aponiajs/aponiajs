@@ -1,5 +1,6 @@
 import { Module } from "../decorators/decorators.ts";
-import { dynamicModule, type DynamicModule } from "../modules/module.ts";
+import type { DynamicModule } from "../interfaces/decorators.interface.ts";
+import { dynamicModule } from "../modules/module.ts";
 import { ModuleRef } from "../modules/module-ref.ts";
 import { provideClass } from "../providers/provider.ts";
 import { DiscoveryService } from "./discovery.service.ts";

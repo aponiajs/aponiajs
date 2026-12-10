@@ -27,10 +27,10 @@ export class CqrsExplorer {
 }
 ```
 
-| Method | Behavior |
-| ------ | -------- |
-| `resolveOptional(token)` | The instance when the graph provides it, `undefined` when it does not, and never a throw for a miss. A provider that throws while constructing is not a miss; its failure is rethrown unchanged. |
-| `providersWithMeta(registry)` | Every class a registry named, in the registry's own order, skipping the classes the boot does not provide, each with its instance and the metadata its decorator recorded. |
+| Method                        | Behavior                                                                                                                                                                                         |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `resolveOptional(token)`      | The instance when the graph provides it, `undefined` when it does not, and never a throw for a miss. A provider that throws while constructing is not a miss; its failure is rethrown unchanged. |
+| `providersWithMeta(registry)` | Every class a registry named, in the registry's own order, skipping the classes the boot does not provide, each with its instance and the metadata its decorator recorded.                       |
 
 A class the boot does not provide never appears, so an explorer never
 resolves a handler the application never registered.

@@ -10,10 +10,9 @@ import {
   renderBaselineSection,
   renderColdStartRecording,
   replaceSection,
-  runRecordBaselineEntry,
-  type ColdStartModeResult,
 } from "./record-baseline.ts";
 import type { BenchmarkResult } from "./benchmark.ts";
+import type { ColdStartModeResult } from "./cold-start.ts";
 
 const repositoryRoot = resolve(import.meta.dir, "..");
 
@@ -28,7 +27,11 @@ const machine = Object.freeze({
 function benchmarkResults(): readonly BenchmarkResult[] {
   return Object.freeze([
     Object.freeze({ name: "container.get (singleton)", iterations: 2_000, opsPerSecond: 700_000 }),
-    Object.freeze({ name: "GET /bench/plain (guard + JSON)", iterations: 2_000, opsPerSecond: 170_000 }),
+    Object.freeze({
+      name: "GET /bench/plain (guard + JSON)",
+      iterations: 2_000,
+      opsPerSecond: 170_000,
+    }),
   ]);
 }
 
@@ -92,7 +95,9 @@ test("parses --write, --runner-class, and the numeric flags", () => {
 });
 
 test("rejects an unknown argument, a bad round count, and a blank runner class", () => {
-  expect(() => parseRecordBaselineArguments(["--nope"])).toThrow("Unknown record-baseline argument");
+  expect(() => parseRecordBaselineArguments(["--nope"])).toThrow(
+    "Unknown record-baseline argument",
+  );
   expect(() => parseRecordBaselineArguments(["--rounds", "0"])).toThrow("Invalid --rounds value");
   expect(() => parseRecordBaselineArguments(["--runner-class", "  "])).toThrow(
     "Invalid --runner-class value",
@@ -164,7 +169,9 @@ test("appends a cold-start recording after the earlier ones, keeping them", () =
   expect(appended.indexOf("### Recorded 2026-12-10")).toBeLessThan(
     appended.indexOf("## Next section"),
   );
-  expect(() => appendColdStartRecording("# Title\n", "x")).toThrow("has no '## Cold-start baseline'");
+  expect(() => appendColdStartRecording("# Title\n", "x")).toThrow(
+    "has no '## Cold-start baseline'",
+  );
 });
 
 test("a dry run renders both sections without writing the file", async () => {
@@ -173,7 +180,18 @@ test("a dry run renders both sections without writing the file", async () => {
     const baselinePath = join(root, "benchmarks.md");
     await Bun.write(
       baselinePath,
-      ["# Benchmarks", "", "## Baseline", "", "old", "", "## Cold-start baseline", "", "old", ""].join("\n"),
+      [
+        "# Benchmarks",
+        "",
+        "## Baseline",
+        "",
+        "old",
+        "",
+        "## Cold-start baseline",
+        "",
+        "old",
+        "",
+      ].join("\n"),
     );
     const report = await recordBaseline({
       baselinePath,
@@ -201,17 +219,31 @@ test("a write stores the new sections and refuses a write with no runner class",
     const baselinePath = join(root, "benchmarks.md");
     await Bun.write(
       baselinePath,
-      ["# Benchmarks", "", "## Baseline", "", "old", "", "## Cold-start baseline", "", "old", ""].join("\n"),
+      [
+        "# Benchmarks",
+        "",
+        "## Baseline",
+        "",
+        "old",
+        "",
+        "## Cold-start baseline",
+        "",
+        "old",
+        "",
+      ].join("\n"),
     );
-    await expect(
-      recordBaseline({
+    try {
+      await recordBaseline({
         baselinePath,
         write: true,
         machine,
         run: async () => benchmarkResults(),
         measure: async () => ({ machine, rounds: 5, results: coldStartResults() }),
-      }),
-    ).rejects.toThrow("--write requires --runner-class");
+      });
+      throw new Error("Expected recordBaseline to refuse a write with no runner class.");
+    } catch (error) {
+      expect((error as Error).message).toContain("--write requires --runner-class");
+    }
     expect(await Bun.file(baselinePath).text()).toContain("old");
 
     const report = await recordBaseline({
@@ -238,7 +270,10 @@ test("the entry dry-runs a tiny real recording and exits zero", async () => {
   const root = await mkdtemp(join(tmpdir(), "aponia-record-baseline-"));
   try {
     const baselinePath = join(root, "benchmarks.md");
-    await Bun.write(baselinePath, await Bun.file(join(repositoryRoot, "docs", "reference", "benchmarks.md")).text());
+    await Bun.write(
+      baselinePath,
+      await Bun.file(join(repositoryRoot, "docs", "reference", "benchmarks.md")).text(),
+    );
     const child = Bun.spawn(
       [
         "bun",

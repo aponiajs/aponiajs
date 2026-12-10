@@ -81,9 +81,7 @@ async function loadExampleModule(modulePath: string): Promise<AponiaRootModule> 
  * options: every platform takes the same `invokers` shape through the
  * shared application options.
  */
-type GeneratedInvokers = NonNullable<
-  Parameters<typeof AponiaFactory.create>[1]
->["invokers"];
+type GeneratedInvokers = NonNullable<Parameters<typeof AponiaFactory.create>[1]>["invokers"];
 
 /** A strict boot prepared from generated invokers, with its cleanup. */
 interface PreparedStrictBoot {
@@ -136,9 +134,7 @@ async function prepareStrictBoot(
     if (result.declined.length > 0 || result.routeMapDeclined.length > 0) {
       const declines = [
         ...result.declined.map((decline) => `${decline.module}: ${decline.reason}`),
-        ...result.routeMapDeclined.map(
-          (decline) => `${decline.controller}: ${decline.reason}`,
-        ),
+        ...result.routeMapDeclined.map((decline) => `${decline.controller}: ${decline.reason}`),
       ];
       throw new Error(
         `${name}: generateInvokers declined ${declines.length} declaration(s): ${declines.join("; ")}`,
@@ -165,7 +161,7 @@ function withCleanup(
   cleanup: () => Promise<void>,
 ): BootableApplication {
   return Object.freeze({
-    handle: (request) => application.handle(request),
+    handle: (request: Request) => application.handle(request),
     close: async () => {
       try {
         await application.close();
@@ -311,10 +307,7 @@ export function devtoolsTarget(
   modulePath = "../examples/devtools/src/app.module.ts",
   loggerPath = "../examples/devtools/src/logger.ts",
 ): StrictCodegenTarget {
-  const loadModule = async (
-    moduleFile: string,
-    loggerFile: string,
-  ): Promise<AponiaRootModule> => {
+  const loadModule = async (moduleFile: string, loggerFile: string): Promise<AponiaRootModule> => {
     const { createAppModule } = (await import(moduleFile)) as unknown as DevtoolsModuleFile;
     const { appLogger } = (await import(loggerFile)) as unknown as DevtoolsLoggerFile;
     return createAppModule({ devtools: { enabled: false, logger: appLogger } });
@@ -332,10 +325,7 @@ export function devtoolsTarget(
         "devtools",
         modulePath,
         (directory) =>
-          loadModule(
-            join(directory, "src", "app.module.ts"),
-            join(directory, "src", "logger.ts"),
-          ),
+          loadModule(join(directory, "src", "app.module.ts"), join(directory, "src", "logger.ts")),
         () => loadModule(modulePath, loggerPath),
         (module, invokers) =>
           AponiaFactory.create(module, {

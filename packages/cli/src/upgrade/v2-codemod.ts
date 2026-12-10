@@ -45,7 +45,10 @@ function isExcluded(path: string): boolean {
  *
  * @returns The rewritten source, or the input unchanged when no transform applies.
  */
-export function rewriteV2Source(source: string): { readonly source: string; readonly changed: boolean } {
+export function rewriteV2Source(source: string): {
+  readonly source: string;
+  readonly changed: boolean;
+} {
   const imports = rewriteCompilerImports(source);
   const registers = rewriteRegisterCalls(imports.source);
   return { source: registers.source, changed: imports.changed || registers.changed };

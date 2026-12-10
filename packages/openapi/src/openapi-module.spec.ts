@@ -182,9 +182,7 @@ test("an explicitly disabled registration mounts no document but still exports i
   const OpenApiConfig = metadataOf("disabled");
 
   @Module({
-    imports: [
-      OpenApiModule.register({ configuration: OpenApiConfig, source: {}, enabled: false }),
-    ],
+    imports: [OpenApiModule.register({ configuration: OpenApiConfig, source: {}, enabled: false })],
     controllers: [WidgetsController],
   })
   class AppModule {}

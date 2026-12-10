@@ -3,44 +3,44 @@
 Read the [repository guide](../AGENTS.md) first. This directory holds the release
 and documentation guards that CI enforces.
 
-| File                             | Owns                                                                        |
-| -------------------------------- | --------------------------------------------------------------------------- |
-| `distribution-tag.ts`            | The single mapping from a version to its npm channel, plus canary stamps    |
-| `update-elysia-version.ts`       | Synchronize the pinned Elysia version across manifests, templates, and docs |
-| `release-branch.ts`              | The enforced mapping from persistent release branches to primary tags       |
-| `packages.ts`                    | The single source of truth for the workspace package list and publish order |
+| File                             | Owns                                                                                                    |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `distribution-tag.ts`            | The single mapping from a version to its npm channel, plus canary stamps                                |
+| `update-elysia-version.ts`       | Synchronize the pinned Elysia version across manifests, templates, and docs                             |
+| `release-branch.ts`              | The enforced mapping from persistent release branches to primary tags                                   |
+| `packages.ts`                    | The single source of truth for the workspace package list and publish order                             |
 | `pack.ts`                        | The single pack script behind `release:dry-run`: dry-run packs every publishable package from that list |
-| `verify-packaging.ts`            | publint and attw over every publishable package's packed tarball            |
-| `verify-release.ts`              | The release gate: synchronized version, valid SemVer, allowed tag           |
-| `sync-version-references.ts`     | Version references in the Bun lockfile                                      |
-| `workspace-versions.ts`          | The list of manifests that must share one version                           |
-| `canary-version.ts`              | Stamping `X.Y.Z-canary.<stamp>.<sha>` in CI, never committed                |
-| `coverage-gate.ts`               | Aggregate LCOV floor and runtime-source completeness                        |
-| `public-api.ts`                  | The frozen public surface snapshot and its verify/freeze entries            |
-| `build-docs-site.ts`             | The static documentation site: categories, heading ids, and redirects       |
-| `benchmark.ts`                   | The in-process request-path benchmark run by `bun run bench`                |
-| `sbom.ts`                        | The CycloneDX SBOM generated from `bun.lock` for a release                  |
-| `agent-guides.spec.ts`           | Guide inventory, aliases, and mandatory per-turn `RULES.md` loading         |
-| `ci-workflows.spec.ts`           | Complete CI, publish, packaging, and dependency-security command matrix     |
-| `cli-runtime-surface.spec.ts`    | The runtime surface `@aponiajs/cli` repeats by hand                         |
-| `source-layout.spec.ts`          | Package owner directories, barrels, type-only modules, local imports        |
-| `plugin-standard.spec.ts`        | The platform standard: a package imports a runtime only as a tracked debt   |
-| `toolchain-config.spec.ts`       | The decorator transpiler options and the single Bun version pin             |
-| `package-llms.spec.ts`           | The `llms.txt` every published package ships and lists in `files`           |
-| `published-packages.spec.ts`     | The npm publication record behind `docs/reference/packages.md`              |
-| `build-api-reference.ts`         | The generated `docs/reference/api.md` index of every public export          |
-| `api-reference.spec.ts`          | The generated page stays current with `docs/public-api.json`                |
-| `governance.spec.ts`             | Changelog, code of conduct, roadmap, and issue/pull-request templates       |
-| `retired-literals.spec.ts`       | Literals a published surface may no longer state                            |
-| `documentation-versions.spec.ts` | Release stamps in the published documents                                   |
-| `api-docs.spec.ts`               | JSDoc completeness over every package barrel the API reference builds from  |
-| `*.spec.ts`                      | Guard tests over the above and over documentation wording                   |
-| `docs-site.spec.ts`              | Page coverage, navigation groups, redirects, anchors, and link rewriting    |
-| `docs-links.spec.ts`             | Relative links, internal anchors, blob links, and the redirect map          |
-| `docs-index.spec.ts`             | One root index, one README per category, and reachability of every page     |
-| `docs-claims.spec.ts`            | Package counts, publish order, npm split, and the library sample version    |
-| `public-api.spec.ts`             | Barrel parsing, difference reporting, and the committed snapshot            |
-| `workflow-actions.spec.ts`       | Third-party workflow actions pinned to commit SHAs                          |
+| `verify-packaging.ts`            | publint and attw over every publishable package's packed tarball                                        |
+| `verify-release.ts`              | The release gate: synchronized version, valid SemVer, allowed tag                                       |
+| `sync-version-references.ts`     | Version references in the Bun lockfile                                                                  |
+| `workspace-versions.ts`          | The list of manifests that must share one version                                                       |
+| `canary-version.ts`              | Stamping `X.Y.Z-canary.<stamp>.<sha>` in CI, never committed                                            |
+| `coverage-gate.ts`               | Aggregate LCOV floor and runtime-source completeness                                                    |
+| `public-api.ts`                  | The frozen public surface snapshot and its verify/freeze entries                                        |
+| `build-docs-site.ts`             | The static documentation site: categories, heading ids, and redirects                                   |
+| `benchmark.ts`                   | The in-process request-path benchmark run by `bun run bench`                                            |
+| `sbom.ts`                        | The CycloneDX SBOM generated from `bun.lock` for a release                                              |
+| `agent-guides.spec.ts`           | Guide inventory, aliases, and mandatory per-turn `RULES.md` loading                                     |
+| `ci-workflows.spec.ts`           | Complete CI, publish, packaging, and dependency-security command matrix                                 |
+| `cli-runtime-surface.spec.ts`    | The runtime surface `@aponiajs/cli` repeats by hand                                                     |
+| `source-layout.spec.ts`          | Package owner directories, barrels, type-only modules, local imports                                    |
+| `plugin-standard.spec.ts`        | The platform standard: a package imports a runtime only as a tracked debt                               |
+| `toolchain-config.spec.ts`       | The decorator transpiler options and the single Bun version pin                                         |
+| `package-llms.spec.ts`           | The `llms.txt` every published package ships and lists in `files`                                       |
+| `published-packages.spec.ts`     | The npm publication record behind `docs/reference/packages.md`                                          |
+| `build-api-reference.ts`         | The generated `docs/reference/api.md` index of every public export                                      |
+| `api-reference.spec.ts`          | The generated page stays current with `docs/public-api.json`                                            |
+| `governance.spec.ts`             | Changelog, code of conduct, roadmap, and issue/pull-request templates                                   |
+| `retired-literals.spec.ts`       | Literals a published surface may no longer state                                                        |
+| `documentation-versions.spec.ts` | Release stamps in the published documents                                                               |
+| `api-docs.spec.ts`               | JSDoc completeness over every package barrel the API reference builds from                              |
+| `*.spec.ts`                      | Guard tests over the above and over documentation wording                                               |
+| `docs-site.spec.ts`              | Page coverage, navigation groups, redirects, anchors, and link rewriting                                |
+| `docs-links.spec.ts`             | Relative links, internal anchors, blob links, and the redirect map                                      |
+| `docs-index.spec.ts`             | One root index, one README per category, and reachability of every page                                 |
+| `docs-claims.spec.ts`            | Package counts, publish order, npm split, and the library sample version                                |
+| `public-api.spec.ts`             | Barrel parsing, difference reporting, and the committed snapshot                                        |
+| `workflow-actions.spec.ts`       | Third-party workflow actions pinned to commit SHAs                                                      |
 
 ## Invariants
 

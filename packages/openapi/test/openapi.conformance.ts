@@ -27,7 +27,9 @@ type Expect<TAssertion extends true> = TAssertion;
  * registration's return type is the one an application's `imports` accepts.
  */
 type OpenApiContractAssertions = [
-  Expect<Equals<keyof OpenApiModuleOptions, "configuration" | "source" | "key" | "path" | "enabled">>,
+  Expect<
+    Equals<keyof OpenApiModuleOptions, "configuration" | "source" | "key" | "path" | "enabled">
+  >,
   Expect<Equals<OpenApiModuleOptions["configuration"], ConfigurationToken<OpenApiConfiguration>>>,
   Expect<Equals<OpenApiModuleOptions["source"], Readonly<Record<string, unknown>> | undefined>>,
   Expect<Equals<OpenApiModuleOptions["key"], string | undefined>>,

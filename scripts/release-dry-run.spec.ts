@@ -108,7 +108,11 @@ describe("release:dry-run subprocess", () => {
       await Bun.write(
         join(root, "package.json"),
         `${JSON.stringify(
-          { name: "probe", private: true, scripts: { "release:dry-run": "bun run scripts/pack.ts" } },
+          {
+            name: "probe",
+            private: true,
+            scripts: { "release:dry-run": "bun run scripts/pack.ts" },
+          },
           undefined,
           2,
         )}\n`,
