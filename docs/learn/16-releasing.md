@@ -35,6 +35,6 @@ Check the resolved tag with `bun run release:tag`. The command reports the versi
 3. Push the version bump with the change. Open or update a pull request into the same release branch. Use a Conventional Commit title and include the intent, affected areas, and validation results. A public behavior change includes its documentation in the same pull request.
 4. After the required `CI / verify` check passes, merge into the matching release branch. The release workflow creates the Git tag and GitHub release. The publish workflow publishes the workspace under the tag derived from the version.
 
-For a promotion, use a dedicated branch from the source channel and target the next channel. Run `bun run version:beta` to promote alpha to beta, `bun run version:rc` to promote beta to a release candidate, or `bun run version:promote` to promote a release candidate to `latest`. Stable promotions to `main` require explicit sign-off.
+For a promotion, use a dedicated branch from the source channel and target the next channel. Run `bun run version:beta` to promote alpha to beta, `bun run version:rc` to promote beta to a release candidate, or `bun run version:patch` to promote a release candidate to `latest`. Stable promotions to `main` require explicit sign-off.
 
 **Previous** [15 · Testing](./15-testing.md) · **Deep dive:** [Releasing npm packages](../operations/releasing.md)

@@ -258,74 +258,90 @@ describe("@aponiajs/mcp internals", () => {
     ).toThrow(AponiaError);
   });
 
-  test("an HTTP tool call carries no platform request context", async () => {
-    @Injectable()
-    class PlatformProbeTools {
-      @Tool()
-      probePlatform(@Req() request: unknown): string {
-        return (request as { readonly marker?: string } | undefined)?.marker ?? "none";
-      }
-    }
+  // B9: the MCP runtime skips AsyncLocalStorage when no platform context is
+  // passed. The probe below runs in both response modes the endpoint serves:
+  // the default `auto` mode and `json` mode. The `json` case is executed,
+  // not inferred — the with-platform arm must show the same result there,
+  // which is what rules out stream-pull timing as the cause.
+  test("an HTTP tool call carries no platform request context in auto response mode", async () => {
+    await assertPlatformProbe("auto");
+  });
 
-    const mcp = McpModule.forRoot({ name: "probe", version: "1.0.0" });
-
-    @Module({ imports: [mcp], providers: [PlatformProbeTools] })
-    class ProbeModule {}
-
-    const application = await AponiaFactory.create(ProbeModule, { logger: false });
-    try {
-      await application.handle(jsonRpc(initializeBody()));
-      const called = await application.handle(
-        jsonRpc({
-          jsonrpc: "2.0",
-          id: 2,
-          method: "tools/call",
-          params: { name: "probePlatform", arguments: {} },
-        }),
-      );
-      const calledPayload = (await payloadOf(called)) as {
-        result: { content: readonly { text: string }[] };
-      };
-      // The controller calls the runtime without a platform context, so no
-      // AsyncLocalStorage layer is entered for the call and the tool sees no
-      // platform request.
-      expect(calledPayload.result.content[0]?.text).toBe("none");
-
-      // The same runtime answers the other arms of the branch: a call that
-      // carries a parsed body still runs outside the storage, while a call
-      // that carries a platform context enters it and the tool sees it.
-      const runtime = readMcpRuntime(application);
-      expect(runtime).toBeDefined();
-      const callBody = {
-        jsonrpc: "2.0",
-        id: 3,
-        method: "tools/call",
-        params: { name: "probePlatform", arguments: {} },
-      };
-      const withBody = await runtime!.http(jsonRpc(callBody), undefined, callBody);
-      const withBodyPayload = (await payloadOf(withBody)) as {
-        result: { content: readonly { text: string }[] };
-      };
-      expect(withBodyPayload.result.content[0]?.text).toBe("none");
-
-      const withPlatform = await runtime!.http(jsonRpc({ ...callBody, id: 4 }), {
-        marker: "platform",
-      });
-      const platformPayload = (await payloadOf(withPlatform)) as {
-        result: { content: readonly { text: string }[] };
-      };
-      // Measured 2026-12-10: the platform does NOT reach the tool even when
-      // one is passed — the SDK's fetch path runs the tool outside the
-      // AsyncLocalStorage the runtime enters (same result in `json` mode, so
-      // it is not stream-pull timing). The with-platform arm is dead weight
-      // today; this assertion pins the measured behavior and the MCP track
-      // owns fixing the delivery (see the track report's [open] item).
-      expect(platformPayload.result.content[0]?.text).toBe("none");
-    } finally {
-      await application.close();
-    }
+  test("an HTTP tool call carries no platform request context in json response mode", async () => {
+    await assertPlatformProbe("json");
   });
 });
+
+async function assertPlatformProbe(responseMode: "auto" | "json"): Promise<void> {
+  @Injectable()
+  class PlatformProbeTools {
+    @Tool()
+    probePlatform(@Req() request: unknown): string {
+      return (request as { readonly marker?: string } | undefined)?.marker ?? "none";
+    }
+  }
+
+  const mcp = McpModule.forRoot({
+    name: "probe",
+    version: "1.0.0",
+    http: { responseMode },
+  });
+
+  @Module({ imports: [mcp], providers: [PlatformProbeTools] })
+  class ProbeModule {}
+
+  const application = await AponiaFactory.create(ProbeModule, { logger: false });
+  try {
+    await application.handle(jsonRpc(initializeBody()));
+    const called = await application.handle(
+      jsonRpc({
+        jsonrpc: "2.0",
+        id: 2,
+        method: "tools/call",
+        params: { name: "probePlatform", arguments: {} },
+      }),
+    );
+    const calledPayload = (await payloadOf(called)) as {
+      result: { content: readonly { text: string }[] };
+    };
+    // The controller calls the runtime without a platform context, so no
+    // AsyncLocalStorage layer is entered for the call and the tool sees no
+    // platform request.
+    expect(calledPayload.result.content[0]?.text).toBe("none");
+
+    // The same runtime answers the other arms of the branch: a call that
+    // carries a parsed body still runs outside the storage, while a call
+    // that carries a platform context enters it and the tool sees it.
+    const runtime = readMcpRuntime(application);
+    expect(runtime).toBeDefined();
+    const callBody = {
+      jsonrpc: "2.0",
+      id: 3,
+      method: "tools/call",
+      params: { name: "probePlatform", arguments: {} },
+    };
+    const withBody = await runtime!.http(jsonRpc(callBody), undefined, callBody);
+    const withBodyPayload = (await payloadOf(withBody)) as {
+      result: { content: readonly { text: string }[] };
+    };
+    expect(withBodyPayload.result.content[0]?.text).toBe("none");
+
+    const withPlatform = await runtime!.http(jsonRpc({ ...callBody, id: 4 }), {
+      marker: "platform",
+    });
+    const platformPayload = (await payloadOf(withPlatform)) as {
+      result: { content: readonly { text: string }[] };
+    };
+    // Measured 2026-12-10: the platform does NOT reach the tool even when
+    // one is passed — the SDK's fetch path runs the tool outside the
+    // AsyncLocalStorage the runtime enters. The with-platform arm is dead
+    // weight today; this assertion pins the measured behavior and the MCP
+    // track owns fixing the delivery (see the track report's [open] item).
+    expect(platformPayload.result.content[0]?.text).toBe("none");
+  } finally {
+    await application.close();
+  }
+}
 
 function fakeContainer(
   token: new () => object,

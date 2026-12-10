@@ -178,6 +178,75 @@ test("serves the document its validated configuration declared, where the regist
   }
 });
 
+test("an explicitly disabled registration mounts no document but still exports its configuration", async (): Promise<void> => {
+  const OpenApiConfig = metadataOf("disabled");
+
+  @Module({
+    imports: [OpenApiModule.register({ configuration: OpenApiConfig, source: {}, enabled: false })],
+    controllers: [WidgetsController],
+  })
+  class AppModule {}
+
+  const application = await AponiaFactory.create(AppModule, { logger: false });
+
+  try {
+    expect((await application.handle(new Request("http://localhost/openapi/json"))).status).toBe(
+      404,
+    );
+    expect((await application.handle(new Request("http://localhost/openapi"))).status).toBe(404);
+    // The route the application itself declares still answers: disabling
+    // the document removes the document, not the application.
+    expect((await application.handle(new Request("http://localhost/widgets/1"))).status).toBe(200);
+    expect(application.get(OpenApiConfig).info.title).toBe("OpenAPI metadata");
+  } finally {
+    await application.close();
+  }
+});
+
+test("the document is off by default in production and on by explicit opt-in", async (): Promise<void> => {
+  const OpenApiConfig = metadataOf("production");
+
+  @Module({
+    imports: [
+      OpenApiModule.register({
+        configuration: OpenApiConfig,
+        source: { NODE_ENV: "production" },
+      }),
+    ],
+    controllers: [WidgetsController],
+  })
+  class ProductionModule {}
+
+  const production = await AponiaFactory.create(ProductionModule, { logger: false });
+  try {
+    expect((await production.handle(new Request("http://localhost/openapi/json"))).status).toBe(
+      404,
+    );
+  } finally {
+    await production.close();
+  }
+
+  @Module({
+    imports: [
+      OpenApiModule.register({
+        configuration: OpenApiConfig,
+        source: { NODE_ENV: "production" },
+        enabled: true,
+      }),
+    ],
+    controllers: [WidgetsController],
+  })
+  class OptedInModule {}
+
+  const optedIn = await AponiaFactory.create(OptedInModule, { logger: false });
+  try {
+    const document = await serve(optedIn, "/openapi/json");
+    expect(document.info.title).toBe("OpenAPI metadata");
+  } finally {
+    await optedIn.close();
+  }
+});
+
 test("reflects the body and status-specific response schemas a controller declared", async (): Promise<void> => {
   const OpenApiConfig = metadataOf("schemas");
 
@@ -445,7 +514,7 @@ test("serves each registration's own document when an application declares two r
 
   try {
     // Both modules mount, and both configurations validate — which is what a
-    // distinct key buys. Each registration's controller serves its own document,
+    // distinct key buys. Each registration's hook serves its own document,
     // so the two paths answer with the metadata their own registration declared.
     expect((await serve(application, "/first/json")).info.title).toBe("First");
     expect((await serve(application, "/second/json")).info.title).toBe("Second");

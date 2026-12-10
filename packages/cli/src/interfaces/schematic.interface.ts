@@ -32,6 +32,8 @@ export interface GenerateSchematicResult {
   readonly changes: readonly SchematicChange[];
   /** `true` when nothing was written. */
   readonly dryRun: boolean;
+  /** Extra lines `runCli` prints after the change lines, such as manual steps. */
+  readonly notes?: readonly string[];
 }
 
 /** The fields every pending file carries. */

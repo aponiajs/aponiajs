@@ -7,14 +7,16 @@ specific to this package.
 
 The module an application imports to serve an OpenAPI document for its own
 routes, and the validated configuration the document's `info` is read from. The
-document is built from the compiled route plans and served by a controller on the
-application's own route table, so the same registration answers on every
-platform. It is a leaf — nothing in the framework depends on it.
+document is built from the compiled route plans and served by a request
+lifecycle hook, so the same registration answers on every platform — and an
+application that enables strict code generation needs no generated invoker
+for a route it never declared. It is a leaf — nothing in the framework depends
+on it.
 
 | Domain              | Owns                                                                                                  |
 | ------------------- | ----------------------------------------------------------------------------------------------------- |
 | `openapi.module.ts` | `OpenApiModule.forRoot`, `OpenApiModuleOptions`, and the `DynamicModule` one registration lowers into |
-| `document/`         | the controller and document builder the registration mounts, plus the configuration guard             |
+| `document/`         | the lifecycle hook and document builder the registration mounts, plus the configuration guard         |
 | `interfaces/`       | the module and document contracts                                                                     |
 
 `src/index.ts` is the only public barrel. Type-only contracts live in
@@ -45,7 +47,7 @@ platform. It is a leaf — nothing in the framework depends on it.
   document.
 - **A registration is one `DynamicModule`, and one registration per application
   is the supported shape.** Two registrations with distinct keys produce two
-  graph nodes and two controllers; each path serves the document its own
+  graph nodes and two hooks; each path serves the document its own
   configuration describes. Both modules export the same configuration token, so
   reading it back raises `AMBIGUOUS_PROVIDER` rather than picking a winner. A
   per-registration handle would remove the ambiguity and is deliberately not

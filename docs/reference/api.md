@@ -313,6 +313,7 @@ Snapshot contract version 1.
 - `DiagnosticRenderOptions` (type)
 - `DiagnosticSeverity` (type)
 - `DiscoveredProvider` (type)
+- `DiscoveryModule` (value)
 - `DiscoveryService` (value)
 - `DownloadFileOptions` (type)
 - `DtoConstructor` (type)

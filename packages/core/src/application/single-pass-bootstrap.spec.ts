@@ -167,11 +167,23 @@ class ShortCircuitInterceptor implements Interceptor {
   }
 }
 
+class FalsyShortCircuitInterceptor implements Interceptor {
+  interceptBefore(): unknown {
+    return false;
+  }
+}
+
 @Controller("generated")
 class GeneratedController {
   @Get("intercepted")
   @UseInterceptors(ShortCircuitInterceptor)
   intercepted(): string {
+    return "handler";
+  }
+
+  @Get("falsy")
+  @UseInterceptors(FalsyShortCircuitInterceptor)
+  falsy(): string {
     return "handler";
   }
 
@@ -188,7 +200,10 @@ class GeneratedController {
   }
 }
 
-@Module({ controllers: [GeneratedController], providers: [ShortCircuitInterceptor] })
+@Module({
+  controllers: [GeneratedController],
+  providers: [ShortCircuitInterceptor, FalsyShortCircuitInterceptor],
+})
 class GeneratedModule {}
 
 function postJson(path: string, body: unknown): Request {
@@ -379,6 +394,32 @@ describe("generated invoker handler", () => {
     await application.close();
   });
 
+  test("fast dispatch serves a generated-invoker route from the static table, not the artifact", async () => {
+    const factory = createBootstrapFactory<FakeApp>(fakeHost());
+    const application = await factory.create(BootModule, {
+      logger: false,
+      singlePassPipeline: true,
+      invokers: bootArtifact(),
+      fastDispatch: true,
+    });
+    // The artifact's `plain` binding answers `{ ok: "generated" }`; the
+    // handler itself answers `{ ok: true }`. Fast dispatch is the default,
+    // and the static table deliberately does not consult the artifact: a
+    // static-eligible route's generated binding is behaviorally identical
+    // to the table's direct call, so the handler's own value is the correct
+    // answer — and the marker proves the table, not the binding, served it.
+    const plain = await application.handle(new Request("http://localhost/bench/plain"));
+    expect(plain.status).toBe(200);
+    expect(await plain.json()).toEqual({ ok: true });
+    // The param route is served by the extended table's single-pass
+    // candidate, which likewise compiles from the mount rather than the
+    // artifact, and answers the same value either way.
+    const user = await application.handle(new Request("http://localhost/bench/users/42"));
+    expect(user.status).toBe(200);
+    expect(await user.json()).toEqual({ id: "42" });
+    await application.close();
+  });
+
   test("a generated invoker short-circuits on interceptBefore without calling the binding", async () => {
     let bindingCalls = 0;
     const factory = createBootstrapFactory<FakeApp>(fakeHost());
@@ -411,6 +452,41 @@ describe("generated invoker handler", () => {
     );
     expect(intercepted.status).toBe(200);
     expect(await intercepted.json()).toEqual({ short: true });
+    expect(bindingCalls).toBe(0);
+    await application.close();
+  });
+
+  test("a generated invoker short-circuits on a falsy interceptBefore value without calling the binding", async () => {
+    let bindingCalls = 0;
+    const factory = createBootstrapFactory<FakeApp>(fakeHost());
+    const application = await factory.create(GeneratedModule, {
+      logger: false,
+      singlePassPipeline: true,
+      fastDispatch: false,
+      invokers: generatedArtifact([
+        [
+          GeneratedController,
+          (instance) => {
+            const controller = instance as unknown as GeneratedController;
+            return new Map<string | symbol, RouteHandler>([
+              [
+                "falsy",
+                () => {
+                  bindingCalls += 1;
+                  return controller.falsy();
+                },
+              ],
+            ]);
+          },
+        ],
+      ]),
+    });
+    // Only `undefined` continues to the handler: `false` is a value the
+    // interceptor chose to answer with, so the binding never runs and the
+    // response carries `false` itself.
+    const falsy = await application.handle(new Request("http://localhost/generated/falsy"));
+    expect(falsy.status).toBe(200);
+    expect(await falsy.text()).toBe("false");
     expect(bindingCalls).toBe(0);
     await application.close();
   });

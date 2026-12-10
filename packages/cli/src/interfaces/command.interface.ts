@@ -136,6 +136,8 @@ export interface GenerateCommandOptions {
   readonly interactive?: boolean;
   /** The dependency update dist-tag an upgrade uses. */
   readonly tag?: string;
+  /** The major version an upgrade targets; `"2"` runs the v2 codemods after the dependency bump. */
+  readonly to?: string;
 }
 
 /** The `aponia build` command: regeneration flags. */

@@ -1,8 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import {
   AponiaError,
+  DiscoveryModule,
+  DiscoveryService,
+  Injectable,
+  Module,
   ModuleRef,
   Scope,
+  compileRootModule,
   createToken,
   defineModule,
   forwardRef,
@@ -562,5 +567,24 @@ describe("createContainer plugin manifest check", () => {
     const container = createContainer(root);
 
     expect(container.graph.modules.map((module) => module.id)).toContain("satisfied-plugin");
+  });
+
+  test("resolves a global module's export in a module that never imports it", () => {
+    @Injectable()
+    class Explorer {
+      constructor(readonly discovery: DiscoveryService) {}
+    }
+
+    @Module({ providers: [Explorer], exports: [Explorer] })
+    class FeatureModule {}
+
+    @Module({ imports: [DiscoveryModule.forRoot(), FeatureModule] })
+    class AppModule {}
+
+    const container = createContainer(compileRootModule(AppModule));
+    const explorer = container.get(Explorer);
+
+    expect(explorer.discovery).toBeInstanceOf(DiscoveryService);
+    expect(container.get(DiscoveryService)).toBe(explorer.discovery);
   });
 });

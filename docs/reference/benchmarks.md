@@ -73,6 +73,7 @@ bun run scripts/benchmark.ts --compare
 bun run scripts/cold-start.ts
 bun run scripts/cold-start.ts --rounds 5 --json
 bun run scripts/benchmark-gate.ts
+bun run scripts/record-baseline.ts --runner-class ubuntu-latest --write
 bun run scripts/check-examples-strict-codegen.ts
 ```
 
@@ -306,7 +307,50 @@ that compares across machines can pass vacuously on a fast machine and
 fail spuriously on a slow one. The median-of-three-rounds dampens
 single-round noise but does not fix the cross-machine comparison; the
 baseline must be re-recorded on the CI runner class before the gate's
-verdict is treated as a release signal.
+verdict is treated as a release signal. The procedure for that is the
+next section.
+
+## Re-recording the baseline on the CI runner class
+
+The gate's verdict is a release signal only when the baseline it reads
+was recorded on the same runner class the gate runs on. The `## Baseline`
+section header names the runner class, the machine, the date, and the
+Bun version of its recording; read that header before trusting a gate
+result. A header that names a workstation, or a runner class other than
+the one in `.github/workflows/ci.yml` (`runs-on: ubuntu-latest`), means
+the gate is comparing across machines and its verdict is advisory only.
+
+Re-record when the runner class changes, when the Bun version pinned in
+CI changes, or after a change that is expected to move the numbers (a
+kernel rewrite, a new pipeline mode). The recording must run on a
+machine of the runner class — a GitHub-hosted `ubuntu-latest` runner, or
+a local machine that matches it — not on a developer workstation, and
+not on this shared-CPU cell, whose throughput varies several-fold
+between runs.
+
+```bash
+bun run scripts/record-baseline.ts --runner-class ubuntu-latest --write
+```
+
+The script runs the ten benchmark cases in three rounds and records the
+per-case median, then runs the cold-start harness (five spawns per
+platform and mode) and appends a dated recording under
+`## Cold-start baseline`, keeping the earlier recordings as history. It
+rewrites the `## Baseline` section in place, stamped with the date, the
+runner class, the machine, and the workspace version, in the exact table
+shape the gate parses — so a re-record and a gate run cannot disagree
+about what the numbers are. Without `--write` it is a dry run that
+prints what it would record; `--write` without `--runner-class` fails,
+so a recording can never be stamped with a runner class nobody stated.
+
+Review the diff before committing it: the numbers are a regression
+baseline for the machine they were recorded on, not a performance
+claim, and a re-record on a different machine class is a different
+baseline, not a faster or slower framework. Do not cite a re-recorded
+number as an improvement over the previous baseline unless both were
+recorded on the same machine class.
+
+[Record baseline script](../../scripts/record-baseline.ts) · [Record baseline guard](../../scripts/record-baseline.spec.ts)
 
 ## Examples on the new path (Wave 3, 2026-12-10)
 

@@ -523,6 +523,7 @@ export {
 export type { PluginManifestIssue, PluginManifestIssueReason } from "./platform/plugin-manifest.ts";
 export { frameworkVersion } from "./version.ts";
 export { DiscoveryService } from "./discovery/discovery.service.ts";
+export { DiscoveryModule } from "./discovery/discovery.module.ts";
 export type { DiscoveredProvider } from "./discovery/discovery.service.ts";
 export { provideConfiguration, provideConfigurationAsync } from "./configuration/provider.ts";
 export type { AsyncConfigurationOptions } from "./configuration/provider.ts";

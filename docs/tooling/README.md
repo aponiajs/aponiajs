@@ -10,6 +10,8 @@ Use the Aponia CLI to create an application, add a feature, or build a project. 
 | [Dynamic module descriptors](./dynamic-module-descriptors.md) | Record `forRoot()` / `forRootAsync()` registrations as descriptor data instead of declining them. |
 | [Authoring a library](./libraries.md)                         | Share code through a workspace alias or check and publish it as a package.                        |
 | [Authoring a plugin package](./plugin-packages.md)            | Contribute routes or request policies through a platform-neutral module.                          |
+| [Discovery](./discovery.md)                                   | Resolve decorator registries through the container with one shared seam.                          |
+| [Marketplace](./marketplace.md)                               | Find a curated library, read the trust levels, and propose an entry.                              |
 
 ## Start here
 

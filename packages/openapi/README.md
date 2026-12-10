@@ -12,8 +12,9 @@ document's own metadata read from a validated configuration.
 ### Register the module
 
 `OpenApiModule.forRoot` returns the `DynamicModule` the application's `imports`
-accepts. The registration mounts the document controller; the routes the
-document describes are the controllers the same application declares:
+accepts. The registration serves the document through a request lifecycle
+hook; the routes the document describes are the controllers the same
+application declares:
 
 ```ts
 import { Module } from "@aponiajs/common";
@@ -204,9 +205,9 @@ Two things follow that a reader should know rather than discover:
 
 ## One document per application
 
-A registration is one graph node with one identity and one controller. An
+A registration is one graph node with one identity and one hook. An
 application that declares two registrations with distinct keys gets two graph
-nodes and two controllers; each path serves the document its own configuration
+nodes and two hooks; each path serves the document its own configuration
 describes. Both modules export the same configuration token, so reading it back
 raises `AMBIGUOUS_PROVIDER` rather than picking a winner. One registration per
 application is the supported shape.

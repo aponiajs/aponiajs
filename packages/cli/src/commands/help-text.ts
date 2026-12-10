@@ -86,6 +86,10 @@ add options:
       --skip-install, -s         Skip the package manager after the schematic
       --dry-run, -d              Report files without writing them
 
+upgrade options:
+      --to 2                     After the dependency bump, run the v2 codemods
+                                 (lifetime imports, register aliases, version:promote)
+
 Schematics:
   application, sub-app (app), library (lib), configuration (config),
   plugin (pl), mcp, class (cl), controller (co), decorator (d), filter (f),

@@ -81,6 +81,75 @@ export const libraryCatalog: readonly LibraryCatalogEntry[] = Object.freeze([
     "devtools",
     "agent",
   ]),
+  entry("@aponiajs/metrics", "plugin", "Prometheus metrics exposition and HTTP histograms.", [
+    "metrics",
+    "observability",
+  ]),
+  entry(
+    "@aponiajs/terminus",
+    "module",
+    "Health checks and indicators for liveness and readiness.",
+    ["health", "observability"],
+  ),
+  entry(
+    "@aponiajs/opentelemetry",
+    "plugin",
+    "OpenTelemetry tracing with W3C trace context propagation.",
+    ["tracing", "observability"],
+  ),
+  entry("@aponiajs/client", "utility", "Typed client generated from an application's routes.", [
+    "client",
+    "types",
+  ]),
+  entry("@aponiajs/cqrs", "module", "Command, query, and event buses with sagas.", [
+    "cqrs",
+    "messaging",
+  ]),
+  entry("@aponiajs/queue", "module", "In-process job queue with retries and an outbox.", [
+    "queue",
+    "jobs",
+  ]),
+  entry(
+    "@aponiajs/database",
+    "module",
+    "Drizzle database boundary with transactions and migrations.",
+    ["database", "drizzle"],
+  ),
+  entry("@aponiajs/config", "module", "Validated configuration with .env loading and namespaces.", [
+    "config",
+    "env",
+  ]),
+  entry("@aponiajs/view", "module", "Blade template views with components and slots.", [
+    "view",
+    "templates",
+  ]),
+  entry(
+    "@aponiajs/microservices",
+    "module",
+    "Message-pattern microservices over in-process and broker transports.",
+    ["microservices", "messaging"],
+  ),
+  entry(
+    "@aponiajs/mapped-types",
+    "utility",
+    "Mapped DTO type helpers: Partial, Pick, Omit, and Intersection.",
+    ["types", "dto"],
+  ),
+  entry("@aponiajs/serve-static", "module", "Static file and single-page application serving.", [
+    "static",
+    "spa",
+  ]),
+  entry(
+    "@aponiajs/idempotency",
+    "plugin",
+    "Idempotency-Key deduplication with conflict guard and replay.",
+    ["idempotency", "http"],
+  ),
+  entry("@aponiajs/redis", "module", "Redis client and distributed stores.", ["redis", "cache"]),
+  entry("@aponiajs/lifetimes", "module", "Scoped lifetimes, borrow views, and typestate.", [
+    "lifetimes",
+    "scope",
+  ]),
 ]);
 
 /** Searches the bundled catalog by name, kind, description, or tag. */

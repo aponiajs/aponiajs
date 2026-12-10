@@ -424,6 +424,54 @@ describe("single-pass pipeline interceptBefore short-circuit (B10)", () => {
     expect(await response.text()).toBe("short");
   });
 
+  // A falsy short-circuit is still a short-circuit: only `undefined` means
+  // "continue to the handler". `false`, `0`, and `null` are values the
+  // interceptor chose to answer with, so the handler never runs and the
+  // response carries the falsy value itself.
+  for (const value of [false, 0, null] as const) {
+    test(`a sync interceptBefore returning ${String(value)} short-circuits and answers with it`, async () => {
+      let handlerRan = false;
+      const controller = class FalsyShortController {
+        handle() {
+          handlerRan = true;
+          return { ok: true };
+        }
+      };
+      const mount = makeMount(controller, {
+        propertyKey: "handle",
+        interceptors: [{ interceptBefore: () => value }],
+      });
+      const response = await createSinglePassRouteHandler(mount, { routes: [mount] })(
+        makeContext(new Request("http://localhost/handle")),
+      );
+      expect(handlerRan).toBe(false);
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe(value === null ? "" : String(value));
+    });
+  }
+
+  for (const value of [false, 0, null] as const) {
+    test(`an async interceptBefore resolving to ${String(value)} short-circuits and answers with it`, async () => {
+      let handlerRan = false;
+      const controller = class AsyncFalsyShortController {
+        handle() {
+          handlerRan = true;
+          return { ok: true };
+        }
+      };
+      const mount = makeMount(controller, {
+        propertyKey: "handle",
+        interceptors: [{ interceptBefore: async () => value }],
+      });
+      const response = await createSinglePassRouteHandler(mount, { routes: [mount] })(
+        makeContext(new Request("http://localhost/handle")),
+      );
+      expect(handlerRan).toBe(false);
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe(value === null ? "" : String(value));
+    });
+  }
+
   test("the first short-circuit wins and later interceptBefore calls never run", async () => {
     const calls: string[] = [];
     const controller = class FirstWinsController {

@@ -66,6 +66,9 @@ export async function runCli(arguments_: readonly string[]): Promise<number> {
       for (const change of result.changes) {
         console.log(`${change.kind} ${change.path}`);
       }
+      for (const note of result.notes ?? []) {
+        console.log(note);
+      }
       return 0;
     }
 
