@@ -53,12 +53,28 @@ export interface McpServerMetadata {
   readonly stdio?: McpStdioOptions;
 }
 
+/** The controllers whose routes become MCP tools. */
+export interface McpAutoExposeOptions {
+  /**
+   * The controller classes whose routes become MCP tools. A route is exposed
+   * only when its controller is listed here; without this option no route is
+   * auto-exposed, and a controller outside the list stays HTTP-only.
+   */
+  readonly allow: readonly ClassToken<unknown>[];
+}
+
 /** The top-level fields both registrations state. */
 export interface McpModuleTopLevel {
   /** The endpoint path; defaults to `"/mcp"`. `false` disables HTTP. */
   readonly path?: string | false;
   /** The modules whose providers are searched; omitted means every module. */
   readonly include?: readonly ModuleImport[];
+  /**
+   * Derives MCP tools from controller routes. Only the controllers listed in
+   * `allow` are exposed; every other route stays HTTP-only. A route's guards
+   * run on the MCP call exactly as they run on the HTTP call.
+   */
+  readonly autoExpose?: McpAutoExposeOptions;
   /** Guards every MCP call runs, before the primitive's own. */
   readonly guards?: readonly ClassToken<unknown>[];
   /** Interceptors every MCP call runs, before the primitive's own. */
@@ -98,6 +114,8 @@ export interface ResolvedMcpOptions {
   readonly instructions?: string;
   readonly path: string | false;
   readonly include: readonly ModuleImport[];
+  /** The controllers whose routes become MCP tools; empty when unset. */
+  readonly autoExpose: McpAutoExposeOptions;
   readonly guards: readonly ClassToken<unknown>[];
   readonly interceptors: readonly ClassToken<unknown>[];
   readonly filters: readonly ClassToken<unknown>[];

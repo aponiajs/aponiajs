@@ -8,6 +8,7 @@
 
 export { MCP_OPTIONS, McpModule } from "./module/mcp.module.ts";
 export type {
+  McpAutoExposeOptions,
   McpHttpLegacy,
   McpHttpOptions,
   McpModuleAsyncOptions,

@@ -76,7 +76,50 @@ export class OrdersController {
 ```
 
 `GET /orders/:id` stays an ordinary Aponia route; `findOrder` is reached only by
-a JSON-RPC call to `/mcp`.
+a JSON-RPC call to `/mcp`. Auto-expose below is the opt-in exception: a route
+listed in `autoExpose.allow` also answers as a tool through `/mcp`, while its
+HTTP route stays unchanged.
+
+### Auto-expose controller routes
+
+A controller route can also answer as an MCP tool, without a `@Tool`
+decorator, when its controller is allowlisted in `autoExpose.allow`. Each
+route becomes one tool named `<controller>.<method>`; a controller outside the
+list has no MCP primitive, and without `autoExpose` no route is exposed:
+
+```ts
+import { Controller, Get, Module } from "@aponiajs/common";
+import { McpModule } from "@aponiajs/mcp";
+
+@Controller("cats")
+export class CatsController {
+  @Get("/")
+  findAll(): readonly string[] {
+    return ["tom", "felix"];
+  }
+}
+
+@Module({
+  imports: [
+    McpModule.forRoot({
+      name: "cat-store",
+      version: "1.0.0",
+      autoExpose: { allow: [CatsController] },
+    }),
+  ],
+  controllers: [CatsController],
+})
+export class AppModule {}
+```
+
+`tools/list` then includes `cats.findAll`, and a `tools/call` for it returns
+the same array the HTTP route returns. The route's guards run on the MCP call
+too, so an unauthenticated call to a guarded route is refused. Route pipes do
+not transfer to MCP calls; only the module's `pipes` run. Server-Sent Events
+routes are skipped, and a request-scoped controller fails the boot when
+allowlisted. See
+[Auto-expose controller routes](../../docs/services/mcp.md#auto-expose-controller-routes)
+for the input mapping and the boot failures.
 
 ### Call the endpoint
 

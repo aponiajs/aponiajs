@@ -1116,6 +1116,7 @@ Snapshot contract version 1.
 ## `@aponiajs/mcp`
 
 - `MCP_OPTIONS` (value)
+- `McpAutoExposeOptions` (type)
 - `McpContext` (type)
 - `McpExecutionContext` (value)
 - `McpHttpLegacy` (type)

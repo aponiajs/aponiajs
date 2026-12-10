@@ -4307,6 +4307,10 @@
           "kind": "value"
         },
         {
+          "name": "McpAutoExposeOptions",
+          "kind": "type"
+        },
+        {
           "name": "McpContext",
           "kind": "type"
         },
