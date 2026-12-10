@@ -463,7 +463,7 @@ describe("generated invoker handler", () => {
 
   test("strict code generation fails a route with no generated invoker, naming the route", async () => {
     const factory = createBootstrapFactory<FakeApp>(fakeHost());
-    await expect(
+    return expect(
       factory.create(BootModule, { logger: false, strictCodegen: true }),
     ).rejects.toMatchObject({
       code: "UNSAFE_CODE_GENERATION",

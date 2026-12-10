@@ -125,8 +125,12 @@ export function compileSlotValidator(
       //   false`, and `readBody` hands it a fresh `JSON.parse` result (or a
       //   fresh copy when `stripDangerousKeys` removed a key), so there is
       //   no clone to drop for JSON bodies.
-      // - `params` is not frozen (the Hono/H3 hosts spread the router's
-      //   record into a fresh object), so it converts in place with no clone.
+      // - `params` is not frozen on the Hono/H3 host path (the hosts spread
+      //   the router's record into a fresh object), so it converts in place
+      //   with no clone there. The static-dispatch path freezes it instead
+      //   (`matcher.match` returns `Object.freeze(params)`, stored unspread
+      //   by `StaticDispatchRouteContext`), so a coercing validator clones
+      //   param values on that path.
       // - `query`, `headers`, and `cookie` arrive frozen (`readQuery`,
       //   `readHeaders`, and `readCookies` freeze their records), so the
       //   clone stays for those slots until their producers stop freezing
