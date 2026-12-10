@@ -61,14 +61,13 @@ type EnhancerContractAssertions = [
   Expect<Equals<Parameters<CanActivate["canActivate"]>[0], ExecutionContext>>,
   Expect<Equals<ReturnType<CanActivate["canActivate"]>, boolean | Promise<boolean>>>,
   Expect<
-    Equals<
-      NonNullable<Interceptor["interceptBefore"]>,
-      (context: ExecutionContext) => void | Promise<void>
-    >
+    Equals<NonNullable<Interceptor["interceptBefore"]>, (context: ExecutionContext) => unknown>
   >,
-  // `unknown` already contains a promise, so the return type states the awaited
-  // case in its JSDoc instead of through a redundant union constituent. That an
-  // asynchronous implementation is accepted is proven by the classes below.
+  // `unknown` already contains a promise and every other return value, so the
+  // return type states the awaited and short-circuit cases in its JSDoc
+  // instead of through a redundant union constituent. That an asynchronous
+  // implementation and a short-circuit value are accepted is proven by the
+  // classes below.
   Expect<
     Equals<
       NonNullable<Interceptor["interceptAfter"]>,
@@ -160,6 +159,12 @@ class AsyncExampleInterceptor implements Interceptor {
   }
 }
 
+class ShortCircuitExampleInterceptor implements Interceptor {
+  interceptBefore(_context: ExecutionContext): string {
+    return "short";
+  }
+}
+
 class ExampleFilter implements ExceptionFilter {
   catch(_exception: unknown, _host: ArgumentsHost): unknown {
     return undefined;
@@ -185,6 +190,7 @@ test("the Vite+ lane accepts an interceptor declaring either half alone", async 
   const onlyAfter: Interceptor = { interceptAfter: (_c, response) => response };
   const interceptor = new ExampleInterceptor();
   const asyncInterceptor = new AsyncExampleInterceptor();
+  const shortCircuit = new ShortCircuitExampleInterceptor();
 
   expect([onlyBefore, onlyAfter]).toHaveLength(2);
   expect(onlyBefore.interceptBefore?.(conformanceExecutionContext)).toBeUndefined();
@@ -195,6 +201,7 @@ test("the Vite+ lane accepts an interceptor declaring either half alone", async 
   expect(await asyncInterceptor.interceptAfter(conformanceExecutionContext, "awaited")).toBe(
     "awaited",
   );
+  expect(shortCircuit.interceptBefore(conformanceExecutionContext)).toBe("short");
 });
 
 test("the Vite+ lane accepts a filter taking an arguments host", async () => {

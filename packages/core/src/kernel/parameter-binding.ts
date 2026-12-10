@@ -157,6 +157,15 @@ function readSource(context: PlatformRouteContext, kind: RouteParameterKind): un
  * Evaluates a pre-compiled argument plan synchronously when all pipes are
  * synchronous, returning a Promise only when a pipe returns one.
  *
+ * Pipes bound to different parameters are independent — each reads its own
+ * request slot — so when several steps are asynchronous their work starts
+ * together and settles through one `Promise.all`, instead of awaiting each
+ * step in turn. Pipes on one parameter still run sequentially in declaration
+ * order inside `executePipesSyncOrAsync`. A pipe that depends on another
+ * parameter's pipe side effect is not independent and must not rely on
+ * ordering across parameters. When more than one step rejects, the rejection
+ * that settles first is the one reported, rather than the earliest step's.
+ *
  * @internal
  */
 export function buildCompiledArguments(
@@ -172,6 +181,8 @@ export function buildCompiledArguments(
 
   const { steps, argumentCount } = plan;
   const args = Array.from<unknown>({ length: argumentCount });
+  const pending: Promise<unknown>[] = [];
+  const pendingIndexes: number[] = [];
 
   for (let i = 0; i < steps.length; i += 1) {
     const step = steps[i]!;
@@ -179,31 +190,22 @@ export function buildCompiledArguments(
     const value =
       step.pipes.length > 0 ? executePipesSyncOrAsync(step.pipes, raw, step.metadata) : raw;
     if (isPromiseLike(value)) {
-      return finishCompiledArgumentsAsync(plan, context, args, i, value);
+      pending.push(value as Promise<unknown>);
+      pendingIndexes.push(step.parameter.index);
+    } else {
+      args[step.parameter.index] = value;
     }
-    args[step.parameter.index] = value;
   }
 
-  return args;
-}
-
-async function finishCompiledArgumentsAsync(
-  plan: CompiledArgumentPlan,
-  context: PlatformRouteContext,
-  args: unknown[],
-  pendingIndex: number,
-  pendingValue: PromiseLike<unknown>,
-): Promise<unknown[]> {
-  const { steps } = plan;
-  args[steps[pendingIndex]!.parameter.index] = await pendingValue;
-  for (let i = pendingIndex + 1; i < steps.length; i += 1) {
-    const step = steps[i]!;
-    const raw = readParameterValue(context, step.parameter);
-    const value =
-      step.pipes.length > 0 ? executePipesSyncOrAsync(step.pipes, raw, step.metadata) : raw;
-    args[step.parameter.index] = isPromiseLike(value) ? await value : value;
+  if (pending.length === 0) {
+    return args;
   }
-  return args;
+  return Promise.all(pending).then((settled) => {
+    for (let i = 0; i < settled.length; i += 1) {
+      args[pendingIndexes[i]!] = settled[i];
+    }
+    return args;
+  });
 }
 
 /**

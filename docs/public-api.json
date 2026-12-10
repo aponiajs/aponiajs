@@ -3233,6 +3233,14 @@
           "kind": "value"
         },
         {
+          "name": "compileRouteMatcher",
+          "kind": "value"
+        },
+        {
+          "name": "compileSinglePassInvoker",
+          "kind": "value"
+        },
+        {
           "name": "compileStaticDispatchTable",
           "kind": "value"
         },
@@ -3293,6 +3301,10 @@
           "kind": "value"
         },
         {
+          "name": "createSinglePassRouteHandler",
+          "kind": "value"
+        },
+        {
           "name": "executeMountedRoute",
           "kind": "value"
         },
@@ -3311,6 +3323,14 @@
         {
           "name": "formatSafetyDiagnostic",
           "kind": "value"
+        },
+        {
+          "name": "GeneratedInvoker",
+          "kind": "type"
+        },
+        {
+          "name": "GeneratedInvokerContext",
+          "kind": "type"
         },
         {
           "name": "getApplicationContainer",
@@ -3501,12 +3521,24 @@
           "kind": "type"
         },
         {
+          "name": "RouteMatcher",
+          "kind": "type"
+        },
+        {
           "name": "runCompiledMiddlewareChain",
           "kind": "value"
         },
         {
           "name": "runMiddlewareChain",
           "kind": "value"
+        },
+        {
+          "name": "SINGLE_PASS_STAGE_ORDER",
+          "kind": "value"
+        },
+        {
+          "name": "SinglePassStage",
+          "kind": "type"
         },
         {
           "name": "StaticDispatchCompileOptions",
