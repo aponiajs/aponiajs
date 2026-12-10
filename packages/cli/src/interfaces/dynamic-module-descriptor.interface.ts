@@ -160,7 +160,9 @@ export interface AnalyzedDynamicSyncOptions {
  * emitter replays; the other fields are the same object parsed, so a
  * build-time reader can plan dependency injection without re-parsing it.
  * Exactly one of `factory`, `factoryClass`, and `existing` is set, matching
- * `arm`. `inject` applies to the `useFactory` arm only and is empty otherwise.
+ * `arm`. `inject` records the tokens the options object's `inject` property
+ * names, in order; only the `useFactory` arm is expected to declare one, and
+ * only that arm's `inject` is consumed by the DI plan.
  * `imports` names the modules the async options resolve against, as the
  * expression texts the application wrote, in declaration order.
  */
@@ -173,7 +175,7 @@ export interface AnalyzedDynamicAsyncOptions {
   readonly factoryClass: string | undefined;
   /** The `useExisting` provider's exact text, or `undefined` for the other arms. */
   readonly existing: string | undefined;
-  /** The tokens `inject` resolves for the factory, in order; empty unless `arm` is `"useFactory"`. */
+  /** The tokens the options object's `inject` property names, in order; empty when the options declare no `inject` property. Only the `useFactory` arm is expected to declare one. */
   readonly inject: readonly AnalyzedToken[];
   /** The `imports` entries' exact texts, in declaration order. */
   readonly imports: readonly string[];

@@ -126,9 +126,11 @@ for (const { name, create } of factories) {
     const application = await create(AppModule, {
       logger: false,
       strictCodegen: true,
-      // Elysia mounts through its own compiler and ignores the flag; the
-      // shared core bootstrap (Hono, H3) runs the single-pass pipeline with
-      // the generated binding as the handler stage.
+      // Elysia mounts through its own compiler and takes no
+      // `singlePassPipeline` option; the shared core bootstrap (Hono, H3)
+      // runs the single-pass pipeline with the generated binding as the
+      // handler stage. `strictCodegen` still applies on the Elysia path:
+      // a route with no generated invoker is refused there too.
       ...(name === "Elysia" ? {} : { singlePassPipeline: true }),
       fastDispatch: false,
       invokers,

@@ -287,7 +287,10 @@ pass, fail, boundary, missing-case, and unknown-case tests; the gate
 script itself is covered by `scripts/benchmark-gate.spec.ts`, including
 a pass and a fail through the real entry point.
 
-The gate is proven to fail a slowed build, twice:
+The gate is proven to fail a slowed build: `scripts/benchmark-gate.spec.ts`
+covers a fail through the real entry point, with a tiny real run against
+an inflated baseline file failing with exit code 1. Two stronger runs were
+observed by hand and are reported as observations, not as encoded proofs:
 
 - Inflated baseline: the gate run against a copy of the baseline with
   every number doubled failed with exit code 1, naming 8 failing cases.
