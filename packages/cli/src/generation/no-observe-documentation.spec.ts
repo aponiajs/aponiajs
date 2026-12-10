@@ -35,7 +35,7 @@ test("fails by name when the README no longer carries the devtools paragraphs", 
 
 test("fails by name when the README artifact block is present but the surface is not", () => {
   const readme =
-    " The\ndescriptor artifact this starter commits also holds no declaration for the root.\n" +
+    " The\ndescriptor artifact this starter commits holds a declaration for the root.\n" +
     "Nothing is missing: the decorated graph still mounts the devtools surface.\n";
 
   expect(() => stripDevtoolsDocumentation("README.md", readme)).toThrow(
@@ -45,8 +45,8 @@ test("fails by name when the README artifact block is present but the surface is
 
 test("fails by name when the agent guide no longer carries the devtools heading", () => {
   const guide =
-    "That artifact holds no declaration for `AppModule` in this starter, because `aponia build`\n" +
-    "cannot lower it. `aponia build` writes the same two modules without bundling.\n";
+    "That artifact holds a declaration for `AppModule` in this starter: `aponia build`\n" +
+    "records it. `aponia build` writes the same two modules without bundling.\n";
 
   expect(() => stripDevtoolsDocumentation("AGENTS.md", guide)).toThrow(
     'The no-observe guide transform no longer finds the "## Devtools" section it removes.',

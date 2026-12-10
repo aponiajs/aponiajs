@@ -33,6 +33,7 @@ const emptyDescriptors: DescriptorSourceFile["descriptors"] = Object.freeze({
   controllers: [],
   injectables: [],
   gateways: [],
+  dynamicModules: [],
   validationModels: [],
 });
 

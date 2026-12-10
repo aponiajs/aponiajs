@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { AponiaFactory } from "@aponiajs/platform-elysia";
@@ -40,6 +40,12 @@ const frameworkVersion = (
 
 /** The provenance the artifact is generated with, recorded rather than compared. */
 const provenance = Object.freeze({ framework: frameworkVersion, elysia: "1.4.30" });
+
+// The analysis this test runs is ts-morph-bound, and the machine this lane
+// runs on is slow enough that the default 5s limit is marginal: the same test
+// takes ~7s here on the base with no code change. The sibling descriptor
+// integration spec carries the same 30s limit.
+setDefaultTimeout(30_000);
 
 const temporaryDirectories: string[] = [];
 

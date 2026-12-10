@@ -1,3 +1,8 @@
+import type {
+  AnalyzedDynamicModuleBinding,
+  AnalyzedDynamicModuleRegistration,
+} from "./dynamic-module-descriptor.interface.ts";
+
 /**
  * How a token appears in the source the analysis read.
  *
@@ -38,6 +43,14 @@ export interface AnalyzedModuleEntry {
   readonly expression: string;
   /** Why the entry cannot be lowered, or `undefined` when it can. */
   readonly unreadable: string | undefined;
+  /**
+   * The dynamic module registration the entry calls, set only when the entry
+   * is a `forRoot` / `forRootAsync` / `register` / `registerAsync` /
+   * `forFeature` / `forFeatureAsync` call. A registration that could not be
+   * recorded still carries its decline code here, so the emitter reports the
+   * module with that code instead of guessing.
+   */
+  readonly registration?: AnalyzedDynamicModuleRegistration;
 }
 
 /** A constructor parameter an `@Inject()` decorator names a token for. */
@@ -250,4 +263,10 @@ export interface AnalyzedModuleDescriptors {
   readonly injectables: readonly AnalyzedInjectable[];
   readonly gateways: readonly AnalyzedGateway[];
   readonly validationModels: readonly AnalyzedValidationModel[];
+  /**
+   * The dynamic module registrations the file binds to top-level `const`
+   * declarations, in declaration order, so an `@Module()` in another file can
+   * import one by name. See `AnalyzedDynamicModuleBinding`.
+   */
+  readonly dynamicModules: readonly AnalyzedDynamicModuleBinding[];
 }

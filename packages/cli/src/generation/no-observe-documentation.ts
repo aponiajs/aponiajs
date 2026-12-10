@@ -32,9 +32,9 @@ export function stripDevtoolsDocumentation(relativeFile: string, content: string
 function stripReadme(content: string): string {
   const withoutArtifactClaim = replaceBetween(
     content,
-    " The\ndescriptor artifact this starter commits also holds no declaration for",
+    " The\ndescriptor artifact this starter commits holds a declaration for",
     "still mounts the devtools surface.",
-    "\nThe descriptor artifact this starter commits is empty, and the inspection\nthat hands it over reports the decorated graph until the first build fills it.",
+    "\nThe descriptor artifact this starter commits holds a declaration for `AppModule`,\nand the inspection that hands it over reports the declared graph.",
   );
   const withoutSurface = removeParagraphs(
     withoutArtifactClaim,
@@ -53,9 +53,9 @@ function stripReadme(content: string): string {
 function stripAgentsGuide(content: string): string {
   const withoutArtifactClaim = replaceBetween(
     content,
-    "That artifact holds no declaration for `AppModule` in this starter, because",
+    "That artifact holds a declaration for `AppModule` in this starter:",
     "without bundling.",
-    "Both files are stamped with the framework release that wrote them, and the\ninspection refuses one from another release rather than using it, which costs the\noptimization and never a wrong answer. The committed descriptor artifact is\nempty, so the inspection reports the decorated graph until the first build fills\nit. `aponia build` writes the same two modules without bundling.",
+    "Both files are stamped with the framework release that wrote them, and the\ninspection refuses one from another release rather than using it, which costs the\noptimization and never a wrong answer. The committed descriptor artifact holds\nthe `AppModule` declaration, so the inspection reports the declared graph.\n`aponia build` writes the same two modules without bundling.",
   );
 
   return removeSection(withoutArtifactClaim, "## Devtools", "## Authoring rules");
