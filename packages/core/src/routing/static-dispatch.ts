@@ -27,6 +27,28 @@ export interface StaticDispatchTable {
 
 /**
  * Options controlling whether and how `compileStaticDispatchTable` builds the O(1) table.
+ *
+ * The table deliberately does not consult generated invokers (the
+ * `AponiaInvokerArtifact` a boot adopts). Threading them in would mean
+ * passing the mount-to-binding map into this table from both bootstraps and
+ * wrapping each generated handler in a per-request `StaticDispatchRouteContext`
+ * — the allocation this table exists to avoid. It would buy nothing for the
+ * routes the table serves: eligibility (`isStaticEligibleRoute`) is exactly
+ * the set whose generated binding is behaviorally identical to the direct
+ * call — a zero-argument handler with no parameters, schema, interceptors,
+ * filters, pipes, serializer, or view — so the table's direct call and the
+ * generated binding answer the same request the same way. A route with a
+ * generated invoker still runs that binding on the host-mounted handler
+ * (under `singlePassPipeline`) or keeps it as `strictCodegen` coverage
+ * (without the pipeline); the table only ever serves the routes where the
+ * two paths cannot differ. The one observable difference is diagnostic:
+ * the boot records such a route's source as `"generated"` while the table
+ * may be what served the request. The extended table (parameter and schema
+ * routes under `singlePassPipeline`) follows the same rule: its candidates
+ * compile from the mount through `compileSinglePassInvoker` rather than
+ * consulting the artifact, because the generated binding is a pre-compiled
+ * equivalent of that same pipeline, and consulting it would add a second
+ * lookup without changing the answer.
  */
 export interface StaticDispatchCompileOptions {
   readonly enabled?: boolean | undefined;
