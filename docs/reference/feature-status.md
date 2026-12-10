@@ -10,6 +10,7 @@ A package is **Complete** when it has a public interface, Bun tests, documentati
 | --------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `@aponiajs/common`          | Complete | Decorators, descriptors, injection tokens, errors, and WebSocket contracts                                                                |
 | `@aponiajs/compiler`        | Complete | Scoped lifetimes, borrow views, typestate machines, and linear consumption                                                                |
+| `@aponiajs/client`          | Complete | Eden-style typed client from the generated route map, identical on Elysia, Hono, and H3                                                   |
 | `@aponiajs/core`            | Complete | Module graph compilation, provider visibility, and dependency injection scopes                                                            |
 | `@aponiajs/platform-elysia` | Complete | Elysia routes, validation, enhancers, gateways, and versioning                                                                            |
 | `@aponiajs/platform-h3`     | Complete | H3 host backed by the shared framework kernel                                                                                             |

@@ -59,6 +59,7 @@ src/
 |-- descriptors.generated.ts
 |-- invokers.generated.ts
 |-- logger.ts
+|-- routes.generated.ts
 `-- main.ts
 test/
 `-- app.e2e-spec.ts
@@ -71,9 +72,10 @@ test/
 Every later feature is a directory under `src/<resource>/`, holding its module,
 controller, service, models, and tests together.
 
-`src/invokers.generated.ts` and `src/descriptors.generated.ts` sit beside those
-sources and are committed. `bun run build` regenerates both in place, which is why
-a controller or a module change is not live in them until the next build.
+`src/invokers.generated.ts`, `src/descriptors.generated.ts`, and
+`src/routes.generated.ts` sit beside those sources and are committed.
+`bun run build` regenerates all three in place, which is why a controller or a
+module change is not live in them until the next build.
 `src/main.ts` imports neither: a `bunfig.toml` preload registers the platform's
 in-memory compiler, so `bun run dev`, `bun start`, and `bun test` lower the
 decorated graph and compile their routes without a build having run.

@@ -1,0 +1,36 @@
+# @aponiajs/client
+
+> The Eden-style typed client for an Aponia application, working identically on Elysia, Hono, and H3. `createClient` reads the route map `aponia build` writes to `src/routes.generated.ts`, so a wrong method, path, or parameter is a TypeScript error on every platform, and a stale map is refused loudly at boot instead of answering with a 404.
+
+**The map is the contract.** `aponia build` lowers each controller's routes from source into a frozen `routeMapArtifact`: method, joined path, controller, handler, and the schema values for `params`, `query`, `body`, `headers`, `cookie`, and `response`. The client folds that tuple into a call tree — a static segment is a property, a `:param` segment is a call taking the params object, the leaf is keyed by the lowercase method — and infers the body, query, header, and response types from the schema values through `InferValidatorOutput`. A route with no response schema answers `unknown`.
+
+**Freshness is checked at boot, never assumed.** `createClient` with the booted application compares the map against the application's boot diagnostics: the framework stamp must match the running release, every map route must be served, and every live route must be in the map or under a controller the build declined by name. Without the application, only the stamp is checked.
+
+**A generated module can only name what the controller's file can name.** A schema the file neither imports nor exports declines the whole controller, recorded in `declined` with the reason. Export the schema — a shared `models/` or `<resource>.schemas.ts` file — and the build lowers it.
+
+## What this package exports
+
+```ts
+import { createClient, assertRouteMapFresh, readLiveRoutes } from "@aponiajs/client";
+import type {
+  ClientFetch,
+  ClientResult,
+  CreateClientOptions,
+  RouteMapArtifact,
+  Treaty,
+} from "@aponiajs/client";
+import { ClientRouteError, StaleRouteMapError } from "@aponiajs/client";
+```
+
+- `createClient(map, baseUrl, options?)` — the typed treaty. `options.application` enables the live freshness check; `options.prefix` is prepended to requests and stripped from live routes before comparing; `options.fetch` defaults to the global `fetch`; `options.headers` apply to every call.
+- `assertRouteMapFresh(map, liveRoutes?, options?)` — the freshness check on its own. Throws `StaleRouteMapError` with `details.reason` of `"framework"`, `"missing-route"`, or `"unknown-route"`.
+- `readLiveRoutes(application)` — the live routes from an application's boot diagnostics, or `undefined` when the application carries none.
+- `ClientRouteError` (`UNKNOWN_CLIENT_ROUTE`) — a call naming a method the map has no route for.
+- `StaleRouteMapError` (`STALE_ROUTE_MAP`) — a map that predates the application.
+
+## Links
+
+- [Package README](./README.md)
+- [Client how-to](../../docs/services/client.md)
+- [Platform parity](../../docs/platforms/platform-parity.md)
+- [Published packages](../../docs/reference/packages.md)

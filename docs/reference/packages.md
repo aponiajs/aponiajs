@@ -12,6 +12,7 @@ Use the install column for the package you need. The CLI installs globally. `cre
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | `@aponiajs/common`          | Decorators and contracts for modules, routes, dependency injection, and WebSockets                                      | `bun add @aponiajs/common`                            |
 | `@aponiajs/compiler`        | Scoped lifetimes, borrow views, typestate, and linear consumption                                                       | `bun add @aponiajs/compiler`                          |
+| `@aponiajs/client`          | Eden-style typed client from the generated route map, identical on Elysia, Hono, and H3                                 | `bun add @aponiajs/client`                            |
 | `@aponiajs/core`            | Module graph, provider visibility, container, and dependency scopes                                                     | `bun add @aponiajs/core`                              |
 | `@aponiajs/platform-elysia` | Default HTTP platform with Elysia routes, plugins, and WebSockets                                                       | `bun add @aponiajs/platform-elysia elysia@2.0.0-rc.4` |
 | `@aponiajs/platform-h3`     | HTTP and WebSocket support on H3                                                                                        | `bun add @aponiajs/platform-h3`                       |
@@ -97,6 +98,7 @@ holds nothing closable.
 | @aponiajs/platform-elysia | Yes (`PluginModule`)         | Yes (`PluginModule`) | —                  | None                                                  | Native plugins register through `PluginModule.forRoot` / `forRootAsync` and `wrapElysiaPlugin`, which returns a full `AponiaPlugin`. |
 | @aponiajs/common          | —                            | —                    | —                  | —                                                     | Contracts only; no module registration.                                                                                              |
 | @aponiajs/compiler        | —                            | —                    | —                  | —                                                     | Lifetimes only; no module registration.                                                                                              |
+| @aponiajs/client          | —                            | —                    | —                  | None                                                  | Typed client only; no module registration.                                                                                           |
 | @aponiajs/platform-h3     | —                            | —                    | —                  | —                                                     | Host binding only; no module registration.                                                                                           |
 | @aponiajs/platform-hono   | —                            | —                    | —                  | —                                                     | Host binding only; no module registration.                                                                                           |
 | @aponiajs/platform-node   | —                            | —                    | —                  | —                                                     | Host binding only; no module registration.                                                                                           |
@@ -166,6 +168,10 @@ Use a bounded cache for reusable application data with a time to live (TTL) and 
 ### `@aponiajs/compiler`
 
 Use lifetimes and explicit state transitions to constrain runtime use of shared resources. The package provides revocable scopes, deep readonly and exclusive borrow views, a first-in, first-out async reader-writer lock, immutable typestate machines, and linear consumption. `scope.guard` binds methods and getters to their target so that class instances with `#private` fields work during the lifetime. Access after revocation throws `STALE_LIFETIME`. Runtime borrow views cover plain objects and arrays. Readonly protection for `Map`, `Set`, `Date`, and class instances is type-level only. [Package README](../../packages/compiler/README.md) · [Safety invariants](../build/invariants.md)
+
+### `@aponiajs/client`
+
+Call an application's routes from a typed client that works identically on Elysia, Hono, and H3. `createClient` reads the route map `aponia build` writes to `src/routes.generated.ts`, so a wrong method, path, or parameter is a TypeScript error on every platform, with no `@elysia/eden` dependency. Passing the booted application refuses a stale map at boot with `StaleRouteMapError` instead of answering with a 404. The client is a leaf: it depends only on `@aponiajs/common`, and no framework package imports it. [Package README](../../packages/client/README.md) · [Client how-to](../services/client.md) · [Platform parity](../platforms/platform-parity.md)
 
 ### `@aponiajs/compression`
 

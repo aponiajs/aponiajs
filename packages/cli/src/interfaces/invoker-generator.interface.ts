@@ -1,4 +1,5 @@
 import type { DeclinedDescriptor } from "./descriptor-emitter.interface.ts";
+import type { DeclinedRouteMapController } from "./route-map.interface.ts";
 import type { SchematicChange } from "./schematic.interface.ts";
 
 /** The `aponia build` options: working directory, project, and dry-run flag. */
@@ -32,4 +33,13 @@ export interface GenerateInvokersResult {
    * declaration keeps booting through the runtime's own path.
    */
   readonly declined: readonly DeclinedDescriptor[];
+  /**
+   * Every controller this build could not lower into the generated route map,
+   * in the order the emitter met them.
+   *
+   * It is reported rather than fatal, for the same reason as `declined`: the
+   * controller keeps answering through the application's own routes, and the
+   * map simply cannot name it until its source changes.
+   */
+  readonly routeMapDeclined: readonly DeclinedRouteMapController[];
 }

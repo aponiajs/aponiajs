@@ -91,48 +91,49 @@ Use the version scripts and the workflows for package versions, Git tags, and np
 
 ### Publishable packages
 
-Use this list to check that all 40 publishable packages reached npm. The `aponiajs` facade remains private. [Package catalog](../reference/packages.md)
+Use this list to check that all 41 publishable packages reached npm. The `aponiajs` facade remains private. [Package catalog](../reference/packages.md)
 
 1. `@aponiajs/common`
 2. `@aponiajs/core`
 3. `@aponiajs/compiler`
-4. `@aponiajs/platform-h3`
-5. `@aponiajs/platform-hono`
-6. `@aponiajs/platform-node`
-7. `@aponiajs/platform-elysia`
-8. `@aponiajs/schematics`
-9. `@aponiajs/cli`
-10. `create-aponia`
-11. `@aponiajs/devtools`
-12. `@aponiajs/cron`
-13. `@aponiajs/graphql`
-14. `@aponiajs/cors`
-15. `@aponiajs/testing`
-16. `@aponiajs/openapi`
-17. `@aponiajs/mcp`
-18. `@aponiajs/cache`
-19. `@aponiajs/events`
-20. `@aponiajs/http`
-21. `@aponiajs/rate-limit`
-22. `@aponiajs/security`
-23. `@aponiajs/session`
-24. `@aponiajs/compression`
-25. `@aponiajs/auth`
-26. `@aponiajs/queue`
-27. `@aponiajs/database`
-28. `@aponiajs/microservices`
-29. `@aponiajs/serverless`
-30. `@aponiajs/nitro`
-31. `@aponiajs/view`
-32. `@aponiajs/config`
-33. `@aponiajs/cqrs`
-34. `@aponiajs/mapped-types`
-35. `@aponiajs/serve-static`
-36. `@aponiajs/terminus`
-37. `@aponiajs/metrics`
-38. `@aponiajs/opentelemetry`
-39. `@aponiajs/idempotency`
-40. `@aponiajs/redis`
+4. `@aponiajs/client`
+5. `@aponiajs/platform-h3`
+6. `@aponiajs/platform-hono`
+7. `@aponiajs/platform-node`
+8. `@aponiajs/platform-elysia`
+9. `@aponiajs/schematics`
+10. `@aponiajs/cli`
+11. `create-aponia`
+12. `@aponiajs/devtools`
+13. `@aponiajs/cron`
+14. `@aponiajs/graphql`
+15. `@aponiajs/cors`
+16. `@aponiajs/testing`
+17. `@aponiajs/openapi`
+18. `@aponiajs/mcp`
+19. `@aponiajs/cache`
+20. `@aponiajs/events`
+21. `@aponiajs/http`
+22. `@aponiajs/rate-limit`
+23. `@aponiajs/security`
+24. `@aponiajs/session`
+25. `@aponiajs/compression`
+26. `@aponiajs/auth`
+27. `@aponiajs/queue`
+28. `@aponiajs/database`
+29. `@aponiajs/microservices`
+30. `@aponiajs/serverless`
+31. `@aponiajs/nitro`
+32. `@aponiajs/view`
+33. `@aponiajs/config`
+34. `@aponiajs/cqrs`
+35. `@aponiajs/mapped-types`
+36. `@aponiajs/serve-static`
+37. `@aponiajs/terminus`
+38. `@aponiajs/metrics`
+39. `@aponiajs/opentelemetry`
+40. `@aponiajs/idempotency`
+41. `@aponiajs/redis`
 
 The workflow publishes in archive path order. The artifact directories encode the dependency order, so `@aponiajs/compiler` publishes before `@aponiajs/core`, which depends on it. Use the workflow logs for the actual order and the results of each publish. [Publish workflow](../../.github/workflows/publish.yml)
 

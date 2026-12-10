@@ -1,4 +1,5 @@
 import type { DeclinedDescriptor } from "../interfaces/descriptor-emitter.interface.ts";
+import type { DeclinedRouteMapController } from "../interfaces/route-map.interface.ts";
 import type { GenerateInvokersResult } from "../interfaces/invoker-generator.interface.ts";
 
 /**
@@ -14,6 +15,7 @@ export function formatBuildReport(result: GenerateInvokersResult): readonly stri
   return [
     ...result.changes.map((change) => `${change.kind} ${change.path}`),
     ...result.declined.map(describeDecline),
+    ...result.routeMapDeclined.map(describeRouteMapDecline),
   ];
 }
 
@@ -28,4 +30,16 @@ function describeDecline(decline: DeclinedDescriptor): string {
   return decline.kind === "module"
     ? `DECLINED module ${decline.module}: ${decline.reason}`
     : `DECLINED route ${decline.module}.${decline.controller}.${decline.method}: ${decline.reason}`;
+}
+
+/**
+ * One line per controller a build could not lower into the route map.
+ *
+ * The wording names the controller and its file rather than only the class,
+ * because two controllers in one project cannot share a class name — the
+ * analysis throws on that — while the file is what the author has to open to
+ * change it.
+ */
+function describeRouteMapDecline(decline: DeclinedRouteMapController): string {
+  return `DECLINED route map controller ${decline.controller} in ${decline.file}: ${decline.reason}`;
 }

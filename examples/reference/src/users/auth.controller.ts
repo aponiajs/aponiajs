@@ -3,10 +3,9 @@ import { JwtService } from "@aponiajs/auth";
 import { httpErrors } from "@aponiajs/platform-elysia";
 import { z } from "zod";
 import { newTokenId } from "../infrastructure.ts";
+import { Login } from "./users.schemas.ts";
 import { UsersService } from "./users.service.ts";
 import type { PublicUser } from "./users.types.ts";
-
-const Login = z.object({ email: z.email(), password: z.string().min(1) });
 
 export interface LoginResponse {
   readonly token: string;
