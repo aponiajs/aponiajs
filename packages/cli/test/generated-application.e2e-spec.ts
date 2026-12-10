@@ -56,6 +56,14 @@ test("packed workspaces generate an application that installs, validates, builds
         "03-platform-elysia",
         bunTemporaryDirectory,
       ),
+      // `@aponiajs/core` depends on this package, so a generated application
+      // resolves it from the registry unless the lane packs it too.
+      lifetimes: await packWorkspace(
+        "packages/lifetimes",
+        archiveDirectory,
+        "04-lifetimes",
+        bunTemporaryDirectory,
+      ),
       devtools: await packWorkspace(
         "packages/devtools",
         archiveDirectory,
@@ -107,8 +115,14 @@ test("packed workspaces generate an application that installs, validates, builds
             "@aponiajs/schematics": `file:${archives.schematics}`,
             "create-aponia": `file:${archives.createAponia}`,
           },
+          // The packed CLI also depends on `@aponiajs/common` and
+          // `@aponiajs/compiler`, so the runner resolves them from the
+          // registry unless the lane overrides them too. Both archives
+          // are already packed above for the generated application.
           overrides: {
             "@aponiajs/cli": `file:${archives.cli}`,
+            "@aponiajs/common": `file:${archives.common}`,
+            "@aponiajs/compiler": `file:${archives.compiler}`,
             "@aponiajs/schematics": `file:${archives.schematics}`,
           },
         },
@@ -199,6 +213,7 @@ test("packed workspaces generate an application that installs, validates, builds
     ] as const;
     const localOverrides = [
       ["@aponiajs/compiler", archives.compiler],
+      ["@aponiajs/lifetimes", archives.lifetimes],
       ["@aponiajs/schematics", archives.schematics],
       ["@aponiajs/testing", archives.testing],
     ] as const;
@@ -315,14 +330,16 @@ async function assertInstalledPackageGraph(
   projectDirectory: string,
   version: string,
 ): Promise<void> {
+  // `@aponiajs/compiler` has no runtime dependency, so there is no
+  // compiler edge to assert here.
   await assertPackageDependency(
-    join(projectDirectory, "node_modules/@aponiajs/compiler/package.json"),
+    join(projectDirectory, "node_modules/@aponiajs/core/package.json"),
     "@aponiajs/common",
     version,
   );
   await assertPackageDependency(
     join(projectDirectory, "node_modules/@aponiajs/core/package.json"),
-    "@aponiajs/common",
+    "@aponiajs/lifetimes",
     version,
   );
   await assertPackageDependency(
