@@ -12,6 +12,7 @@ Use these guides when you need to organize an AponiaJS application, share a depe
 | [Lifecycle](./lifecycle.md)                           | Initialize resources, close them in order, and report readiness and liveness.                     |
 | [Request context](./request-context.md)               | Carry a request identifier or other request-local data through asynchronous work.                 |
 | [Execution enhancers](./enhancers.md)                 | Run guards, interceptors, filters, pipes, or middleware around a handler.                         |
+| [Single-pass pipeline](./single-pass-pipeline.md)     | Run the v2 pipeline with guard-before-decode and the `interceptBefore` short-circuit.             |
 | [Logging](./logging.md)                               | Configure the logger and identify where a startup or request failure was reported.                |
 | [Testing an application](./testing.md)                | Send a request to a booted application and replace dependencies in tests.                         |
 | [Compiler invariants](./invariants.md)                | Limit access to temporary resources, coordinate shared state, or enforce valid state transitions. |

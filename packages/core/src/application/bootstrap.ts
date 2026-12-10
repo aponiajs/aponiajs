@@ -32,7 +32,8 @@ import {
   compileStaticDispatchTable,
   type StaticDispatchTable,
 } from "../routing/static-dispatch.ts";
-import { createRouteHandler } from "../routing/route-handler.ts";
+import { createRouteExecutionRuntime, createRouteHandler } from "../routing/route-handler.ts";
+import { createSinglePassRouteHandler } from "../routing/single-pass-pipeline.ts";
 import {
   resolveApplicationPipe,
   resolveApplicationPipes,
@@ -905,7 +906,16 @@ export function createBootstrapFactory<TNative>(host: PlatformHost<TNative, unkn
     }
 
     for (const mount of [...routes].sort(compareRouteSpecificity)) {
-      const base = createRouteHandler(mount, kernelOptions);
+      // The single-pass pipeline is an opt-in execution mode, not a second
+      // boot: the flag selects the per-route handler the host mounts, and the
+      // rest of the boot — graph, lifecycle, gateways, probes — is identical.
+      // The option flows through the platform factories untouched, so Hono,
+      // H3, and Node honor it with no platform change; Elysia mounts through
+      // its own compiler and ignores it until its adapter wires the pipeline.
+      const base =
+        options.singlePassPipeline === true
+          ? createSinglePassRouteHandler(mount, kernelOptions)
+          : createRouteHandler(mount, kernelOptions);
       const handler =
         requestContext === undefined
           ? base
@@ -1046,6 +1056,11 @@ export function createBootstrapFactory<TNative>(host: PlatformHost<TNative, unkn
       hasStaticAssets: options.staticAssets !== undefined,
       globalPipesCount: globalPipes.length,
       logger: logger as LoggerService | undefined,
+      // The extended table (params/schema routes) only exists on the
+      // single-pass pipeline: its matchers answer through the new invokers.
+      ...(options.singlePassPipeline === true
+        ? { singlePass: { runtime: createRouteExecutionRuntime(kernelOptions) } }
+        : {}),
     });
     diagnosticsRef.current = Object.freeze({
       framework: null,

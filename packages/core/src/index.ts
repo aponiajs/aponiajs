@@ -126,8 +126,19 @@ export {
   executeMountedRoute,
 } from "./routing/route-handler.ts";
 export type { RouteExecutionRuntime } from "./routing/route-handler.ts";
-export { compileStaticDispatchTable } from "./routing/static-dispatch.ts";
+export {
+  SINGLE_PASS_STAGE_ORDER,
+  compileSinglePassInvoker,
+  createSinglePassRouteHandler,
+} from "./routing/single-pass-pipeline.ts";
 export type {
+  GeneratedInvoker,
+  GeneratedInvokerContext,
+  SinglePassStage,
+} from "./routing/single-pass-pipeline.ts";
+export { compileRouteMatcher, compileStaticDispatchTable } from "./routing/static-dispatch.ts";
+export type {
+  RouteMatcher,
   StaticDispatchCompileOptions,
   StaticDispatchTable,
 } from "./routing/static-dispatch.ts";

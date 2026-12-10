@@ -88,7 +88,15 @@ export function createRouteExecutionRuntime(options: HttpKernelOptions): RouteEx
  * @param options - The logger, state, pipes, and policies the boot resolved.
  * @returns A handler that answers one request with a `Response`.
  */
-interface CompiledRouteExecution {
+/**
+ * The boot-compiled state one route's pipeline runs with.
+ *
+ * Shared by the old pipeline and the single-pass pipeline, so both run the
+ * same compiled guards, validators, and argument plan.
+ *
+ * @internal
+ */
+export interface CompiledRouteExecution {
   readonly contextMask: number;
   readonly hasBodyDecoding: boolean;
   readonly hasSchemaSlots: boolean;
@@ -170,7 +178,13 @@ function computeRouteContextMask(mount: MountedRoute, handlerLength: number): nu
   return mask;
 }
 
-function compileRouteExecution(
+/**
+ * Compiles the guards, validators, argument plan, and settings one route's
+ * pipeline runs with, once at boot.
+ *
+ * @internal
+ */
+export function compileRouteExecution(
   mount: MountedRoute,
   runtime: RouteExecutionRuntime,
 ): CompiledRouteExecution {
@@ -263,16 +277,14 @@ function compileRouteExecution(
 }
 
 /**
- * Creates the handler one mounted route runs on a platform's own router.
+ * Refuses the mount at boot when a route declares authorization metadata no
+ * guard reads. Shared by the old pipeline and the single-pass pipeline: the
+ * check runs while the route mounts, not at the first request that should
+ * have been refused.
  *
- * @param mount - The route the platform mounted.
- * @param options - The logger, state, pipes, and policies the boot resolved.
- * @returns A handler that answers one request with a `Response`.
+ * @internal
  */
-export function createRouteHandler(
-  mount: MountedRoute,
-  options: HttpKernelOptions,
-): (context: PlatformRouteContext) => Response | Promise<Response> {
+export function assertRouteHandlerCoverage(mount: MountedRoute): void {
   // A route whose `@Roles`/`@Permissions` metadata no guard reads would
   // silently answer unprotected. Fail the boot while the route mounts, not
   // at the first request that should have been refused. The handler is read
@@ -291,6 +303,20 @@ export function createRouteHandler(
       guards: mount.guards,
     });
   }
+}
+
+/**
+ * Creates the handler one mounted route runs on a platform's own router.
+ *
+ * @param mount - The route the platform mounted.
+ * @param options - The logger, state, pipes, and policies the boot resolved.
+ * @returns A handler that answers one request with a `Response`.
+ */
+export function createRouteHandler(
+  mount: MountedRoute,
+  options: HttpKernelOptions,
+): (context: PlatformRouteContext) => Response | Promise<Response> {
+  assertRouteHandlerCoverage(mount);
   const runtime = createRouteExecutionRuntime(options);
   const compiled = compileRouteExecution(mount, runtime);
   const hasHooks = runtime.requestHooks.length > 0;
@@ -497,14 +523,16 @@ export async function executeMountedRoute(
 }
 
 /**
- * Decodes and validates the slots one route declares.
+ * Decodes and validates the query, params, headers, and cookie slots one
+ * route declares, calling each boot-compiled validator directly.
  *
- * A body is read when the route declares a body slot or binds `@Body()`;
- * query, params, headers, and cookies are validated only when the schema names
- * them. The decoded values replace the raw context fields, so a handler reads
- * exactly what the validator produced.
+ * The body slot is decoded separately by {@link decodeBodySlot} because it
+ * reads the request stream, while these slots read values the host already
+ * parsed. Shared by the old pipeline and the single-pass pipeline.
+ *
+ * @internal
  */
-function decodeSyncSchemaSlots(
+export function decodeSyncSchemaSlots(
   context: PlatformRouteContext,
   compiled: CompiledRouteExecution,
 ): void | Promise<void> {
@@ -580,6 +608,11 @@ function decodeSyncSchemaSlots(
 
 /**
  * Decodes and validates a route's incoming request slots into a `RouteContext`.
+ *
+ * A body is read when the route declares a body slot or binds `@Body()`;
+ * query, params, headers, and cookies are validated only when the schema names
+ * them. The decoded values replace the raw context fields, so a handler reads
+ * exactly what the validator produced.
  */
 export async function decodeRouteRequest(
   mount: MountedRoute,
@@ -588,24 +621,51 @@ export async function decodeRouteRequest(
   compiled?: CompiledRouteExecution,
 ): Promise<void> {
   const effective = compiled ?? compileRouteExecution(mount, runtime);
-  if (effective.hasBodyDecoding) {
-    const body = stripDangerousKeys(await readBody(context.request, runtime.maxBodyBytes));
-    if (effective.compiledBodyValidator === undefined) {
-      (context as unknown as Record<string, unknown>).body = body;
-    } else {
-      const validated = effective.compiledBodyValidator(body);
-      (context as unknown as Record<string, unknown>).body = isPromiseLike(validated)
-        ? await validated
-        : validated;
-    }
-  }
+  await decodeBodySlot(context, runtime, effective);
   const slots = decodeSyncSchemaSlots(context, effective);
   if (isPromiseLike(slots)) {
     await slots;
   }
 }
 
-function applyCompiledRouteSettings(
+/**
+ * Reads and validates the body slot, when the route declares one.
+ *
+ * A body is read when the route declares a body slot or binds `@Body()`; the
+ * validated value replaces the raw context field, so a handler reads exactly
+ * what the validator produced. The body is a fresh `JSON.parse` result (or a
+ * fresh copy when sanitizing removed a key), so the body validator receives a
+ * request-owned object it may convert in place.
+ *
+ * @internal
+ */
+export async function decodeBodySlot(
+  context: PlatformRouteContext,
+  runtime: RouteExecutionRuntime,
+  compiled: CompiledRouteExecution,
+): Promise<void> {
+  if (!compiled.hasBodyDecoding) {
+    return;
+  }
+  const body = stripDangerousKeys(await readBody(context.request, runtime.maxBodyBytes));
+  if (compiled.compiledBodyValidator === undefined) {
+    (context as unknown as Record<string, unknown>).body = body;
+  } else {
+    const validated = compiled.compiledBodyValidator(body);
+    (context as unknown as Record<string, unknown>).body = isPromiseLike(validated)
+      ? await validated
+      : validated;
+  }
+}
+
+/**
+ * Applies the headers, status, and SSE settings one route declares, from the
+ * boot-compiled header list. Shared by the old pipeline and the single-pass
+ * pipeline.
+ *
+ * @internal
+ */
+export function applyCompiledRouteSettings(
   route: MountedRoute["route"],
   compiled: CompiledRouteExecution,
   context: PlatformRouteContext,
