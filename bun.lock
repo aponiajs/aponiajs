@@ -30,8 +30,13 @@
       "dependencies": {
         "@aponiajs/common": "workspace:*",
         "@aponiajs/core": "workspace:*",
+        "@aponiajs/metrics": "workspace:*",
+        "@aponiajs/openapi": "workspace:*",
+        "@aponiajs/opentelemetry": "workspace:*",
         "@aponiajs/platform-elysia": "workspace:*",
+        "@aponiajs/terminus": "workspace:*",
         "elysia": "2.0.0-rc.4",
+        "zod": "^4.6.6",
       },
     },
     "examples/configuration": {

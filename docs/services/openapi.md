@@ -58,6 +58,17 @@ The response is `200` and includes the `get` operation under
 `paths["/widgets/{id}"]`. The HTML index is available at `/openapi`. The `path`
 option moves both endpoints together.
 
+## Serving in production
+
+The document is served unless `NODE_ENV` is `"production"`, where it is off
+by default: serving the application's API shape in production is an explicit
+opt-in, not a default. `enabled: true` serves it in production;
+`enabled: false` turns it off anywhere. A disabled registration still
+provides and exports the configuration, so the application reads its own
+metadata back, but mounts no controller and serves no document. When a test
+passes `NODE_ENV` through the registration's `source`, that value is what
+the default reads. [Observability defaults](./observability.md)
+
 An import of this dynamic registration causes `aponia build` to decline
 ahead-of-time lowering for the importing module. The application lowers the
 root from its decorators at startup and serves the document. [Build](../tooling/cli.md#build)

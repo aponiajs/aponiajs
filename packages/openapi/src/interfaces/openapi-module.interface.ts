@@ -63,4 +63,19 @@ export interface OpenApiModuleOptions {
    * written in source and a wrong one is a mistake in the declaration itself.
    */
   readonly path?: string;
+  /**
+   * Whether the document is served.
+   *
+   * Defaults to `true` unless `NODE_ENV` is `"production"`, where it
+   * defaults to `false`: serving the application's API shape in
+   * production is an explicit opt-in, not a default. Pass `true` to serve
+   * it in production, `false` to turn it off anywhere. When `source`
+   * carries `NODE_ENV`, that value is what the default reads, so a test
+   * states the environment without mutating the process.
+   *
+   * A disabled registration still provides and exports the configuration
+   * — an application may read its own metadata — but mounts no
+   * controller, so no document is served.
+   */
+  readonly enabled?: boolean;
 }

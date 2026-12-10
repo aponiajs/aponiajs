@@ -56,11 +56,24 @@ export class OpenApiModule {
    * @returns A frozen registration the application's `imports` accepts.
    */
   static forRoot(options: OpenApiModuleOptions): DynamicModule {
-    const { configuration, source, key, path } = options;
+    const { configuration, source, key, path, enabled } = options;
     const documentPath = path ?? defaultPath;
     const moduleKey = key ?? defaultKey;
 
     assertDocumentPath(documentPath);
+
+    if (resolveOpenApiEnabled(enabled, source) === false) {
+      // Disabled: the module still provides and exports the configuration,
+      // so an application reads its own metadata back, but mounts no
+      // controller and serves no document.
+      return dynamicModule({
+        module: OpenApiModule,
+        id: `OpenApiModule[${moduleKey}]`,
+        instanceId: Symbol.for(`aponia.openapi:${moduleKey}`),
+        providers: [provideConfiguration(configuration, source === undefined ? undefined : { source })],
+        exports: [configuration],
+      });
+    }
 
     return dynamicModule({
       module: OpenApiModule,
@@ -93,6 +106,27 @@ export class OpenApiModule {
   static register(options: OpenApiModuleOptions): DynamicModule {
     return OpenApiModule.forRoot(options);
   }
+}
+
+/**
+ * Resolves whether the document is served.
+ *
+ * An explicit option wins. Otherwise the environment decides: production
+ * does not serve the API shape unless the application opts in. The
+ * `source` record is the environment substitute a test passes, so the
+ * default reads `NODE_ENV` from it first and never touches
+ * `process.env` when a test states the environment.
+ */
+function resolveOpenApiEnabled(
+  enabled: boolean | undefined,
+  source: Readonly<Record<string, unknown>> | undefined,
+): boolean {
+  if (enabled !== undefined) {
+    return enabled;
+  }
+  const fromSource = source?.NODE_ENV;
+  const nodeEnv = typeof fromSource === "string" ? fromSource : process.env.NODE_ENV;
+  return nodeEnv !== "production";
 }
 
 /**
