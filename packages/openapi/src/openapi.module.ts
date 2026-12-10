@@ -1,36 +1,20 @@
 import { Module, dynamicModule, provideFactory, type DynamicModule } from "@aponiajs/common";
-import { provideConfiguration, requirePlatformCapabilities } from "@aponiajs/common";
+import {
+  provideConfiguration,
+  provideRequestLifecycleHooksAsync,
+  requirePlatformCapabilities,
+} from "@aponiajs/common";
 import { APPLICATION_CONTAINER, type ApplicationContainerRef } from "@aponiajs/core";
 import {
-  createOpenApiController,
+  createOpenApiLifecycleHook,
   OPENAPI_RUNTIME,
   type OpenApiRuntime,
-} from "./document/openapi.controller.ts";
+} from "./document/openapi-lifecycle.provider.ts";
 import { readOpenApiInfo } from "./document/openapi-document.ts";
 import type { OpenApiModuleOptions } from "./interfaces/openapi-module.interface.ts";
 
 const defaultKey = "openapi";
 const defaultPath = "/openapi";
-
-/**
- * One controller class per registration identity.
- *
- * Two registrations that share a key are one module identity, and a graph
- * refuses them before either mounts. Reusing the generated class is what lets
- * that refusal be the module's rather than a duplicate-route refusal from two
- * identical classes.
- */
-const controllers = new Map<string, ReturnType<typeof createOpenApiController>>();
-
-function controllerFor(mountPath: string, key: string): ReturnType<typeof createOpenApiController> {
-  const identity = `${key}:${mountPath}`;
-  let controller = controllers.get(identity);
-  if (controller === undefined) {
-    controller = createOpenApiController(mountPath);
-    controllers.set(identity, controller);
-  }
-  return controller;
-}
 
 /**
  * The module an application imports to serve an OpenAPI document for its own
@@ -44,8 +28,9 @@ function controllerFor(mountPath: string, key: string): ReturnType<typeof create
  * ```
  *
  * The document is built from the compiled route plans the application declared
- * and served by a controller, so the same registration answers the same
- * document on every platform.
+ * and served by a request lifecycle hook, so the same registration answers the
+ * same document on every platform — and an application that enables strict
+ * code generation needs no generated invoker for a route it never declared.
  */
 @Module({})
 export class OpenApiModule {
@@ -64,8 +49,8 @@ export class OpenApiModule {
 
     if (resolveOpenApiEnabled(enabled, source) === false) {
       // Disabled: the module still provides and exports the configuration,
-      // so an application reads its own metadata back, but mounts no
-      // controller and serves no document.
+      // so an application reads its own metadata back, but registers no
+      // hook and serves no document.
       return dynamicModule({
         module: OpenApiModule,
         id: `OpenApiModule[${moduleKey}]`,
@@ -93,9 +78,11 @@ export class OpenApiModule {
               container: () => container.current,
             }),
         ),
+        provideRequestLifecycleHooksAsync([OPENAPI_RUNTIME], (runtime) =>
+          createOpenApiLifecycleHook(runtime),
+        ),
         requirePlatformCapabilities("openapi", ["http"]),
       ],
-      controllers: [controllerFor(documentPath, moduleKey)],
       exports: [configuration],
     });
   }

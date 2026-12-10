@@ -41,7 +41,7 @@ When `enabled` is omitted, the document is served unless `NODE_ENV` is
 `"production"`. Serving the application's API shape in production is an
 explicit opt-in, not a default. A disabled registration still provides and
 exports the configuration, so the application reads its own metadata back;
-it mounts no controller and serves no document. [OpenAPI](./openapi.md)
+it registers no hook and serves no document. [OpenAPI](./openapi.md)
 
 ## Metrics: on, and protected where it matters
 

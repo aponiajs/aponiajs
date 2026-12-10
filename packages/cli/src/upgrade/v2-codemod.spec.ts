@@ -31,6 +31,11 @@ describe("runV2Codemod", () => {
       `import { LifetimeScope } from "@aponiajs/compiler";\nimport { CacheModule } from "@aponiajs/cache";\nconst m = CacheModule.register({});\n`,
     );
     await Bun.write(join(root, "src", "plain.ts"), `export const one = 1;\n`);
+    await mkdir(join(root, "node_modules", "probe"), { recursive: true });
+    await Bun.write(
+      join(root, "node_modules", "probe", "ignored.ts"),
+      `const m = CacheModule.register({});\n`,
+    );
     await Bun.write(
       join(root, "package.json"),
       `${JSON.stringify({ name: "probe", scripts: { "version:promote": "bun run version:bump" } }, undefined, 2)}\n`,
@@ -54,6 +59,12 @@ describe("runV2Codemod", () => {
       );
       expect(await Bun.file(join(root, "package.json")).text()).toContain("version:patch");
       expect(await Bun.file(join(root, "src", "plain.ts")).text()).toBe(`export const one = 1;\n`);
+      expect(result.changes.map((change) => change.path)).not.toContain(
+        "node_modules/probe/ignored.ts",
+      );
+      expect(await Bun.file(join(root, "node_modules", "probe", "ignored.ts")).text()).toBe(
+        `const m = CacheModule.register({});\n`,
+      );
     } finally {
       await rm(root, { recursive: true, force: true });
     }

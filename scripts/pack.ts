@@ -98,8 +98,8 @@ export async function packPackages(options: PackPackagesOptions = {}): Promise<P
   return { packed: Object.freeze(packed), failures: Object.freeze(failures) };
 }
 
-export async function runPackEntry(): Promise<PackResult> {
-  const result = await packPackages();
+export async function runPackEntry(options: PackPackagesOptions = {}): Promise<PackResult> {
+  const result = await packPackages(options);
   for (const name of result.packed) {
     console.log(`✓ ${name}`);
   }

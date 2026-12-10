@@ -65,7 +65,7 @@ by default: serving the application's API shape in production is an explicit
 opt-in, not a default. `enabled: true` serves it in production;
 `enabled: false` turns it off anywhere. A disabled registration still
 provides and exports the configuration, so the application reads its own
-metadata back, but mounts no controller and serves no document. When a test
+metadata back, but serves no document. When a test
 passes `NODE_ENV` through the registration's `source`, that value is what
 the default reads. [Observability defaults](./observability.md)
 
@@ -132,7 +132,7 @@ It also omits routes whose paths start with the document's mount path.
 
 Use one registration per application. `key` identifies the registration and
 defaults to `"openapi"`. A repeated key causes `DUPLICATE_MODULE`. Distinct keys
-and distinct paths create separate controllers and documents. Reading a
+and distinct paths create separate hooks and documents. Reading a
 configuration token exported by both registrations raises `AMBIGUOUS_PROVIDER`.
 
 ## Errors

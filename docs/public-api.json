@@ -1249,6 +1249,10 @@
           "kind": "type"
         },
         {
+          "name": "DiscoveryModule",
+          "kind": "value"
+        },
+        {
           "name": "DiscoveryService",
           "kind": "value"
         },

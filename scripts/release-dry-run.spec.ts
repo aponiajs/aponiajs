@@ -2,7 +2,7 @@ import { copyFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, test } from "bun:test";
-import { packCommand, packPackages } from "./pack.ts";
+import { packCommand, packPackages, runPackEntry } from "./pack.ts";
 
 /**
  * `release:dry-run` is `bun run scripts/pack.ts`: one script that dry-run
@@ -89,6 +89,28 @@ describe("packPackages", () => {
       expect(result.packed).toEqual(["probe-alpha", "probe-gamma"]);
       expect(result.failures.map((failure) => failure.packageName)).toEqual(["probe-beta"]);
       expect(result.failures[0]?.output).toBe("pack failed");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("runPackEntry", () => {
+  test("reports the packed packages and the failures", async () => {
+    const root = await fixtureRoot(["alpha", "beta"]);
+    try {
+      const result = await runPackEntry({
+        root,
+        run: async (args) => {
+          const directory = args.at(3) ?? "";
+          if (directory.endsWith("beta")) {
+            return { exitCode: 1, stdout: "", stderr: "pack failed" };
+          }
+          return { exitCode: 0, stdout: "packed", stderr: "" };
+        },
+      });
+      expect(result.packed).toEqual(["probe-alpha"]);
+      expect(result.failures.map((failure) => failure.packageName)).toEqual(["probe-beta"]);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

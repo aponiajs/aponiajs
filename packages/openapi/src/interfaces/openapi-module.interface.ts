@@ -42,7 +42,7 @@ export interface OpenApiModuleOptions {
    * Defaults to `"openapi"`.
    *
    * A distinct key is a second module and a second document. Each registration
-   * mounts its own controller at its own path, so an application that declares
+   * serves its own document at its own path, so an application that declares
    * two registrations under distinct keys gets two graph nodes and two
    * documents: the path of each serves the document its own configuration
    * describes. Both modules export the same configuration token, so reading it
@@ -74,8 +74,8 @@ export interface OpenApiModuleOptions {
    * states the environment without mutating the process.
    *
    * A disabled registration still provides and exports the configuration
-   * — an application may read its own metadata — but mounts no
-   * controller, so no document is served.
+   * — an application may read its own metadata — but registers no hook,
+   * so no document is served.
    */
   readonly enabled?: boolean;
 }

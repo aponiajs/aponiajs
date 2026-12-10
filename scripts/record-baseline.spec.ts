@@ -10,6 +10,7 @@ import {
   renderBaselineSection,
   renderColdStartRecording,
   replaceSection,
+  runRecordBaselineEntry,
 } from "./record-baseline.ts";
 import type { BenchmarkResult } from "./benchmark.ts";
 import type { ColdStartModeResult } from "./cold-start.ts";
@@ -299,6 +300,33 @@ test("the entry dry-runs a tiny real recording and exits zero", async () => {
     expect(`${stdout}\n${stderr}`).toContain("baseline dry run for runner class `ubuntu-latest`");
     expect(exitCode).toBe(0);
     // A dry run writes nothing: the committed baseline is still the old one.
+    expect(await Bun.file(baselinePath).text()).toContain("maintainer's workstation");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 120_000);
+
+test("the entry function dry-runs in-process and returns zero", async () => {
+  const root = await mkdtemp(join(tmpdir(), "aponia-record-baseline-"));
+  try {
+    const baselinePath = join(root, "benchmarks.md");
+    await Bun.write(
+      baselinePath,
+      await Bun.file(join(repositoryRoot, "docs", "reference", "benchmarks.md")).text(),
+    );
+    const exitCode = await runRecordBaselineEntry([
+      "--baseline-file",
+      baselinePath,
+      "--runner-class",
+      "ubuntu-latest",
+      "--rounds",
+      "1",
+      "--iterations",
+      "10",
+      "--cold-start-rounds",
+      "1",
+    ]);
+    expect(exitCode).toBe(0);
     expect(await Bun.file(baselinePath).text()).toContain("maintainer's workstation");
   } finally {
     await rm(root, { recursive: true, force: true });

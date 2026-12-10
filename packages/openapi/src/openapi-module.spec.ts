@@ -514,7 +514,7 @@ test("serves each registration's own document when an application declares two r
 
   try {
     // Both modules mount, and both configurations validate — which is what a
-    // distinct key buys. Each registration's controller serves its own document,
+    // distinct key buys. Each registration's hook serves its own document,
     // so the two paths answer with the metadata their own registration declared.
     expect((await serve(application, "/first/json")).info.title).toBe("First");
     expect((await serve(application, "/second/json")).info.title).toBe("Second");

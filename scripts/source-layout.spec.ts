@@ -69,6 +69,7 @@ const packageLayouts: readonly PackageLayout[] = [
       "generation",
       "interfaces",
       "library",
+      "upgrade",
     ],
   },
   {
