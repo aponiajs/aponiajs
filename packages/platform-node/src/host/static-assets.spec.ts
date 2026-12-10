@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { answerNodeStaticAsset, fileReadStream, nodeStaticOpener } from "./static-assets.ts";
@@ -143,7 +143,28 @@ describe("node static assets", () => {
     });
   });
 
-  test("fileReadStream states undefined for a path that cannot be opened", () => {
-    expect(fileReadStream(join(tmpdir(), "aponia-node-no-such-file.txt"))).toBeUndefined();
+  test("fileReadStream states undefined for a path that cannot be opened", async () => {
+    // The probe lives in a fresh private directory, never under a predictable
+    // path in the shared temp dir: a predictable path lets another local user
+    // pre-create the file the opener then reads.
+    await withDirectory(async (directory) => {
+      expect(fileReadStream(join(directory, "no-such-file.txt"))).toBeUndefined();
+    });
+  });
+
+  test("temporary directories are created privately with unpredictable names", async () => {
+    // Fixture files live in fresh mkdtemp directories, so no other local user
+    // can guess the path or read through it: the names differ on every
+    // creation, and no group or other permission survives on the directory.
+    const first = await mkdtemp(join(tmpdir(), "aponia-node-static-"));
+    const second = await mkdtemp(join(tmpdir(), "aponia-node-static-"));
+    try {
+      expect(first).not.toBe(second);
+      expect((await stat(first)).mode & 0o077).toBe(0);
+      expect((await stat(second)).mode & 0o077).toBe(0);
+    } finally {
+      await rm(first, { recursive: true, force: true });
+      await rm(second, { recursive: true, force: true });
+    }
   });
 });

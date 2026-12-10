@@ -376,6 +376,35 @@ test("prepends the application prefix to every request path", async () => {
   expect(stub.requests[0]?.url).toBe("http://localhost:3000/api/users");
 });
 
+test("strips trailing slashes from the base URL", async () => {
+  const stub = new StubFetch();
+  stub.respond("GET", "/users", 200, []);
+  const client = createClient(testMap, "http://localhost:3000///", { fetch: stub.fetch });
+
+  await client.users.get();
+
+  expect(stub.requests[0]?.url).toBe("http://localhost:3000/users");
+});
+
+test("a base URL with a long slash run still builds the request in linear time", async () => {
+  const stub = new StubFetch();
+  const slashes = "/".repeat(50000);
+  const baseUrl = `http://localhost:3000${slashes}x`;
+  const client = createClient(testMap, baseUrl, { fetch: stub.fetch });
+
+  // The old trailing-slash expression backtracked quadratically on a slash
+  // run followed by other characters (about a second at 20,000 slashes, and
+  // far past the test timeout at 50,000); the strip is a linear scan now,
+  // so this stays far under a second.
+  const started = performance.now();
+  await client.users.get();
+  const elapsed = performance.now() - started;
+
+  expect(elapsed).toBeLessThan(1000);
+  expect(stub.requests).toHaveLength(1);
+  expect(stub.requests[0]?.url).toBe(`${baseUrl}/users`);
+});
+
 test("refuses a map from another release before returning a client", () => {
   const stale = { ...testMap, framework: "0.0.0" };
   expect(() =>

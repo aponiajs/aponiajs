@@ -200,6 +200,21 @@ function describeParts(parts: readonly PathPart[]): string {
   return `/${rendered.join("/")}`;
 }
 
+/**
+ * Strips trailing slashes with a linear scan from the end, never a regular
+ * expression: `/\/+$/` backtracks quadratically on a base URL with a long
+ * slash run followed by other characters, because the engine retries every
+ * start position of the run. The scan below reads each character once and
+ * strips exactly the same suffix the expression stripped.
+ */
+function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
 function normalizePrefix(prefix: string | undefined): string {
   if (prefix === undefined || prefix === "") {
     return "";
@@ -224,7 +239,7 @@ function buildUrl(
       segment.startsWith(":") ? encodeURIComponent(params[segment.slice(1)] ?? "") : segment,
     )
     .join("/");
-  const base = baseUrl.replace(/\/+$/, "");
+  const base = stripTrailingSlashes(baseUrl);
   const url = `${base}${normalizePrefix(prefix)}${substituted}`;
   const search = buildQuery(query);
   return search === "" ? url : `${url}?${search}`;

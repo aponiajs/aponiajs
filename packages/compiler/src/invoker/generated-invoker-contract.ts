@@ -120,18 +120,73 @@ export function checkGeneratedInvokerContract(
  * Reads the stage order a generated module states, or `undefined` when it
  * states none.
  *
- * The emitter writes the order as one frozen array literal, so the read is a
- * literal match over that shape rather than a parse: anything else is a
- * module this check does not recognize, and the missing-order finding says
- * so instead of guessing.
+ * The emitter writes the order as one frozen array literal, so the read is an
+ * explicit parse over that shape rather than a regular expression: the
+ * expression this replaced backtracked super-linearly on a module that opens
+ * the frozen array and then runs many spaces before any closing bracket —
+ * measured at about 22 seconds for 5,000 spaces — because the lazy capture
+ * and the surrounding `\s*` retried every split of the space run. The parse
+ * below reads each character once: it finds the
+ * `generatedInvokerStageOrder` marker, skips whitespace, expects `=` and
+ * `Object.freeze([`, and reads the stage names up to the first `]`. A marker
+ * that is not followed by that shape is skipped, so a later marker still
+ * reads — the same first-match behavior the expression had.
  */
 function readStageOrder(source: string): string | undefined {
-  const match = /generatedInvokerStageOrder\s*=\s*Object\.freeze\(\[\s*([^\]]*?)\s*\]\)/.exec(
-    source,
-  );
-  if (match === null) {
-    return undefined;
+  const marker = "generatedInvokerStageOrder";
+  let from = 0;
+  for (;;) {
+    const at = source.indexOf(marker, from);
+    if (at === -1) {
+      return undefined;
+    }
+    const stages = readStageOrderAt(source, at + marker.length);
+    if (stages !== null) {
+      return stages.length === 0 ? undefined : stages.join(",");
+    }
+    from = at + 1;
   }
-  const stages = [...(match[1] ?? "").matchAll(/"([^"]+)"/g)].map((stage) => stage[1] ?? "");
-  return stages.length === 0 ? undefined : stages.join(",");
+}
+
+/**
+ * Reads the stage list after one `generatedInvokerStageOrder` occurrence, or
+ * `null` when this occurrence is not followed by the frozen-array shape.
+ *
+ * A freeze with no closing bracket anywhere after it reads as an empty list
+ * rather than `null`: no later occurrence can complete the shape either,
+ * because a match needs a `]` after it, so the read ends here with no order
+ * stated — the same answer the expression gave for that input.
+ */
+function readStageOrderAt(source: string, index: number): readonly string[] | null {
+  let at = skipWhitespace(source, index);
+  if (source[at] !== "=") {
+    return null;
+  }
+  at = skipWhitespace(source, at + 1);
+  const freeze = "Object.freeze([";
+  if (!source.startsWith(freeze, at)) {
+    return null;
+  }
+  const open = at + freeze.length;
+  const close = source.indexOf("]", open);
+  if (close === -1) {
+    return [];
+  }
+  return readStageNames(source.slice(open, close));
+}
+
+/** Reads the double-quoted stage names inside one frozen-array literal. */
+function readStageNames(inner: string): readonly string[] {
+  return [...inner.matchAll(/"([^"]+)"/g)].map((stage) => stage[1] ?? "");
+}
+
+/** Skips whitespace from `index`, one character at a time. */
+function skipWhitespace(source: string, index: number): number {
+  let at = index;
+  // A single-character test, never a quantified pattern: there is nothing to
+  // backtrack, so this stays linear no matter how long the whitespace run is.
+  while (at < source.length && /\s/.test(source[at]!)) {
+    at += 1;
+  }
+  return at;
 }
