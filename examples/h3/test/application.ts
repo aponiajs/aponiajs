@@ -3,7 +3,11 @@ import { AppModule } from "../src/app.module.ts";
 
 /** Each suite boots the real application on H3 and drives it natively. */
 export function createApplication(): Promise<H3AponiaApplication> {
-  return AponiaFactory.create(AppModule, { logger: false, prefix: "/api" });
+  return AponiaFactory.create(AppModule, {
+    logger: false,
+    prefix: "/api",
+    singlePassPipeline: true,
+  });
 }
 
 export function send(

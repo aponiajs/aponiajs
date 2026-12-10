@@ -3,7 +3,11 @@ import { AppModule } from "../src/app.module.ts";
 
 /** Each suite boots the real application on Hono and drives it natively. */
 export function createApplication(): Promise<HonoAponiaApplication> {
-  return AponiaFactory.create(AppModule, { logger: false, prefix: "/api" });
+  return AponiaFactory.create(AppModule, {
+    logger: false,
+    prefix: "/api",
+    singlePassPipeline: true,
+  });
 }
 
 export function send(

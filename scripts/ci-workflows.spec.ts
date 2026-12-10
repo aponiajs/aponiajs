@@ -129,6 +129,7 @@ test("CI isolates failures while preserving one required verify gate", async () 
     "conformance",
     "integration",
     "packaging",
+    "benchmark",
     "security",
   ] as const;
 
