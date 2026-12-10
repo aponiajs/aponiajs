@@ -9,7 +9,7 @@ hosted registry: it lives in `packages/cli/src/library/catalog.ts`, and
 
 ## What is in place
 
-- The bundled catalog holds 31 first-party entries, each with a kind, a
+- The bundled catalog holds 30 first-party entries, each with a kind, a
   description, compatibility, a trust level, and tags. Every `official`
   entry names a published workspace package; `scripts/library-catalog.spec.ts`
   enforces that.
