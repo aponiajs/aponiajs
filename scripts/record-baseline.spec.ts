@@ -105,6 +105,17 @@ test("rejects an unknown argument, a bad round count, and a blank runner class",
   );
 });
 
+test("rejects a flag with no value and bad iteration counts, and accepts --dry-run", () => {
+  expect(() => parseRecordBaselineArguments(["--rounds"])).toThrow("Missing value for --rounds.");
+  expect(() => parseRecordBaselineArguments(["--iterations", "0"])).toThrow(
+    "Invalid --iterations value",
+  );
+  expect(() => parseRecordBaselineArguments(["--cold-start-rounds", "0"])).toThrow(
+    "Invalid --cold-start-rounds value",
+  );
+  expect(parseRecordBaselineArguments(["--write", "--dry-run"]).write).toBe(false);
+});
+
 test("renders a baseline section the gate parses back", () => {
   const section = renderBaselineSection(benchmarkResults(), context);
   expect(section).toContain("## Baseline");
