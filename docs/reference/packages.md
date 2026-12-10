@@ -1,6 +1,6 @@
 # Packages
 
-Use this catalog to select the packages an application needs and find their install commands. The workspace contains 40 publishable packages and 1 private facade (`aponiajs`). All 40 publishable packages ship together on npm under the `latest` tag (`1.0.0`). The changelog records unreleased workspace changes. [Changelog](../../CHANGELOG.md)
+Use this catalog to select the packages an application needs and find their install commands. The workspace contains 41 publishable packages and 1 private facade (`aponiajs`). All 41 publishable packages ship together on npm under the `latest` tag (`1.0.0`). The changelog records unreleased workspace changes. [Changelog](../../CHANGELOG.md)
 
 <a id="on-npm-today"></a>
 

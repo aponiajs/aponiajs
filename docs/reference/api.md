@@ -177,6 +177,7 @@ Snapshot contract version 1.
 - `ExtractPathParams` (type)
 - `InferResponse` (type)
 - `LiveRoute` (type)
+- `QueryValue` (type)
 - `RouteCallOptions` (type)
 - `RouteHeaders` (type)
 - `RouteMapArtifact` (type)

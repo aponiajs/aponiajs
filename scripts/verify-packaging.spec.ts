@@ -92,7 +92,7 @@ describe("verifyPackaging", () => {
       },
     });
 
-    // 38 packages with an entry point get publint + attw; create-aponia
+    // 39 packages with an entry point get publint + attw; create-aponia
     // has no "." export and gets publint only.
     expect(result.checked).toBe(packages.length * 2 - 1);
     expect(result.skippedAttw).toEqual(["create-aponia"]);
@@ -126,7 +126,7 @@ describe("verifyPackaging", () => {
     expect(cacheFailures).toHaveLength(1);
     expect("reason" in (cacheFailures[0] as object)).toBe(true);
     expect((cacheFailures[0] as { reason: string }).reason).toContain("Built entry");
-    expect(reasons.filter((reason) => reason.endsWith(":attw"))).toHaveLength(38);
-    expect(result.failures).toHaveLength(39);
+    expect(reasons.filter((reason) => reason.endsWith(":attw"))).toHaveLength(39);
+    expect(result.failures).toHaveLength(40);
   });
 });
