@@ -488,6 +488,7 @@ export {
   readCookies,
   readHeaders,
   readQuery,
+  sliceHost,
   slicePathname,
 } from "./kernel/request-decoding.ts";
 export { buildResponse, hasResponseHeaderEntries } from "./kernel/response-building.ts";

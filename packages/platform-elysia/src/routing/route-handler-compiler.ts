@@ -3,6 +3,7 @@
 // decorated parameter at a non-leading index used to read a plan that does not
 // exist and throw, and now binds through the positional default.
 import {
+  sliceHost,
   stripDangerousKeys,
   type ArgumentMetadata,
   type ArgumentType,
@@ -102,7 +103,7 @@ export function extractContextSourceValue(
       return server?.requestIP?.(context.request)?.address;
     }
     case "host":
-      return new URL(context.request.url).host;
+      return sliceHost(context.request.url);
     default:
       return (context as unknown as Record<string, unknown>)[kind];
   }
@@ -338,7 +339,11 @@ export function createRouteHandler(
     const argumentsSource = expectsContextArgument(handler, route.declaredParameterCount)
       ? "context"
       : "";
-    return compileRouteHandler(argumentsSource, possiblyAsync)(handler, instance);
+    return compileRouteHandler(argumentsSource, possiblyAsync)(
+      handler,
+      instance,
+      routeHandlerHelpers,
+    );
   }
 
   const arguments_ = Array.from({ length: route.parameters.at(-1)!.index + 1 }, () => "undefined");
@@ -346,7 +351,11 @@ export function createRouteHandler(
     arguments_[parameter.index] = parameterExpression(parameter);
   }
 
-  return compileRouteHandler(arguments_.join(","), possiblyAsync)(handler, instance);
+  return compileRouteHandler(arguments_.join(","), possiblyAsync)(
+    handler,
+    instance,
+    routeHandlerHelpers,
+  );
 }
 
 /**
@@ -408,9 +417,13 @@ export function maskNonCode(source: string): string {
   return source.replaceAll(nonCodeSource, (match) => " ".repeat(match.length));
 }
 
+/** The helpers a generated invoker may call, passed as a closed value. */
+const routeHandlerHelpers = Object.freeze({ sliceHost });
+
 type RouteHandlerFactory = (
   handler: (...arguments_: unknown[]) => unknown,
   instance: unknown,
+  helpers: typeof routeHandlerHelpers,
 ) => (context: RouteContext) => unknown;
 
 const routeHandlerFactories = new Map<string, RouteHandlerFactory>();
@@ -435,11 +448,13 @@ export function compileRouteHandler(
     : `${parameter}=>${invocation}`;
 
   // Elysia's AOT compiler also generates functions. Property names in this
-  // source are JSON-encoded, while handler and instance remain closed values.
+  // source are JSON-encoded, while handler, instance, and helpers remain
+  // closed values.
   // oxlint-disable-next-line typescript/no-implied-eval
   const factory = Function(
     "handler",
     "instance",
+    "helpers",
     `"use strict";return ${routeHandlerSource}`,
   ) as RouteHandlerFactory;
   routeHandlerFactories.set(cacheKey, factory);
@@ -479,7 +494,7 @@ function compilePipedRouteHandler(
         kind: plan0.kind,
         ...(plan0.property === undefined ? {} : { property: plan0.property }),
       });
-      return compileRouteHandler(raw0, possiblyAsync)(handler, instance);
+      return compileRouteHandler(raw0, possiblyAsync)(handler, instance, routeHandlerHelpers);
     }
     if (possiblyAsync) {
       return async (context: RouteContext) => {
@@ -675,7 +690,7 @@ export function contextSource(parameter: RouteParameterMetadata): string {
     case "ip":
       return "context.server?.requestIP?.(context.request)?.address";
     case "host":
-      return "new URL(context.request.url).host";
+      return "helpers.sliceHost(context.request.url)";
     default:
       return `context.${parameter.kind}`;
   }

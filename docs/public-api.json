@@ -2653,6 +2653,10 @@
           "kind": "value"
         },
         {
+          "name": "sliceHost",
+          "kind": "value"
+        },
+        {
           "name": "slicePathname",
           "kind": "value"
         },

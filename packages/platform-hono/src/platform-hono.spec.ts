@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  HostParam,
   Injectable,
   MessageBody,
   Module,
@@ -217,5 +218,31 @@ describe("Aponia on Hono", () => {
     expect(listening).toBe(application);
     expect(application.getUrl()).toStartWith("http://localhost:");
     await application.close();
+  });
+
+  test("@HostParam binds the host without parsing the request URL", async () => {
+    @Controller("tenant")
+    class TenantController {
+      @Get("host")
+      host(
+        @HostParam() host: string,
+        @HostParam("tenant") tenant: string,
+      ): { readonly host: string; readonly tenant: string } {
+        return { host, tenant };
+      }
+    }
+
+    @Module({ controllers: [TenantController] })
+    class TenantModule {}
+
+    const application = await AponiaFactory.create(TenantModule, { logger: false });
+    try {
+      const response = await application.handle(
+        new Request("http://acme.example.com:8080/tenant/host"),
+      );
+      expect(await response.json()).toEqual({ host: "acme.example.com:8080", tenant: "acme" });
+    } finally {
+      await application.close();
+    }
   });
 });

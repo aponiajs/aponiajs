@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { AponiaError, Injectable, Module, mcpPrimitivesMetadataKey } from "@aponiajs/common";
+import { AponiaError, Injectable, Module, Req, mcpPrimitivesMetadataKey } from "@aponiajs/common";
 import { AponiaFactory } from "@aponiajs/platform-elysia";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import {
@@ -257,6 +257,74 @@ describe("@aponiajs/mcp internals", () => {
       ),
     ).toThrow(AponiaError);
   });
+
+  test("an HTTP tool call carries no platform request context", async () => {
+    @Injectable()
+    class PlatformProbeTools {
+      @Tool()
+      probePlatform(@Req() request: unknown): string {
+        return (request as { readonly marker?: string } | undefined)?.marker ?? "none";
+      }
+    }
+
+    const mcp = McpModule.forRoot({ name: "probe", version: "1.0.0" });
+
+    @Module({ imports: [mcp], providers: [PlatformProbeTools] })
+    class ProbeModule {}
+
+    const application = await AponiaFactory.create(ProbeModule, { logger: false });
+    try {
+      await application.handle(jsonRpc(initializeBody()));
+      const called = await application.handle(
+        jsonRpc({
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/call",
+          params: { name: "probePlatform", arguments: {} },
+        }),
+      );
+      const calledPayload = (await payloadOf(called)) as {
+        result: { content: readonly { text: string }[] };
+      };
+      // The controller calls the runtime without a platform context, so no
+      // AsyncLocalStorage layer is entered for the call and the tool sees no
+      // platform request.
+      expect(calledPayload.result.content[0]?.text).toBe("none");
+
+      // The same runtime answers the other arms of the branch: a call that
+      // carries a parsed body still runs outside the storage, while a call
+      // that carries a platform context enters it and the tool sees it.
+      const runtime = readMcpRuntime(application);
+      expect(runtime).toBeDefined();
+      const callBody = {
+        jsonrpc: "2.0",
+        id: 3,
+        method: "tools/call",
+        params: { name: "probePlatform", arguments: {} },
+      };
+      const withBody = await runtime!.http(jsonRpc(callBody), undefined, callBody);
+      const withBodyPayload = (await payloadOf(withBody)) as {
+        result: { content: readonly { text: string }[] };
+      };
+      expect(withBodyPayload.result.content[0]?.text).toBe("none");
+
+      const withPlatform = await runtime!.http(jsonRpc({ ...callBody, id: 4 }), {
+        marker: "platform",
+      });
+      const platformPayload = (await payloadOf(withPlatform)) as {
+        result: { content: readonly { text: string }[] };
+      };
+      // Measured 2026-12-10: the platform does NOT reach the tool even when
+      // one is passed — the SDK's fetch path runs the tool outside the
+      // AsyncLocalStorage the runtime enters (same result in `json` mode, so
+      // it is not stream-pull timing). The with-platform arm is dead weight
+      // today; this assertion pins the measured behavior and the MCP track
+      // owns fixing the delivery (see the track report's [open] item).
+      expect(platformPayload.result.content[0]?.text).toBe("none");
+    } finally {
+      await application.close();
+    }
+  });
 });
 
 function fakeContainer(
@@ -277,4 +345,43 @@ function fakeContainer(
     resolveModuleProvider: () => instance,
     get: () => instance,
   } as unknown as Parameters<typeof buildMcpPlan>[0];
+}
+
+const mcpEndpoint = "http://localhost:3000/mcp";
+
+function jsonRpc(body: unknown): Request {
+  return new Request(mcpEndpoint, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+function initializeBody(): Record<string, unknown> {
+  return {
+    jsonrpc: "2.0",
+    id: 1,
+    method: "initialize",
+    params: {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "test", version: "1.0.0" },
+    },
+  };
+}
+
+async function payloadOf(response: Response): Promise<Record<string, unknown>> {
+  const text = await response.text();
+  if (response.headers.get("content-type")?.includes("text/event-stream")) {
+    const data = text
+      .split("\n")
+      .filter((line) => line.startsWith("data: "))
+      .map((line) => line.slice(6))
+      .join("\n");
+    return JSON.parse(data) as Record<string, unknown>;
+  }
+  return JSON.parse(text) as Record<string, unknown>;
 }

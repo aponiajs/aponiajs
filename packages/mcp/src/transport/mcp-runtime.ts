@@ -142,6 +142,14 @@ export function createMcpRuntime(container: McpContainer, options: ResolvedMcpOp
       if (refused !== undefined) {
         return refused;
       }
+      // A call with no platform context runs outside the storage: entering
+      // `AsyncLocalStorage` for an `undefined` store would add a layer to
+      // every MCP request while `callOf` reads nothing from it.
+      if (platform === undefined) {
+        return parsedBody === undefined
+          ? handler.fetch(request)
+          : handler.fetch(request, { parsedBody });
+      }
       return await platformContext.run(platform, () =>
         parsedBody === undefined ? handler.fetch(request) : handler.fetch(request, { parsedBody }),
       );
