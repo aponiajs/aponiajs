@@ -51,10 +51,10 @@
     "@aponiajs/core": "workspace:*"
   },
   "devDependencies": {
-    "hono": "^4.13.17"
+    "hono": "^5.0.0"
   },
   "peerDependencies": {
-    "hono": "^4.13.17"
+    "hono": "^5.0.0"
   },
   "peerDependenciesMeta": {
     "hono": {
