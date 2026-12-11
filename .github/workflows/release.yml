@@ -55,13 +55,21 @@ jobs:
           VERSION: ${{ steps.distribution.outputs.version }}
           TAG: ${{ steps.distribution.outputs.tag }}
         run: |
-          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION"; then
-            echo "Tag v$VERSION already exists."
-            exit 1
-          fi
           prerelease=""
           if [ "$TAG" != "latest" ]; then
             prerelease="--prerelease"
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+            if gh release view "v$VERSION" >/dev/null 2>&1; then
+              echo "Tag and GitHub release v$VERSION already exist; resuming publish."
+              exit 0
+            fi
+            echo "Tag v$VERSION exists without a GitHub release; creating it from the tag."
+            gh release create "v$VERSION" \
+              --title "AponiaJS v$VERSION" \
+              --generate-notes \
+              $prerelease
+            exit 0
           fi
           gh release create "v$VERSION" \
             --target "$GITHUB_SHA" \
