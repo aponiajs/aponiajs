@@ -3,6 +3,10 @@
 > AponiaJS on Hono: the module graph, routes, validation, enhancers, and
 > lifecycle run on the Hono runtime instead of Elysia.
 
+```bash
+bun add @aponiajs/platform-hono@alpha
+```
+
 ## Use it
 
 ```ts

@@ -3,6 +3,10 @@
 > AponiaJS on Node: the module graph, routes, validation, enhancers, and
 > lifecycle run on a native Node `http` server instead of Bun.
 
+```bash
+bun add @aponiajs/platform-node@alpha
+```
+
 ## Use it
 
 ```ts

@@ -3,6 +3,10 @@
 > AponiaJS on Deno: the module graph, routes, validation, enhancers, and
 > lifecycle run on a native `Deno.serve` listener instead of Bun.
 
+```bash
+bun add @aponiajs/platform-deno@alpha
+```
+
 ## Use it
 
 ```ts

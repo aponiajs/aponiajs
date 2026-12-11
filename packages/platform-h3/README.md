@@ -3,6 +3,10 @@
 > AponiaJS on H3: the module graph, routes, validation, enhancers, and
 > lifecycle run on the H3 runtime instead of Elysia.
 
+```bash
+bun add @aponiajs/platform-h3@alpha
+```
+
 ## Use it
 
 ```ts

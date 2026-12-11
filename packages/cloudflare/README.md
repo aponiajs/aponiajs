@@ -4,6 +4,10 @@
 > enhancers, and lifecycle delivered as a Worker fetch handler, with
 > WebSocket gateways in Durable Objects.
 
+```bash
+bun add @aponiajs/cloudflare@alpha
+```
+
 ## Use it
 
 ```ts
