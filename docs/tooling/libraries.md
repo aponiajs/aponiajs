@@ -127,7 +127,7 @@ A consumer can inspect `aponia.library.json` to see what the package provides wi
   "contractVersion": 1,
   "name": "@acme/widgets",
   "kind": "module",
-  "framework": { "aponia": "1.0.3", "bun": ">=1.4.4" },
+  "framework": { "aponia": "2.0.0-alpha.0", "bun": ">=1.4.4" },
   "entrypoints": [{ "subpath": ".", "module": "./dist/index.mjs", "types": "./dist/index.d.mts" }],
   "provides": [
     { "kind": "module", "token": "WidgetsModule" },
