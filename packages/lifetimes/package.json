@@ -1,6 +1,6 @@
 {
   "name": "@aponiajs/lifetimes",
-  "version": "1.0.3",
+  "version": "2.0.0-alpha.0",
   "description": "Scoped lifetimes, exclusive mutation views, typestate, and linear consumption for an AponiaJS application.",
   "keywords": [
     "aponia",

@@ -1,6 +1,6 @@
 {
   "name": "@aponiajs/cloudflare",
-  "version": "1.0.3",
+  "version": "2.0.0-alpha.0",
   "description": "Cloudflare Workers delivery adapter for an Aponia application, with Durable Object WebSocket gateways.",
   "keywords": [
     "aponia",

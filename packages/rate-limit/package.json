@@ -1,6 +1,6 @@
 {
   "name": "@aponiajs/rate-limit",
-  "version": "1.0.3",
+  "version": "2.0.0-alpha.0",
   "description": "Bounded request rate limiting for an Aponia application, with a route guard and a pluggable store.",
   "keywords": [
     "aponia",

@@ -1,6 +1,6 @@
 {
   "name": "@aponiajs/queue",
-  "version": "1.0.3",
+  "version": "2.0.0-alpha.0",
   "description": "An in-process job queue and transactional outbox for an Aponia application, with retries, backoff, dead letters, and idempotent enqueue.",
   "keywords": [
     "aponia",

@@ -1,6 +1,6 @@
 {
   "name": "@aponiajs/microservices",
-  "version": "1.0.3",
+  "version": "2.0.0-alpha.0",
   "description": "Message-pattern microservices for an Aponia application: an in-memory reference transport, a CBOR wire contract, clients, and independently installable broker transports.",
   "keywords": [
     "aponia",

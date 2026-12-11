@@ -1,6 +1,6 @@
 {
   "name": "@aponiajs/mapped-types",
-  "version": "1.0.3",
+  "version": "2.0.0-alpha.0",
   "description": "Mapped DTO type helpers (PartialType, PickType, OmitType, IntersectionType) for AponiaJS validation models.",
   "keywords": [
     "aponia",

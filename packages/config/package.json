@@ -1,6 +1,6 @@
 {
   "name": "@aponiajs/config",
-  "version": "1.0.3",
+  "version": "2.0.0-alpha.0",
   "description": "Configuration module for AponiaJS with .env loading, variable expansion, namespaces, and schema validation.",
   "keywords": [
     "aponia",

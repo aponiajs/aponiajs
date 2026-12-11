@@ -1,6 +1,6 @@
 {
   "name": "@aponiajs/cli",
-  "version": "1.0.3",
+  "version": "2.0.0-alpha.0",
   "description": "Bun-native project generator and command-line interface for Aponia.",
   "keywords": [
     "aponia",

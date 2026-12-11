@@ -1,6 +1,6 @@
 {
   "name": "@aponiajs/events",
-  "version": "1.0.3",
+  "version": "2.0.0-alpha.0",
   "description": "Typed application events for an Aponia application, with ordered handlers and decorated listeners.",
   "keywords": [
     "aponia",

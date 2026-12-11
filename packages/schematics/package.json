@@ -1,6 +1,6 @@
 {
   "name": "@aponiajs/schematics",
-  "version": "1.0.3",
+  "version": "2.0.0-alpha.0",
   "description": "Nest-shaped schematic collection for Aponia projects.",
   "keywords": [
     "aponia",

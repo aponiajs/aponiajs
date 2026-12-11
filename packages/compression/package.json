@@ -1,6 +1,6 @@
 {
   "name": "@aponiajs/compression",
-  "version": "1.0.3",
+  "version": "2.0.0-alpha.0",
   "description": "Brotli and gzip response compression for an Aponia application, with a size threshold.",
   "keywords": [
     "aponia",

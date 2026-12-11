@@ -1,6 +1,6 @@
 {
   "name": "@aponiajs/compiler",
-  "version": "1.0.3",
+  "version": "2.0.0-alpha.0",
   "description": "The build-time compiler for an AponiaJS application: dynamic-module DI plans and the generated-invoker contract.",
   "keywords": [
     "aponia",

@@ -1,6 +1,6 @@
 {
   "name": "@aponiajs/platform-node",
-  "version": "1.0.3",
+  "version": "2.0.0-alpha.0",
   "description": "AponiaJS on Node.js: routes, validation, enhancers, and lifecycle on a native Node http listener.",
   "keywords": [
     "aponia",

@@ -1,6 +1,6 @@
 {
   "name": "@aponiajs/devtools",
-  "version": "1.0.3",
+  "version": "2.0.0-alpha.0",
   "description": "Opt-in devtools for a running Aponia application, served by the application itself.",
   "keywords": [
     "aponia",

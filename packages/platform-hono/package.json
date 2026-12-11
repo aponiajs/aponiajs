@@ -1,6 +1,6 @@
 {
   "name": "@aponiajs/platform-hono",
-  "version": "1.0.3",
+  "version": "2.0.0-alpha.0",
   "description": "AponiaJS on Hono: routes, validation, enhancers, and lifecycle on the Hono runtime.",
   "keywords": [
     "aponia",
