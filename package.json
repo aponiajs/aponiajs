@@ -20,7 +20,7 @@
     "docs:build": "bun run scripts/build-docs-site.ts",
     "docs:lint": "bun x --bun markdownlint-cli2",
     "docs:api": "bun run scripts/build-api-reference.ts && bun run --cwd tools/api-docs build",
-    "build": "bun run --workspaces build",
+    "build": "bun run scripts/build-workspace.ts",
     "dev": "bun run --filter aponiajs dev",
     "example:basic": "bun run --cwd examples/basic start",
     "example:configuration": "bun run --cwd examples/configuration start",
