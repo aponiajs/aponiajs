@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {},
+    "module": "ESNext",
+    "outDir": "dist",
+    "rootDir": "src",
+    "noEmit": false,
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": ["src"],
+  "exclude": ["src/lib/**/files/**", "src/**/*.spec.ts"]
+}

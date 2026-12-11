@@ -1,0 +1,25 @@
+# @aponiajs/serverless
+
+> Serverless adapters for an AponiaJS application: a Web Fetch handler and an AWS Lambda handler for API Gateway payload 2.0 and 1.0, Application Load Balancer targets, and Lambda Function URLs, plus Lambda response streaming for large bodies and SSE.
+
+## What this package exports
+
+- `toFetchHandler(application)`: binds `application.handle` as `(request) => Promise<Response>` for a worker runtime.
+- `createLambdaHandler(application)`: builds the buffered Lambda handler. It answers API Gateway payload 2.0 and 1.0, ALB target events, and Function URL events.
+- `createStreamingLambdaHandler(application, options?)`: builds the streaming Lambda handler. It writes response metadata, then pipes the body chunk by chunk with `awslambda.streamifyResponse`. The `options.runtime` override replaces the Lambda `awslambda` global; without a runtime it throws at creation time.
+- Types: `FetchHandler`, `LambdaHandler`, `LambdaHeaders`, `LambdaHttpEvent`, `LambdaHttpEventV1`, `LambdaHttpEventV2`, `LambdaAlbEvent`, `LambdaFunctionUrlEvent`, `LambdaHttpResult`, `LambdaHttpResultV1`, `LambdaHttpResultV2`, `LambdaHttpResultAlb`, `LambdaStreamingHandler`, `LambdaStreamingMetadata`, `LambdaStreamingRuntime`, `LambdaResponseStream`, `CreateStreamingLambdaHandlerOptions`, `ServerlessApplication`.
+
+## Behavior a consumer can rely on
+
+- A payload 2.0 event uses `rawPath`, `rawQueryString`, `cookies`, and `requestContext.http.method`. A Function URL event follows the same 2.0 shape with `routeKey` and `stage` of `"$default"`.
+- A payload 1.0 event uses `path`, `multiValueQueryStringParameters` (falling back to `queryStringParameters`), `multiValueHeaders`, and `httpMethod`. An ALB target event uses the same 1.0 shape and is detected by `requestContext.elb.targetGroupArn`.
+- A base64-encoded request body is decoded before the application sees it; a body on `GET` or `HEAD` is ignored.
+- A response body is text when its content type is textual and its bytes are valid UTF-8; otherwise it is base64 and `isBase64Encoded` is `true`.
+- `set-cookie` becomes `cookies` (payload 2.0) or `multiValueHeaders["set-cookie"]` (payload 1.0 and ALB).
+- The streaming handler is a separate path: the buffered handler's behavior does not change, and the streaming handler never buffers the whole body. Its metadata carries status, headers, and `cookies` for every trigger.
+- The adapter translates envelopes only; authentication, CORS, and shutdown remain the application's or the gateway's.
+
+## Documentation
+
+- [Package README](./README.md)
+- [Deployment guide](../../docs/operations/deployment.md)

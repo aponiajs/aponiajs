@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "isolatedModules": true,
+    "lib": ["ESNext"],
+    "module": "Preserve",
+    "moduleDetection": "force",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "paths": {
+      "@aponiajs/cloudflare": ["../../packages/cloudflare/src/index.ts"],
+      "@aponiajs/common": ["../../packages/common/src/index.ts"],
+      "@aponiajs/core": ["../../packages/core/src/index.ts"],
+      "@aponiajs/platform-hono": ["../../packages/platform-hono/src/index.ts"]
+    },
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "target": "ESNext",
+    "types": ["bun"],
+    "verbatimModuleSyntax": true
+  },
+  "include": ["src", "test"]
+}

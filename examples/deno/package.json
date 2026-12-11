@@ -1,0 +1,19 @@
+{
+  "name": "@aponiajs/example-deno",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build ./src/main.ts --outdir ./dist --target bun",
+    "check": "vp check",
+    "dev": "deno run --watch --allow-net --allow-env src/main.ts",
+    "start": "deno run --allow-net --allow-env src/main.ts",
+    "test": "bun test",
+    "test:e2e": "bun test ./test/deno.e2e-spec.ts"
+  },
+  "dependencies": {
+    "@aponiajs/common": "workspace:*",
+    "@aponiajs/core": "workspace:*",
+    "@aponiajs/platform-deno": "workspace:*"
+  }
+}

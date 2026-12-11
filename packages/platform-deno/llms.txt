@@ -1,0 +1,32 @@
+# @aponiajs/platform-deno
+
+> AponiaJS on Deno: routes, validation, enhancers, and lifecycle on a native `Deno.serve` listener.
+
+## What this package exports
+
+- `AponiaFactory`: `create` boots the graph and returns the managed application; `createNative` returns the Deno application.
+- `toDenoServeHandler(application)`: a `Deno.serve` handler that answers the routes Aponia owns and answers `404` for the rest.
+- `createDenoHost(options?)`: the runtime binding the platform factory runs on; `options.serve` and `options.upgradeWebSocket` inject the Deno functions, so the package compiles and tests where the `Deno` global does not exist.
+
+## Behavior a consumer can rely on
+
+- The dispatcher answers through the platform's own router, so a request Aponia has no route for answers `404`.
+- Middleware registered before the dispatcher runs before Aponia's guards and handlers.
+- Routes, validation, enhancers, pipes, middleware, versioning, the prefix, SSE, and lifecycle are the same contract as the Elysia platform.
+- The managed application carries the same Nest surface as the Elysia platform, including `useGlobalGuards`, `useGlobalInterceptors`, `useGlobalPipes`, `useGlobalFilters`, `enableCors`, `useSecurityHeaders`, `setGlobalPrefix`, `enableVersioning`, `enableShutdownHooks`, `useLogger`, `flushLogs`, `getHttpServer`, and `init()`; a configuration method applies at `init()`.
+- `listen` binds `Deno.serve` and `getHttpServer()` returns it; the same application boots unchanged on Bun, Node, and Deno. Where the `Deno` global does not exist, `listen` refuses with `UNSUPPORTED_PLATFORM_FEATURE`.
+- `@Ip()` reads the peer address from the `Deno.serve` handler info: a caller-stated address, then `info.remoteAddr.hostname`, then `undefined` in-process.
+- `staticAssets` is refused at boot: this platform serves no static files.
+
+## WebSocket gateways
+
+- Gateways upgrade through `Deno.upgradeWebSocket` when it is present; without it the boot refuses a gateway graph.
+- Gateway guards run before the socket opens: a refusal answers HTTP `403`, an unknown path `404`.
+- The envelope is `{ event, data }`; failures are `exception` frames with no stack or cause.
+- The web `WebSocket` API has no ping frame, so `sendPings` has no wire effect; the idle sweep still closes a socket idle past `idleTimeout` with `1008`.
+
+## Links
+
+- [Repository guide](https://github.com/aponiajs/aponiajs/blob/tanya/AGENTS.md)
+- [Adapters](https://github.com/aponiajs/aponiajs/blob/tanya/docs/platforms/adapters.md)
+- [Platform parity](https://github.com/aponiajs/aponiajs/blob/tanya/docs/platforms/platform-parity.md)

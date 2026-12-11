@@ -1,50 +1,42 @@
 # 01 · Overview
 
-**Use when:** you are meeting AponiaJS for the first time, or deciding whether a
-change belongs in the decorator layer or the runtime.
+**Use when:** you are new to AponiaJS and want a map of the framework before writing a feature.
 
-AponiaJS is a Nest-shaped application framework for Bun that compiles down to
-plain Elysia. You write modules, controllers, and services; the framework
-validates the dependency graph before the server listens and mounts every
-controller as a native Elysia plugin.
+An HTTP feature needs a place for its routes, business logic, and dependencies. AponiaJS organizes those pieces into controllers, providers, and modules. This chapter shows how they fit together in a TypeScript application on Bun.
 
-## Two authoring layers
+## How it works
 
-Decorators are a thin metadata surface. The runtime consumes immutable
-descriptors.
+Consider a users endpoint. A controller receives the request and calls a service to look up the user. The service is a provider, which means the framework can supply it to the controller. A module groups the two and decides which providers other modules can use.
 
-```text
-@Module / @Controller / @Get      -> reflect-metadata entries
-compileRootModule                 -> frozen ModuleDefinition / ControllerDefinition / Provider
-createContainer + compileModuleGraph -> validated graph, singleton container
-AponiaFactory.create              -> a running Elysia application
+Decorators such as `@Module()`, `@Controller()`, and `@Get()` record their declarations through `reflect-metadata`. At startup, the platform lowers those declarations into immutable module, controller, and provider descriptors. The core checks the graph of module imports and resolves dependencies. The platform mounts the routes on its native HTTP runtime. The application can then listen for connections.
+
+| Package                     | Owns                                                  |
+| --------------------------- | ----------------------------------------------------- |
+| `@aponiajs/common`          | Decorators, descriptors, tokens, and framework errors |
+| `@aponiajs/core`            | The module graph and dependency injection             |
+| `@aponiajs/platform-elysia` | Elysia routes, native plugins, and WebSockets         |
+
+Each HTTP platform builds on `common` and `core`. The CLI defaults to Elysia, which the examples in this path use. Hono and H3 are also HTTP platforms. Nitro is a delivery adapter. See [HTTP platforms and delivery adapters](../platforms/adapters.md).
+
+## Descriptors are public API
+
+Applications can declare the same relationships as data. Use `defineModule` to describe a module directly, `defineController` to describe a controller, and the provider helpers to describe how the container supplies dependencies. This example registers a class provider with an empty list of constructor dependencies.
+
+```ts
+import { defineModule, provideClass } from "@aponiajs/common";
+
+class UsersService {}
+
+export const UsersModule = defineModule({
+  id: "UsersModule",
+  providers: [provideClass(UsersService, [])],
+});
 ```
 
-`@aponiajs/common` holds the decorators and contracts, `@aponiajs/core` holds the
-graph and container and never sees a decorator, and `@aponiajs/platform-elysia`
-lowers one into the other. Dependencies run one way:
-`common ← core ← platform-elysia`.
+The chapters that follow use decorators. Both forms use the same graph and container. See [architecture and style](../build/architecture-and-style.md).
 
-Descriptors are also a public API. An application can call `defineModule`,
-`defineElysiaController`, and the `provide*` helpers and skip decorators
-entirely. Both paths stay supported.
+## Errors happen at boot
 
-## What exists today
+The graph checks module identities, import cycles, provider declarations, exports, and dependencies before the application listens. If a controller asks for a service its module cannot see, bootstrap throws `AponiaError` with the code `MISSING_PROVIDER`. Use the code to identify the failure. See [dependency injection failures](../build/dependency-injection.md#failures).
 
-Implemented: decorated modules and HTTP controllers, Standard Schema route
-validation, request parameter decorators, singleton dependency injection,
-class/value/factory/alias providers, explicit tokens, module imports and
-exports, lifecycle, structured logging, generators, and native Elysia escape
-hatches.
-
-Not implemented yet: guards, interceptors, middleware, exception filters,
-Problem Details errors, non-singleton scopes, testing modules, OpenAPI,
-authentication, WebSockets, microservice transports. Check
-[`ROADMAP.md`](../../ROADMAP.md) before assuming a feature exists.
-
-Every chapter that follows has a runnable counterpart in
-[`examples/`](../../examples/README.md): one application per topic, each with
-end-to-end tests asserting what the chapter describes.
-
-Next: [02 · Install and generate](./02-install-and-generate.md) ·
-Deep dive: [architecture and style](../architecture-and-style.md)
+[Next · 02 · Install and generate](./02-install-and-generate.md)

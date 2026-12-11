@@ -1,18 +1,3 @@
 {
-  "compilerOptions": {
-    "target": "ESNext",
-    "module": "Preserve",
-    "moduleResolution": "Bundler",
-    "paths": {
-      "@aponiajs/common": ["./packages/common/src/index.ts"],
-      "@aponiajs/core": ["./packages/core/src/index.ts"],
-      "@aponiajs/platform-elysia": ["./packages/platform-elysia/src/index.ts"]
-    },
-    "experimentalDecorators": true,
-    "emitDecoratorMetadata": true,
-    "allowImportingTsExtensions": true,
-    "verbatimModuleSyntax": true,
-    "strict": true,
-    "noEmit": true
-  }
+  "extends": "./tsconfig.base.json"
 }

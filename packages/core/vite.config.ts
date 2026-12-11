@@ -4,19 +4,21 @@ export default defineConfig({
   test: {
     alias: {
       "@aponiajs/common": new URL("../common/src/index.ts", import.meta.url).pathname,
+      "@aponiajs/lifetimes": new URL("../lifetimes/src/index.ts", import.meta.url).pathname,
     },
     globals: true,
-    include: ["tests-vp/**/*.conformance.ts"],
+    include: ["test/**/*.conformance.ts"],
   },
   pack: {
     tsconfig: "tsconfig.build.json",
-    dts: {
-      tsgo: true,
-      tsconfig: "tsconfig.build.json",
+    dts: true,
+    exports: {
+      customExports: {
+        ".": { types: "./dist/index.d.mts", default: "./dist/index.mjs" },
+      },
     },
-    exports: true,
     deps: {
-      neverBundle: ["@aponiajs/common"],
+      neverBundle: ["@aponiajs/common", "@aponiajs/lifetimes"],
     },
   },
   lint: {

@@ -7,17 +7,23 @@ export default defineConfig({
       "@aponiajs/core": new URL("../core/src/index.ts", import.meta.url).pathname,
     },
     globals: true,
-    include: ["tests-vp/**/*.conformance.ts"],
+    include: ["test/**/*.conformance.ts"],
   },
   pack: {
-    tsconfig: "tsconfig.build.json",
-    dts: {
-      tsgo: true,
-      tsconfig: "tsconfig.build.json",
+    entry: {
+      index: "src/index.ts",
+      register: "src/compiler/register.ts",
     },
-    exports: true,
+    tsconfig: "tsconfig.build.json",
+    dts: true,
+    exports: {
+      customExports: {
+        ".": { types: "./dist/index.d.mts", default: "./dist/index.mjs" },
+        "./register": { types: "./dist/register.d.mts", default: "./dist/register.mjs" },
+      },
+    },
     deps: {
-      neverBundle: ["@aponiajs/common", "@aponiajs/core", "elysia"],
+      neverBundle: ["@aponiajs/common", "@aponiajs/core", "bun", "elysia"],
     },
   },
   lint: {

@@ -1,26 +1,24 @@
 # Learning Path
 
-An ordered walkthrough of AponiaJS. Each chapter states when it applies, shows
-the smallest working code, and points at the reference document that covers the
-same ground in depth. Read them in order the first time; jump by number
-afterwards.
+Start with a generated Bun application and make your first HTTP request. Then build a users endpoint in stages as you learn where to put routes, business logic, and request checks. The later chapters cover running and testing the application. The final chapter explains the release checks for AponiaJS contributors.
 
-| Chapter                                                         | Answers                                                     |
-| --------------------------------------------------------------- | ----------------------------------------------------------- |
-| [01 · Overview](./01-overview.md)                               | What AponiaJS is, and the two authoring layers behind it    |
-| [02 · Install and generate](./02-install-and-generate.md)       | How to start a project and what the generator produces      |
-| [03 · Modules](./03-modules.md)                                 | How code is grouped and what a module exposes               |
-| [04 · Providers and injection](./04-providers-and-injection.md) | How dependencies are declared and resolved                  |
-| [05 · Controllers and routes](./05-controllers-and-routes.md)   | How a request reaches a method                              |
-| [06 · Validation](./06-validation.md)                           | How invalid requests are rejected before the handler        |
-| [07 · Request parameters](./07-request-parameters.md)           | How to take one piece of the request instead of the context |
-| [08 · Native plugins](./08-native-plugins.md)                   | How to use an Elysia plugin and keep its types              |
-| [09 · Logging](./09-logging.md)                                 | What the framework prints, and how to replace it            |
-| [10 · Errors](./10-errors.md)                                   | Which failures are raised, when, and how to assert on them  |
-| [11 · Testing](./11-testing.md)                                 | How to exercise a real application without a port           |
-| [12 · Releasing](./12-releasing.md)                             | How a change reaches npm, for contributors                  |
+| Chapter                                                         | What you will learn                                                      |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| [01 · Overview](./01-overview.md)                               | Identify where features, dependencies, and HTTP routes belong.           |
+| [02 · Install and generate](./02-install-and-generate.md)       | Generate a project, start it, and check its first response.              |
+| [03 · Modules](./03-modules.md)                                 | Add a feature module and choose which providers it shares.               |
+| [04 · Providers and injection](./04-providers-and-injection.md) | Supply classes and values by token and choose an instance lifetime.      |
+| [05 · Controllers and routes](./05-controllers-and-routes.md)   | Call a service through an HTTP route and configure how the route mounts. |
+| [06 · Request parameters](./06-request-parameters.md)           | Bind an argument to a path parameter, query, or other request field.     |
+| [07 · Validation](./07-validation.md)                           | Define request and response schemas and try an invalid request.          |
+| [08 · Enhancers](./08-enhancers.md)                             | Control route access, wrap handler execution, and answer exceptions.     |
+| [09 · Files](./09-files.md)                                     | Receive multipart uploads and return file downloads.                     |
+| [10 · Lifecycle](./10-lifecycle.md)                             | Choose hooks for initialization, startup, and cleanup.                   |
+| [11 · Errors](./11-errors.md)                                   | Return a deliberate HTTP failure and diagnose a framework error.         |
+| [12 · Logging](./12-logging.md)                                 | Follow startup and request errors or supply your own logger.             |
+| [13 · Native plugins](./13-native-plugins.md)                   | Register an Elysia plugin and type the context it provides.              |
+| [14 · Devtools](./14-devtools.md)                               | Inspect the running application's module graph and routes.               |
+| [15 · Testing](./15-testing.md)                                 | Override a provider and make test requests without opening a port.       |
+| [16 · Releasing](./16-releasing.md)                             | Prepare and verify a framework release for npm.                          |
 
-Reference documents live one directory up: [architecture and style](../architecture-and-style.md),
-[dependency injection](../dependency-injection.md),
-[native plugins](../native-plugins.md), [logging](../logging.md),
-[testing](../testing.md), [CLI](../cli.md), [releasing](../releasing.md).
+To look up a contract while working through the chapters, use the [architecture guide](../build/architecture-and-style.md), [dependency injection guide](../build/dependency-injection.md), [testing guide](../build/testing.md), or [CLI reference](../tooling/cli.md).
