@@ -153,6 +153,11 @@ jobs:
           NPM_TAG: ${{ steps.distribution.outputs.tag }}
         run: |
           for archive in "$GITHUB_WORKSPACE"/release-artifacts/*/*.tgz; do
+            spec=$(tar -xzOf "$archive" package/package.json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const p=JSON.parse(s);console.log(p.name+'@'+p.version)})")
+            if npm view "$spec" version >/dev/null 2>&1; then
+              echo "Skipping $spec: already published."
+              continue
+            fi
             npm publish "$archive" --access public --tag "$NPM_TAG" --provenance
           done
 

@@ -78,5 +78,10 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           for archive in "$GITHUB_WORKSPACE"/canary-artifacts/*/*.tgz; do
+            spec=$(tar -xzOf "$archive" package/package.json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const p=JSON.parse(s);console.log(p.name+'@'+p.version)})")
+            if npm view "$spec" version >/dev/null 2>&1; then
+              echo "Skipping $spec: already published."
+              continue
+            fi
             npm publish "$archive" --access public --tag canary --provenance
           done
