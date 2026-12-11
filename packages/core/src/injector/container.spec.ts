@@ -11,6 +11,7 @@ import {
   createToken,
   defineModule,
   forwardRef,
+  frameworkVersion,
   provideAlias,
   provideClass,
   provideFactory,
@@ -559,7 +560,7 @@ describe("createContainer plugin manifest check", () => {
       pluginMetadata: {
         name: "satisfied",
         version: "1.0.0",
-        peerDependencies: { "@aponiajs/core": "^1.0.0" },
+        peerDependencies: { "@aponiajs/core": `^${frameworkVersion}` },
       },
     });
     const root = defineModule({ id: "satisfied-root", imports: [plugin] });

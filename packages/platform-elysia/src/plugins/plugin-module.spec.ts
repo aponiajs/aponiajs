@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { AponiaError, Injectable, Module } from "@aponiajs/common";
+import { AponiaError, Injectable, Module, frameworkVersion } from "@aponiajs/common";
 import { Elysia } from "elysia";
 import { AponiaFactory } from "../application/aponia.factory.ts";
 import { inspectAponiaApplication } from "../inspection/application-inspection.ts";
@@ -190,7 +190,7 @@ describe("plugin manifest validation at boot", () => {
       pluginMetadata: {
         name: "current",
         version: "1.0.0",
-        peerDependencies: { "@aponiajs/core": "^1.0.0" },
+        peerDependencies: { "@aponiajs/core": `^${frameworkVersion}` },
       },
     })
     class CurrentPluginModule {}

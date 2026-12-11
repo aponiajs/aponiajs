@@ -6,6 +6,10 @@ All notable changes to this project are recorded here. The format follows
 notes for every published tag; this file records the changes a reader needs when
 moving between releases.
 
+## 2.0.0-alpha.0 — unreleased
+
+- Begin the 2.0.0 alpha line for the v2 rewrite.
+
 ## 1.0.3 — unreleased
 
 - Rewrite the published documentation and the root README in the style of the
