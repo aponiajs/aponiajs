@@ -1,7 +1,7 @@
 # @aponiajs/serve-static
 
 ```bash
-bun add @aponiajs/serve-static
+bun add @aponiajs/serve-static@alpha
 ```
 
 Nest-compatible `ServeStaticModule` for serving static assets and single-page applications. It works identically on Elysia, Hono, and H3 through a platform-neutral request hook. Deno is the exception: that platform does not serve static assets, and its boot refuses a graph that declares `staticAssets` with `UNSUPPORTED_PLATFORM_FEATURE` — serve files through Deno's own static file serving there.

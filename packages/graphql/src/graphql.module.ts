@@ -175,7 +175,7 @@ export class GraphQLModule {
   /**
    * Builds the GraphQL module for one application.
    *
-   * @deprecated Use {@link GraphQLModule.forRoot}; retained for the beta line.
+   * @deprecated Use {@link GraphQLModule.forRoot}; retained for compatibility.
    */
   static register<const TDependencies extends readonly Token<unknown>[] = readonly []>(
     options: GraphQLModuleOptions<TDependencies>,

@@ -64,7 +64,7 @@ export class RateLimitModule extends ConfigurableModuleClass {
   /**
    * Builds a rate-limit registration.
    *
-   * @deprecated Use {@link RateLimitModule.forRoot}; retained for the beta line.
+   * @deprecated Use {@link RateLimitModule.forRoot}; retained for compatibility.
    */
   static override register(options: RateLimitModuleSyncOptions = {}): DynamicModule {
     return RateLimitModule.forRoot(options);
@@ -73,7 +73,7 @@ export class RateLimitModule extends ConfigurableModuleClass {
   /**
    * Builds a rate-limit registration whose options a factory resolves.
    *
-   * @deprecated Use {@link RateLimitModule.forRootAsync}; retained for the beta line.
+   * @deprecated Use {@link RateLimitModule.forRootAsync}; retained for compatibility.
    */
   static override registerAsync(options: RateLimitModuleRegistrationAsyncOptions): DynamicModule {
     return RateLimitModule.forRootAsync(options);

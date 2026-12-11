@@ -184,7 +184,7 @@ export interface RequestCapture {
    *
    * The entry is written here rather than at completion, because a request can
    * end without this package ever seeing an answer: a plugin that answers from
-   * its own `request` hook — Elysia 1's `onRequest` — runs no later phase at all,
+   * its own `request` hook — Elysia's `onRequest` — runs no later phase at all,
    * so an entry written only at
    * completion would leave that request indistinguishable from one that never
    * arrived. The entry states the absence — `status` and `durationMs` are

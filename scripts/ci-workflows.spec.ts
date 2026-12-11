@@ -210,7 +210,7 @@ test("the documentation site is built and published from the same sources", asyn
   expect(workflow).toContain("path: docs-site");
   expect(workflow).toMatch(/actions\/deploy-pages@[0-9a-f]{40}/);
   expect(workflow).toContain("pages: write");
-  // The default branch is tanya; main stays listed because the branch
-  // still exists on the remote.
+  // The default branch is tanya (alpha/beta development); main is stable,
+  // and the site publishes from both.
   expect(workflow).toContain("branches: [tanya, main]");
 });

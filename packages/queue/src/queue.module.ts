@@ -74,7 +74,7 @@ export class QueueModule extends ConfigurableModuleClass {
   /**
    * Builds one queue registration.
    *
-   * @deprecated Use {@link QueueModule.forRoot}; retained for the beta line.
+   * @deprecated Use {@link QueueModule.forRoot}; retained for compatibility.
    */
   static override register(options: QueueModuleSyncOptions = {}): DynamicModule {
     return QueueModule.forRoot(options);
@@ -83,7 +83,7 @@ export class QueueModule extends ConfigurableModuleClass {
   /**
    * Builds a queue registration whose options a factory resolves.
    *
-   * @deprecated Use {@link QueueModule.forRootAsync}; retained for the beta line.
+   * @deprecated Use {@link QueueModule.forRootAsync}; retained for compatibility.
    */
   static override registerAsync(options: QueueModuleRegistrationAsyncOptions): DynamicModule {
     return QueueModule.forRootAsync(options);

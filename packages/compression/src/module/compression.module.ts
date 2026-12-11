@@ -63,7 +63,7 @@ export class CompressionModule {
   /**
    * Builds a compression registration.
    *
-   * @deprecated Use {@link CompressionModule.forRoot}; retained for the beta line.
+   * @deprecated Use {@link CompressionModule.forRoot}; retained for compatibility.
    */
   static register(options: CompressionModuleOptions = {}): DynamicModule {
     return CompressionModule.forRoot(options);

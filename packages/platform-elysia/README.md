@@ -5,7 +5,7 @@
 ## Install
 
 ```bash
-bun add @aponiajs/common @aponiajs/platform-elysia elysia
+bun add @aponiajs/common@alpha @aponiajs/platform-elysia@alpha elysia
 ```
 
 The first Elysia platform slice for Aponia:
@@ -195,7 +195,7 @@ export const api = treaty<App>("http://localhost:3000");
 Tests can call `treaty(app)` directly without opening a port. No contract
 adapter, assertion, or custom fetcher is required. Decorated routes still run
 normally, but their runtime metadata cannot contribute TypeScript route
-generics without the planned build-time compiler. See the
+generics without build-time type generation for decorated routes. See the
 [Eden Treaty guide](../../docs/platforms/eden-treaty.md) for controller injection, tests,
 and the exact inference boundary.
 

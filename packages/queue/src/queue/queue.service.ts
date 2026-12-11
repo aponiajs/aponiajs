@@ -71,7 +71,7 @@ export class QueueService implements OnModuleDestroy, OnModuleInit {
   #paused = false;
   #writeError: unknown;
 
-  /** @internal Construct through `QueueModule.register`. */
+  /** @internal Construct through `QueueModule.forRoot`. */
   constructor(options: QueueServiceOptions = {}, jobRef: JobRefService = new JobRefService()) {
     this.#options = resolveQueueOptions(options);
     this.#jobRef = jobRef;

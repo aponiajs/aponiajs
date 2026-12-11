@@ -51,8 +51,8 @@ const aponiaModuleSpecifier = "@aponiajs/common";
  * stage only — it receives the already-decoded context and calls the handler
  * with the arguments the route declares — which is what keeps one artifact
  * consumable on every platform: Elysia runs its hooks around it, and the
- * shared core bootstrap (Hono, H3, Node) runs the single-pass pipeline
- * around it. `checkGeneratedInvokerContract` in `@aponiajs/compiler` proves
+ * shared core bootstrap (Hono, H3, Node, Deno, Cloudflare) runs the
+ * single-pass pipeline around it. `checkGeneratedInvokerContract` in `@aponiajs/compiler` proves
  * the stage order the module states and the absence of reflection reads;
  * guard-before-decode is proven by booting the generated invokers, never by
  * reading their text.

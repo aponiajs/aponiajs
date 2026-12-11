@@ -60,7 +60,7 @@ export class ViewModule extends ConfigurableModuleClass {
   /**
    * Builds a view registration.
    *
-   * @deprecated Use {@link ViewModule.forRoot}; retained for the beta line.
+   * @deprecated Use {@link ViewModule.forRoot}; retained for compatibility.
    */
   static override register(options: ViewModuleSyncOptions = {}): DynamicModule {
     return ViewModule.forRoot(options);
@@ -69,7 +69,7 @@ export class ViewModule extends ConfigurableModuleClass {
   /**
    * Builds a view registration whose options a factory resolves.
    *
-   * @deprecated Use {@link ViewModule.forRootAsync}; retained for the beta line.
+   * @deprecated Use {@link ViewModule.forRootAsync}; retained for compatibility.
    */
   static override registerAsync(options: ViewModuleRegistrationAsyncOptions): DynamicModule {
     return ViewModule.forRootAsync(options);

@@ -72,7 +72,7 @@ export class CacheModule extends ConfigurableModuleClass {
   /**
    * Builds a cache registration.
    *
-   * @deprecated Use {@link CacheModule.forRoot}; retained for the beta line.
+   * @deprecated Use {@link CacheModule.forRoot}; retained for compatibility.
    */
   static override register(options: CacheModuleSyncOptions = {}): DynamicModule {
     resolveOptions(options);
@@ -83,7 +83,7 @@ export class CacheModule extends ConfigurableModuleClass {
   /**
    * Builds a cache registration whose options a factory resolves.
    *
-   * @deprecated Use {@link CacheModule.forRootAsync}; retained for the beta line.
+   * @deprecated Use {@link CacheModule.forRootAsync}; retained for compatibility.
    */
   static override registerAsync(options: CacheModuleRegistrationAsyncOptions): DynamicModule {
     return CacheModule.forRootAsync(options);

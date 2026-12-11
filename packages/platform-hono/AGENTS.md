@@ -8,7 +8,7 @@ specific to this package.
 The Hono binding of an Aponia application. It states only what the runtime owns —
 how a native application is created, how each compiled route is registered on
 Hono's router, how module middleware is mounted, and how a listener is started —
-and imports the shared request contract from `@aponiajs/platform-core`.
+and imports the shared request contract from `@aponiajs/core`.
 
 | Domain         | Owns                                                          |
 | -------------- | ------------------------------------------------------------- |
@@ -36,9 +36,9 @@ and imports the shared request contract from `@aponiajs/platform-core`.
   guards a second time; a guard that throws is a refusal, not a 1011 close.
 - **No second route table, container, or guard pipeline.** Validation,
   enhancers, lifecycle, version negotiation, and the shared route handler belong
-  to `@aponiajs/platform-core`.
+  to `@aponiajs/core`.
 - **The managed application is the shared surface.** `AponiaFactory.create`
-  returns `platform-core`'s `AponiaHttpApplication`, so the Nest configuration
+  returns `@aponiajs/core`'s `AponiaHttpApplication`, so the Nest configuration
   methods record their state and `init()` re-runs the boot through this host;
   `getHttpServer()` is the `Bun.serve` object `listen` bound, and is `undefined`
   before `listen`. A delivery adapter keeps its narrower documented surface.

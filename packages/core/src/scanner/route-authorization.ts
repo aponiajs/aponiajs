@@ -176,8 +176,8 @@ export function assertRouteAuthorization(routes: readonly RouteAuthorizationInpu
  *
  * Only controllers that carry compiled routes are examined: the Elysia
  * platform lowers decorated controllers into `compiledRoutes` before the
- * graph is compiled, while Hono and H3 lower theirs while mounting, so their
- * bootstraps call assertRouteAuthorization themselves.
+ * graph is compiled, while the shared-bootstrap platforms lower theirs while
+ * mounting, so their bootstrap calls assertRouteAuthorization itself.
  *
  * @param graph - The compiled graph to check.
  * @throws An `AponiaError` with `UNGUARDED_AUTHORIZATION` for the first unguarded route.

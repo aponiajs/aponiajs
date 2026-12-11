@@ -4,8 +4,8 @@ import { join } from "node:path";
 /**
  * The platform standard, enforced over the workspace.
  *
- * A published package is runtime-neutral: it depends on `@aponiajs/common`,
- * `@aponiajs/core`, and `@aponiajs/platform-core`, and a runtime it mounts
+ * A published package is runtime-neutral: it depends on `@aponiajs/common`
+ * and `@aponiajs/core`, and a runtime it mounts
  * lives behind the platform declaration rather than in its own source. The
  * packages below still wrap an Elysia plugin; the list is a debt register, not
  * a permission — a package that becomes portable must be removed from it, and

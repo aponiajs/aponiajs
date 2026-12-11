@@ -21,7 +21,7 @@ const defaultPath = "/openapi";
  * routes.
  *
  * ```ts
- * const document = OpenApiModule.register({ configuration: OpenApiConfig });
+ * const document = OpenApiModule.forRoot({ configuration: OpenApiConfig });
  *
  * @Module({ imports: [document] })
  * export class AppModule {}
@@ -90,7 +90,7 @@ export class OpenApiModule {
   /**
    * Builds the OpenAPI module for one application.
    *
-   * @deprecated Use {@link OpenApiModule.forRoot}; retained for the beta line.
+   * @deprecated Use {@link OpenApiModule.forRoot}; retained for compatibility.
    */
   static register(options: OpenApiModuleOptions): DynamicModule {
     return OpenApiModule.forRoot(options);

@@ -7,7 +7,7 @@ The Bun-native Aponia command-line interface.
 ## Install
 
 ```bash
-bun add --global @aponiajs/cli
+bun add --global @aponiajs/cli@alpha
 ```
 
 ## Commands

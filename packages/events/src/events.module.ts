@@ -39,7 +39,7 @@ export class EventEmitterModule {
   /**
    * Builds the emitter registration.
    *
-   * @deprecated Use {@link EventEmitterModule.forRoot}; retained for the beta line.
+   * @deprecated Use {@link EventEmitterModule.forRoot}; retained for compatibility.
    */
   static register(): DynamicModule {
     return EventEmitterModule.forRoot();

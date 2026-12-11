@@ -7,8 +7,8 @@ import type { TestableApplication } from "../interfaces/platform-test-applicatio
  * The Elysia-oriented `TestApplication` also owns the override builder and a
  * listen helper; this wrapper owns only what every platform shares — `handle`,
  * `get`, a `close()` that can run twice, and `Symbol.asyncDispose` — so a test of
- * a Hono, H3, or Nitro application gets the same teardown guarantee without the
- * Elysia surface.
+ * a non-Elysia platform application gets the same teardown guarantee without
+ * the Elysia surface.
  *
  * @example
  * ```ts

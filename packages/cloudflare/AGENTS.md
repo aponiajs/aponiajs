@@ -8,7 +8,7 @@ specific to this package.
 The Cloudflare Workers delivery of an Aponia application. It states only what
 the runtime owns — how a Worker fetch handler answers, how bindings reach a
 route through the request info, and how a gateway lives in a Durable Object —
-and imports the shared request contract from `@aponiajs/platform-core`.
+and imports the shared request contract from `@aponiajs/core`.
 
 | Domain            | Owns                                                                           |
 | ----------------- | ------------------------------------------------------------------------------ |
@@ -65,7 +65,7 @@ and imports the shared request contract from `@aponiajs/platform-core`.
   `core`; `scripts/platform-independence.spec.ts` holds it.
 - **No second container or guard pipeline.** Validation, enhancers, lifecycle,
   version negotiation, and the shared route handler belong to
-  `@aponiajs/platform-core`.
+  `@aponiajs/core`.
 
 ## Tests
 

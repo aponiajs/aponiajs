@@ -137,7 +137,7 @@ export class DevtoolsModule {
   /**
    * Builds the devtools module for one application.
    *
-   * @deprecated Use {@link DevtoolsModule.forRoot}; retained for the beta line.
+   * @deprecated Use {@link DevtoolsModule.forRoot}; retained for compatibility.
    */
   static register(options: DevtoolsOptions): DynamicModule {
     return DevtoolsModule.forRoot(options);

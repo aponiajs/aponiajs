@@ -1,6 +1,6 @@
 # AponiaJS
 
-AponiaJS is a TypeScript framework for building server-side applications on [Bun](https://bun.sh). Organize features into modules, inject providers into controllers, and run the application on Elysia, Hono, or H3.
+AponiaJS is a TypeScript framework for building server-side applications on [Bun](https://bun.sh). Organize features into modules, inject providers into controllers, and run the application on Elysia, Hono, H3, Node.js, or Deno.
 
 [![CI](https://github.com/aponiajs/aponiajs/actions/workflows/ci.yml/badge.svg)](https://github.com/aponiajs/aponiajs/actions/workflows/ci.yml)
 [![CLI npm version](https://img.shields.io/npm/v/%40aponiajs%2Fcli?label=CLI)](https://www.npmjs.com/package/@aponiajs/cli)
@@ -69,7 +69,7 @@ const application = await AponiaFactory.create(AppModule);
 await application.listen(3000);
 ```
 
-Start the application with `bun run src/main.ts` and open `http://localhost:3000/users`. The endpoint responds with `["Ada","Grace"]`. See the [platform guide](./docs/platforms/adapters.md) for Hono, H3, and delivery through Nitro or serverless handlers.
+Start the application with `bun run src/main.ts` and open `http://localhost:3000/users`. The endpoint responds with `["Ada","Grace"]`. See the [platform guide](./docs/platforms/adapters.md) for Hono, H3, Node.js, Deno, and delivery through Nitro or serverless handlers.
 
 ## Documentation
 

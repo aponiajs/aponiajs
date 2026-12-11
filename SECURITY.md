@@ -2,14 +2,14 @@
 
 ## Supported versions
 
-The **published alpha line** is supported with security fixes on its newest
-release (`0.6.0-alpha.N`). Older alpha releases receive no fixes; upgrade to the
+The **stable line** (`latest`, currently `1.0.0`) is supported with security
+fixes on its newest release. Older releases receive no fixes; upgrade to the
 newest published release before reporting a problem in an older one.
 
-The `1.0.0-beta.N` development line in this repository is **not published yet**
-and is therefore not a supported distribution channel. It becomes supported when
-the beta line is published; until then, a report against it is handled as a
-development-branch issue, not as a shipped release.
+The `2.0.0-alpha.N` development line in this repository (branch `tanya`) is
+**not published yet** and is therefore not a supported distribution channel. It
+becomes supported when the alpha line is published; until then, a report
+against it is handled as a development-branch issue, not as a shipped release.
 
 ## Reporting a vulnerability
 
@@ -83,8 +83,7 @@ workflow; [`docs/operations/releasing.md`](./docs/operations/releasing.md) state
 ## Code scanning
 
 CodeQL runs through advanced setup in `.github/workflows/codeql.yml` on every
-push and pull request to `main` and the release branches, and weekly on a
-schedule. It scans the JavaScript and TypeScript surface with the
+push and pull request to `main` and `release/**`, and weekly on a schedule. It scans the JavaScript and TypeScript surface with the
 `security-extended` query suite; generated runtime bundles, the built docs site,
 coverage output, and template files are excluded. Results are uploaded to the
 repository's Security tab under Code scanning and are not committed as SARIF.

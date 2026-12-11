@@ -7,7 +7,7 @@ specific to this package.
 
 The module an application imports to answer cross-origin requests, and the
 validated configuration the policy is read from. The policy is a neutral
-`HttpPolicy` built from `@aponiajs/platform-core`'s CORS helpers, so the shared
+`HttpPolicy` built from `@aponiajs/common`'s CORS helpers, so the shared
 request pipeline answers the same headers and preflight on every platform. It
 is a leaf — nothing in the framework depends on it.
 
@@ -24,7 +24,7 @@ is a leaf — nothing in the framework depends on it.
 
 - **The policy is the shared pipeline's, not a runtime plugin's.** The headers,
   the preflight answer, and the header values come from
-  `@aponiajs/platform-core`'s CORS helpers, which the same request pipeline runs
+  `@aponiajs/common`'s CORS helpers, which the same request pipeline runs
   on every platform. A feature that would make this package more than that — an
   origin predicate of its own, a route-scoped policy, a header builder — is a
   different package, and the answer to "should this package do this?" is no even

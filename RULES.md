@@ -237,7 +237,7 @@ scripts, and tests. New code should look native to this repository.
   `CI=true`.
 - Version comparisons must follow SemVer precedence (including prerelease tags
   such as `-alpha.N` and `-beta.N`) and must never recommend downgrading a
-  prerelease (`1.0.0-beta.N`) to an older `latest` tag.
+  prerelease (`2.0.0-alpha.N`) to an older `latest` tag.
 
 ### Hot-path and artifact hygiene
 

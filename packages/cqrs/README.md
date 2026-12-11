@@ -1,7 +1,7 @@
 # @aponiajs/cqrs
 
 ```bash
-bun add @aponiajs/cqrs
+bun add @aponiajs/cqrs@alpha
 ```
 
 Nest-compatible CQRS module (`CommandBus`, `QueryBus`, `EventBus`, `@Saga()`, `AggregateRoot`) for AponiaJS without RxJS.

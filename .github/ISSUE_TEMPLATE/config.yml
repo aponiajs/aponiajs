@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/aponiajs/aponiajs/security/advisories/new
     about: Report a vulnerability privately; never open a public issue for one.
   - name: Documentation
-    url: https://github.com/aponiajs/aponiajs/tree/release/alpha/docs
+    url: https://github.com/aponiajs/aponiajs/tree/tanya/docs
     about: Read the reference and learning path before filing a defect.

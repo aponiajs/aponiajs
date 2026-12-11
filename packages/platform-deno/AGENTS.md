@@ -9,7 +9,7 @@ The Deno binding of an Aponia application. It states only what the runtime owns 
 how a native `Deno.serve` listener is created, how each compiled route is matched
 by the platform's own router, and how WebSocket upgrades reach the gateway through
 `Deno.upgradeWebSocket` — and imports the shared request contract from
-`@aponiajs/platform-core`.
+`@aponiajs/core`.
 
 | Domain         | Owns                                                                          |
 | -------------- | ----------------------------------------------------------------------------- |
@@ -69,7 +69,7 @@ by the platform's own router, and how WebSocket upgrades reach the gateway throu
   through to the platform's own router.
 - **No second container or guard pipeline.** Validation, enhancers, lifecycle,
   version negotiation, and the shared route handler belong to
-  `@aponiajs/platform-core`.
+  `@aponiajs/core`.
 
 ## Tests
 

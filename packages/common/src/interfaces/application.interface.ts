@@ -72,8 +72,8 @@ export interface AponiaHttpApplicationOptions {
    * or `false`.
    *
    * Only the shared core bootstrap honors this option, which is the path the
-   * Hono, H3, and Node platforms boot through. The Elysia platform mounts
-   * routes through its own compiler and ignores the option until its adapter
+   * Hono, H3, Node, Deno, and Cloudflare platforms boot through. The Elysia
+   * platform mounts routes through its own compiler and ignores the option until its adapter
    * wires the pipeline; a `true` there is a no-op, not an error.
    */
   readonly singlePassPipeline?: boolean;

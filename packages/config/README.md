@@ -1,7 +1,7 @@
 # @aponiajs/config
 
 ```bash
-bun add @aponiajs/config
+bun add @aponiajs/config@alpha
 ```
 
 Configuration module for AponiaJS with `.env` loading, variable expansion, namespaces (`registerAs`), and Standard Schema / TypeBox / custom validation.

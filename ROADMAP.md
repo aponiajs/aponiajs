@@ -1,7 +1,7 @@
 # Roadmap
 
-This roadmap states the work the project intends to do next, what this line has
-already shipped, and what it deliberately will not do. It is a plan, not a
+This roadmap states the work the project intends to do next, what has already
+shipped, and what it deliberately will not do. It is a plan, not a
 promise: an item ships only when its tests, documentation, and release gates
 pass. The per-package state is in [Feature Status](./docs/reference/feature-status.md); what
 npm serves today is in [Packages](./docs/reference/packages.md).
@@ -50,9 +50,9 @@ npm serves today is in [Packages](./docs/reference/packages.md).
 
 ## Now — credibility
 
-- Publish the workspace packages and the `1.0.0-beta` line, and keep the
-  registry, the package catalog, and the release guards in step. This is blocked
-  on npm credentials and trusted-publisher setup, not on code.
+- Publish the `2.0.0-alpha` line from `tanya` (the alpha/beta development
+  branch; `main` is stable) and keep the registry, the package catalog, and
+  the release guards in step.
 - Record a changelog entry for every release and keep the support policy
   current.
 - Find one design partner running a real application; the support page says
@@ -70,25 +70,24 @@ npm serves today is in [Packages](./docs/reference/packages.md).
 
 ## Shipped: independent platforms
 
-- Elysia, Hono, and H3 are independent platforms: each depends only on
-  `@aponiajs/common`, `@aponiajs/core`, `@aponiajs/platform-core`, and its own
-  runtime peer. `scripts/platform-independence.spec.ts` fails a platform that
-  imports or depends on another.
+- Elysia, Hono, H3, Node.js, and Deno are independent platforms: each depends
+  only on `@aponiajs/common`, `@aponiajs/core`, and its own runtime peer.
+  `scripts/platform-independence.spec.ts` fails a platform that imports or
+  depends on another.
 - `@aponiajs/platform-nitro` is retired. Nitro owns its server, so
   `@aponiajs/nitro` is the delivery adapter: boot on `@aponiajs/platform-h3` and
   export the handler it builds.
 - One shared conformance contract runs the same behavioral cases on every
-  platform in both test lanes
-  (`packages/platform-core/test/support/platform-contract.ts`).
+  platform in both test lanes.
 - Header and media-type version negotiation, the gateway payload-limit/schema/
-  filter/generator behavior, and the RFC 8187 `downloadFile` encoder are shared
-  in `@aponiajs/platform-core`, so every platform answers them the same way.
+  filter/generator behavior, and the RFC 8187 `file` encoder are shared, so
+  every platform answers them the same way.
 
-## Next — cross-platform typed client
+## Shipped: cross-platform typed client
 
-- Generate a route map in `aponia build` and ship `@aponiajs/client` with an
-  Eden-like `treaty` surface. `@elysia/eden` stays the Elysia-native answer for
-  native and declared routes; decorator metadata cannot produce it.
+- `aponia build` generates a route map and `@aponiajs/client` ships an
+  Eden-like typed client over it. `@elysia/eden` stays the Elysia-native answer
+  for native and declared routes; decorator metadata cannot produce it.
 
 ## Shipped: static assets and response policies
 
@@ -116,12 +115,12 @@ application on any platform adapter.
 
 ## Shipped: HTTP platforms beyond Elysia
 
-The Hono, H3, and Nitro entry points are first-class platforms, not only
-delivery adapters. `@aponiajs/platform-core` holds the runtime-neutral kernel
-the platforms share, and `docs/platforms/platform-parity.md` states the deltas. WebSocket
-gateways run on every platform: Hono upgrades through `hono/bun`, H3 through
-`crossws` (mounted on the H3 application and on the Bun listener), and Nitro
-through the crossws server it runs. A custom host whose runtime states no
+The Hono, H3, Node.js, and Deno entry points are first-class platforms, not
+only delivery adapters, and `docs/platforms/platform-parity.md` states the
+deltas. WebSocket gateways run on every platform: Hono upgrades through
+`hono/bun`, H3 through `crossws` (mounted on the H3 application and on the Bun
+listener), Node.js through the optional `ws` peer, Deno through
+`upgradeWebSocket`, and Nitro through the crossws server it runs. A custom host whose runtime states no
 gateway support refuses the boot with `UNSUPPORTED_PLATFORM_FEATURE` rather than
 mounting a route that never upgrades. The earlier note that these runtimes were
 delivery-only is superseded.
@@ -148,8 +147,6 @@ than a missing patch:
 
 These are deliberate decisions, not omissions:
 
-- a Node.js runtime track; the framework targets Bun, and serverless and Fetch
-  adapters cover function runtimes;
 - `class-validator` or `class-transformer` compatibility; Standard Schema and the
   schema combinators are the validation contract;
 - Socket.IO namespaces, rooms, or acknowledgements;

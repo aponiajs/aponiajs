@@ -1,7 +1,7 @@
 # @aponiajs/mcp
 
 ```bash
-bun add @aponiajs/mcp @modelcontextprotocol/server zod
+bun add @aponiajs/mcp@alpha @modelcontextprotocol/server zod
 ```
 
 Serve a Model Context Protocol endpoint from an Aponia application. Tools,

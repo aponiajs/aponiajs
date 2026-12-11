@@ -13,7 +13,7 @@ export interface PluginRegistrationSurface {
   readonly forRoot?: unknown;
   /** The asynchronous registration, when the module has one. */
   readonly forRootAsync?: unknown;
-  /** The deprecated beta alias; absent from a generated package. */
+  /** The deprecated compatibility alias; absent from a generated package. */
   readonly register?: unknown;
 }
 

@@ -1,7 +1,7 @@
 # @aponiajs/cron
 
 ```bash
-bun add @aponiajs/cron
+bun add @aponiajs/cron@alpha
 ```
 
 Declare scheduled jobs in an Aponia module, with the jobs read from a validated

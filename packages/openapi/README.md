@@ -1,7 +1,7 @@
 # @aponiajs/openapi
 
 ```bash
-bun add @aponiajs/openapi
+bun add @aponiajs/openapi@alpha
 ```
 
 Serve an OpenAPI document for an Aponia application's routes, with the
@@ -260,8 +260,7 @@ this one deliberately does not pretend to be it.
 
 ## Requirements
 
-The package depends on `@aponiajs/common`, `@aponiajs/core`, and
-`@aponiajs/platform-core`. It has no Elysia or HTTP-runtime dependency.
+The package depends on `@aponiajs/common` and `@aponiajs/core`. It has no Elysia or HTTP-runtime dependency.
 
 ## Links
 

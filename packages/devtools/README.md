@@ -1,7 +1,7 @@
 # @aponiajs/devtools
 
 ```bash
-bun add @aponiajs/devtools
+bun add @aponiajs/devtools@alpha
 ```
 
 The opt-in devtools surface for a running AponiaJS application: what the

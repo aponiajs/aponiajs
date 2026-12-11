@@ -858,8 +858,8 @@ export function createContainer(
     ...(predefined ?? []),
   ]);
   // A plugin manifest is a boot-time contract, so it is checked here, with the
-  // graph, before any instance exists: every boot path — Elysia, Hono, H3,
-  // application contexts, and lazy modules — reaches this one constructor.
+  // graph, before any instance exists: every platform boot path, application
+  // contexts, and lazy modules reach this one constructor.
   assertPluginManifests(graph.modules);
   return new AponiaContainer(graph);
 }

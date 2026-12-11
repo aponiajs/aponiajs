@@ -58,7 +58,7 @@ for `node:async_hooks`, which is used only for borrow identity.
   `INVALID_STATE_TRANSITION` from the closed union, with frozen details. The only
   plain failure is a `TypeError` for a non-object passed to `scope.guard`.
 - **No HTTP or Elysia import.** Framework integrations belong to
-  `platform-core`, `core`, `queue`, `database`, and `idempotency`, which import
+  `core`, `queue`, and `database`, which import
   this package's public barrel.
 - **`node:async_hooks` stays scoped to identity.** Do not add a second runtime
   edge; the package is otherwise pure TypeScript.

@@ -32,7 +32,7 @@ export class SessionService {
   readonly #store: SessionStore;
   readonly #options: ResolvedSessionOptions;
 
-  /** @internal Construct through `SessionModule.register`. */
+  /** @internal Construct through `SessionModule.forRoot`. */
   constructor(
     storage: AsyncLocalStorage<SessionRequestState>,
     store: SessionStore,

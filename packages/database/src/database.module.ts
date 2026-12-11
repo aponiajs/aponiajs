@@ -68,7 +68,7 @@ export class DatabaseModule extends ConfigurableModuleClass {
   /**
    * Builds one database registration.
    *
-   * @deprecated Use {@link DatabaseModule.forRoot}; retained for the beta line.
+   * @deprecated Use {@link DatabaseModule.forRoot}; retained for compatibility.
    */
   static override register<TDatabase extends object>(
     options: DatabaseModuleSyncOptions<TDatabase>,
@@ -79,7 +79,7 @@ export class DatabaseModule extends ConfigurableModuleClass {
   /**
    * Builds a database registration whose options a factory resolves.
    *
-   * @deprecated Use {@link DatabaseModule.forRootAsync}; retained for the beta line.
+   * @deprecated Use {@link DatabaseModule.forRootAsync}; retained for compatibility.
    */
   static override registerAsync<TDatabase extends object>(
     options: DatabaseModuleRegistrationAsyncOptions<TDatabase>,

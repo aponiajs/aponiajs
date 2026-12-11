@@ -1,7 +1,7 @@
 # @aponiajs/mapped-types
 
 ```bash
-bun add @aponiajs/mapped-types
+bun add @aponiajs/mapped-types@alpha
 ```
 
 Mapped DTO utilities (`PartialType`, `PickType`, `OmitType`, `IntersectionType`) for AponiaJS validation models.

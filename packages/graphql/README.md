@@ -1,7 +1,7 @@
 # @aponiajs/graphql
 
 ```bash
-bun add @aponiajs/graphql
+bun add @aponiajs/graphql@alpha
 ```
 
 Serve a GraphQL endpoint for an Aponia application, with the mount path read
@@ -452,7 +452,7 @@ together, which is the footgun this package closes.
 
 ## Requirements
 
-The package depends on `@aponiajs/common` and `@aponiajs/platform-core`, and on
+The package depends on `@aponiajs/common`, and on
 `graphql-yoga` for the fetch handler. `graphql` is a peer dependency the
 application installs. It has no Elysia dependency.
 

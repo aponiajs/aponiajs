@@ -8,7 +8,7 @@ controllers, routes, and dependency injection.
 ## Install
 
 ```bash
-bun add @aponiajs/common
+bun add @aponiajs/common@alpha
 ```
 
 ## Public surface

@@ -1,7 +1,7 @@
 # @aponiajs/testing
 
 ```bash
-bun add --dev @aponiajs/testing
+bun add --dev @aponiajs/testing@alpha
 ```
 
 Boot an Aponia application for a test, replace one provider for one boot, and

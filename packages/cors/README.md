@@ -1,7 +1,7 @@
 # @aponiajs/cors
 
 ```bash
-bun add @aponiajs/cors
+bun add @aponiajs/cors@alpha
 ```
 
 Answer cross-origin requests for an Aponia application, with the policy read
@@ -259,7 +259,7 @@ value a deployment can supply, and nothing more.
 
 ## Requirements
 
-The package depends only on `@aponiajs/common` and `@aponiajs/platform-core`.
+The package depends only on `@aponiajs/common`.
 The headers and the preflight answer come from the shared request pipeline, so
 no runtime package is a dependency.
 

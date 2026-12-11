@@ -3,7 +3,7 @@
 [![npm](https://img.shields.io/npm/v/%40aponiajs%2Fcore)](https://www.npmjs.com/package/@aponiajs/core)
 
 ```bash
-bun add @aponiajs/core @aponiajs/common
+bun add @aponiajs/core@alpha @aponiajs/common@alpha
 ```
 
 The Aponia dependency injection and module runtime:

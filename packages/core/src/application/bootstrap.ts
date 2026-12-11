@@ -302,8 +302,9 @@ export class AponiaHttpApplication<TNative = unknown> {
   /**
    * The runtime's server, once the application is listening.
    *
-   * Elysia's wrapper returns the native Elysia server; the Bun-backed Hono and
-   * H3 hosts return the `Bun.serve` object their listener bound.
+   * Each listening host returns the server object its listener bound: the
+   * native Elysia server, the `Bun.serve` object behind Hono and H3, the Node
+   * `http` server, or the `Deno.serve` server.
    *
    * @returns The bound server, or `undefined` before `listen`.
    * @throws `UNSUPPORTED_PLATFORM_FEATURE` when a listening host states no server.
@@ -631,8 +632,8 @@ function toKernelFilter(filter: ResolvedApplicationFilter) {
 /**
  * Builds the shared HTTP bootstrap factory for a platform host.
  *
- * The factory is the single implementation Hono and H3 boot through: it
- * compiles the module graph once, runs the lifecycle hooks in order, and
+ * The factory is the single implementation the shared-bootstrap platforms
+ * boot through: it compiles the module graph once, runs the lifecycle hooks in order, and
  * returns the managed application. A platform only supplies its host.
  */
 export function createBootstrapFactory<TNative>(host: PlatformHost<TNative, unknown>) {
@@ -944,8 +945,8 @@ export function createBootstrapFactory<TNative>(host: PlatformHost<TNative, unkn
       // boot: the flag selects the per-route handler the host mounts, and the
       // rest of the boot — graph, lifecycle, gateways, probes — is identical.
       // The option flows through the platform factories untouched, so Hono,
-      // H3, and Node honor it with no platform change; Elysia mounts through
-      // its own compiler and ignores it until its adapter wires the pipeline.
+      // H3, Node, Deno, and Cloudflare honor it with no platform change;
+      // Elysia mounts through its own compiler and ignores it until its adapter wires the pipeline.
       // A route with a generated invoker runs the pipeline with that binding
       // as the handler stage; without the pipeline, or without a binding,
       // the route runs the platform's own compilation, and the binding only

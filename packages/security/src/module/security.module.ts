@@ -63,7 +63,7 @@ export class SecurityModule {
   /**
    * Builds a security registration.
    *
-   * @deprecated Use {@link SecurityModule.forRoot}; retained for the beta line.
+   * @deprecated Use {@link SecurityModule.forRoot}; retained for compatibility.
    */
   static register(options: SecurityModuleOptions = {}): DynamicModule {
     return SecurityModule.forRoot(options);

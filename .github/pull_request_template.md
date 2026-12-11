@@ -7,6 +7,7 @@ Why this change exists, and the contract it changes.
 - [ ] `@aponiajs/common`
 - [ ] `@aponiajs/core`
 - [ ] `@aponiajs/platform-elysia`
+- [ ] another `@aponiajs/platform-*` package (name it)
 - [ ] `@aponiajs/cli` / `create-aponia`
 - [ ] another package (name it)
 

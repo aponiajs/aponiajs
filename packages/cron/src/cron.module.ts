@@ -103,7 +103,7 @@ export class CronModule extends ConfigurableModuleClass {
   /**
    * Builds the scheduler module for one application.
    *
-   * @deprecated Use {@link CronModule.forRoot}; retained for the beta line.
+   * @deprecated Use {@link CronModule.forRoot}; retained for compatibility.
    */
   static override register(options: CronModuleSyncOptions): DynamicModule {
     return CronModule.forRoot(options);

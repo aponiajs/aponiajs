@@ -61,7 +61,7 @@ export class AuthModule extends ConfigurableModuleClass {
   /**
    * Builds one authentication module.
    *
-   * @deprecated Use {@link AuthModule.forRoot}; retained for the beta line.
+   * @deprecated Use {@link AuthModule.forRoot}; retained for compatibility.
    */
   static override register(options: AuthModuleSyncOptions): DynamicModule {
     return AuthModule.forRoot(options);

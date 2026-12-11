@@ -1,7 +1,7 @@
 # @aponiajs/terminus
 
 ```bash
-bun add @aponiajs/terminus
+bun add @aponiajs/terminus@alpha
 ```
 
 Nest-compatible Terminus health checks and indicators for AponiaJS.

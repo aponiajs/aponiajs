@@ -171,7 +171,7 @@ export type AponiaAdapter<TNative = unknown> =
  *
  * A boot mounts its routes during `AponiaFactory.create`, so a surface method
  * records its configuration and `init()` re-runs the boot against the merged
- * options once. The surface is the same on Elysia, Hono, and H3: a method a
+ * options once. The surface is the same on every platform: a method a
  * runtime cannot honour still exists and fails with
  * `UNSUPPORTED_PLATFORM_FEATURE` rather than being silently absent.
  */
@@ -194,8 +194,8 @@ export interface AponiaApplicationContract<TNative = unknown> {
   /**
    * The runtime's server, when the platform can state one.
    *
-   * Elysia and the Bun-backed Hono and H3 hosts return the bound server; an
-   * application that never listened returns `undefined`, and a runtime that
+   * A listening host returns the server its listener bound; an application
+   * that never listened returns `undefined`, and a runtime that
    * owns no server fails with `UNSUPPORTED_PLATFORM_FEATURE`.
    */
   getHttpServer(): unknown;

@@ -11,12 +11,12 @@ import type {
 } from "../interfaces/session.interface.ts";
 
 /**
- * Loads the session a request's cookie names, and writes the cookie the handler
- * changed.
+ * Loads the session a request's cookie names and installs the cookie writers
+ * the session service calls when the session changes.
  *
- * It runs before the route's guards and after it, which is exactly the window a
- * session needs: the state is entered before anything can read it, and the
- * cookie is written once the handler has had its say. The middleware is
+ * The writers are installed before the handler runs, and the service writes or
+ * clears the cookie at the moment it starts, regenerates, updates, or destroys
+ * the session rather than after `next()` returns. The middleware is
  * runtime-neutral — the cookie is read from the request context and written
  * into the response settings — so one implementation serves every platform.
  */

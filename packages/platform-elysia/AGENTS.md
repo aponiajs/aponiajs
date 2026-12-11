@@ -207,7 +207,7 @@ owns it.
   `resolvePipe`'s empty-constructor fallback stays the route-level behavior and
   is never reached by a global pipe.
 - `APP_GUARD`, `APP_INTERCEPTOR`, `APP_FILTER`, and `APP_PIPE` are collected by
-  `@aponiajs/platform-core` from every module, in module order and declaration
+  `@aponiajs/core` from every module, in module order and declaration
   order within a module; an array expands where it was declared. A module may
   declare the same token more than once, and every registration runs. A class
   entry resolves in its declaring module; there is no `Reflect.construct`
@@ -225,7 +225,7 @@ owns it.
   `init()` re-runs the boot against the merged options once; a boot with no
   surface configuration is never re-run, and the factory options remain the
   descriptor path. `useSecurityHeaders` may be called only once. The merge is
-  `@aponiajs/platform-core`'s `mergeApplicationSurfaceOptions`, the same one the
+  `@aponiajs/common`'s `mergeApplicationSurfaceOptions`, the same one the
   shared Hono and H3 wrapper uses, so the three platforms cannot drift.
 - `@Version()` and version negotiation add `VersioningType.CUSTOM`: the
   `versioning.extractor` reads the requested version from the request, and a

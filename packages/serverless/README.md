@@ -9,7 +9,7 @@ Edge Function handlers — plus Lambda response streaming for large bodies
 and SSE.
 
 ```bash
-bun add @aponiajs/serverless
+bun add @aponiajs/serverless@alpha
 ```
 
 ## In an Aponia application

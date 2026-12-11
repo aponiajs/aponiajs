@@ -15,7 +15,7 @@ wrong path, or a wrong parameter is a TypeScript error on all three platforms.
 `aponia build` writes the route map beside the invokers and the descriptors:
 
 ```bash
-bun add --global @aponiajs/cli
+bun add --global @aponiajs/cli@alpha
 aponia build
 ```
 

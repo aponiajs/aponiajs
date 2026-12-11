@@ -78,7 +78,7 @@ export class SessionModule {
   /**
    * Builds a session registration.
    *
-   * @deprecated Use {@link SessionModule.forRoot}; retained for the beta line.
+   * @deprecated Use {@link SessionModule.forRoot}; retained for compatibility.
    */
   static register(options: SessionModuleOptions): DynamicModule {
     return SessionModule.forRoot(options);

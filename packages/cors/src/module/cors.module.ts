@@ -47,7 +47,7 @@ export class CorsModule {
   /**
    * Builds the CORS module for one application.
    *
-   * @deprecated Use {@link CorsModule.forRoot}; retained for the beta line.
+   * @deprecated Use {@link CorsModule.forRoot}; retained for compatibility.
    */
   static register(options: CorsModuleOptions): DynamicModule {
     return CorsModule.forRoot(options);
