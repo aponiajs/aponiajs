@@ -1,5 +1,9 @@
 # @aponiajs/terminus
 
+```bash
+bun add @aponiajs/terminus
+```
+
 Nest-compatible Terminus health checks and indicators for AponiaJS.
 
 ## Usage
@@ -31,7 +35,7 @@ class HealthController {
     return this.health.check([
       () => this.memory.checkHeap("memory_heap", 512 * 1024 * 1024),
       () => this.disk.checkStorage("storage", { path: "/", thresholdPercent: 0.99 }),
-      () => this.http.pingCheck("self", "http://localhost:3000/health"),
+      () => this.http.pingCheck("payments_api", "https://payments.internal/health"),
     ]);
   }
 }
@@ -44,3 +48,79 @@ class AppModule {}
 
 const app = await AponiaFactory.create(AppModule);
 ```
+
+Point `pingCheck` at a dependency the application relies on, not at the
+application's own health route: the check runs inside that route, so
+probing itself only proves the process can answer its own request.
+
+## Indicators
+
+`TerminusModule` provides `HealthCheckService` and three built-in
+indicators. Inject the ones you use:
+
+| Indicator               | Checks                                                                                                                                                                                                                                 |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MemoryHealthIndicator` | `checkHeap(key, bytes)` and `checkRSS(key, bytes)` report `"down"` when heap or resident memory exceeds the byte threshold.                                                                                                            |
+| `DiskHealthIndicator`   | `checkStorage(key, { path, thresholdPercent?, threshold? })` reports `"down"` when the used fraction of `path` exceeds `thresholdPercent` (0–1) or the used bytes exceed `threshold`.                                                  |
+| `HttpHealthIndicator`   | `pingCheck(key, url, options?)` reports `"up"` for a 2xx response. `responseCheck(key, url, callback, options?)` validates the `Response` with your predicate instead. Options: `timeout` (ms, default 5000), `method`, and `headers`. |
+
+For a custom indicator, inject `HealthIndicatorService` and return
+`check(key).up(data?)` or `check(key).down(data?)` from the indicator
+function; the optional `data` record is merged into the result entry. The
+abstract `HealthIndicator` base class offers the same shape through its
+protected `getStatus(key, isHealthy, data?)` helper.
+
+## Response shape
+
+`HealthCheckService.check([...])` runs every indicator in parallel and
+aggregates a `HealthCheckResult`:
+
+```json
+{
+  "status": "ok",
+  "info": { "memory_heap": { "status": "up" } },
+  "error": {},
+  "details": { "memory_heap": { "status": "up" } }
+}
+```
+
+`details` holds every indicator's entry; `info` holds the `"up"` entries
+and `error` the `"down"` ones. When any indicator reports `"down"` or
+throws, `check()` throws a `HealthCheckError` carrying the same payload
+with `status: "error"`; the error renders as HTTP `503` with the result as
+the JSON body, so a `@HealthCheck()` route answers `200` when healthy and
+`503` when not.
+
+## Async registration
+
+`TerminusModule.forRootAsync()` accepts `imports`, `inject`, and a
+`useFactory` returning `TerminusModuleOptions`, for options that come from
+injected providers:
+
+```ts
+@Module({
+  imports: [
+    TerminusModule.forRootAsync({
+      useFactory: () => ({ gracefulShutdownTimeoutMs: 5000 }),
+    }),
+  ],
+  controllers: [HealthController],
+})
+class AppModule {}
+```
+
+## Terminus checks vs the built-in probes
+
+The platform factories also accept `health: true`, which mounts
+`GET /health/live` and `GET /health/ready` outside the module graph. Those
+built-in probes answer only whether the process can respond and whether it
+is ready for traffic (readiness flips to `503` when shutdown begins); they
+run no dependency checks. Terminus is the application-level complement: a
+controller route you own, running the indicator checks you declare —
+memory, disk, downstream HTTP services, and custom checks — with the
+aggregated result above. Use the built-in probes for orchestrator
+liveness/readiness and a Terminus route when the answer must reflect the
+health of the application's dependencies. See
+[Lifecycle](../../docs/build/lifecycle.md) for the built-in probes and the
+[complete package catalog](../../docs/reference/packages.md) for every
+package.

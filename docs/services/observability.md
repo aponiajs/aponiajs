@@ -16,7 +16,10 @@ alerting rules; those belong to the deployment.
 | Health probes         | Off, until `health: true` is passed to `AponiaFactory.create` | `GET /health/live` and `GET /health/ready`                         |
 
 The defaults are wired in `examples/basic`, so a new application starts with
-all four surfaces on. [Basic example](../../examples/basic/src/app.module.ts)
+all four surfaces on. The health probes are the exception that proves the
+rule: they are on only because `examples/basic/src/main.ts` passes
+`health: true` to `AponiaFactory.create`; copying `app.module.ts` alone
+leaves them off. [Basic example](../../examples/basic/src/app.module.ts)
 
 ## OpenAPI: the document is on, the metadata is yours
 

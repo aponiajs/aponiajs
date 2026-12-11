@@ -50,7 +50,7 @@ Use the install column for the package you need. The CLI installs globally. `cre
 | `@aponiajs/redis`           | Redis client and shared stores for cache, auth, rate limits, sessions, idempotency, and cron locks                      | `bun add @aponiajs/redis`                             |
 | `@aponiajs/security`        | Security headers and signed cross-site request forgery (CSRF) protection                                                | `bun add @aponiajs/security`                          |
 | `@aponiajs/serve-static`    | Static files and single-page application fallback via `ServeStaticModule`                                               | `bun add @aponiajs/serve-static`                      |
-| `@aponiajs/serverless`      | Web Fetch and AWS Lambda delivery adapters                                                                              | `bun add @aponiajs/serverless`                        |
+| `@aponiajs/serverless`      | Delivery adapters for Web Fetch, AWS Lambda, Azure Functions, and Google Cloud Functions                                | `bun add @aponiajs/serverless`                        |
 | `@aponiajs/session`         | Signed session identifiers and a replaceable store                                                                      | `bun add @aponiajs/session`                           |
 | `@aponiajs/terminus`        | `TerminusModule`, `HealthCheckService`, and health indicators                                                           | `bun add @aponiajs/terminus`                          |
 | `@aponiajs/view`            | Blade templates with components, slots, and shared data                                                                 | `bun add @aponiajs/view`                              |
@@ -261,7 +261,7 @@ Render HTML through Laravel-style Blade templates. The renderer supports layouts
 
 ### `@aponiajs/serverless`
 
-Deliver requests to a booted application on function or edge runtimes. `toFetchHandler` exposes a Web Fetch handler. `createLambdaHandler` translates both AWS API Gateway proxy payload versions, including headers, cookies, query strings, and base64 bodies. `toVercelHandler` and `toNetlifyHandler` are the same fetch delivery under the host each Edge Function expects. [Package README](../../packages/serverless/README.md) · [Deployment guide](../operations/deployment.md)
+Deliver requests to a booted application on function or edge runtimes. `toFetchHandler` exposes a Web Fetch handler. `createLambdaHandler` translates both AWS API Gateway proxy payload versions, including headers, cookies, query strings, and base64 bodies. `toVercelHandler` and `toNetlifyHandler` are the same fetch delivery under the host each Edge Function expects. `createAzureFunctionsHandler` serves Azure Functions (Node.js v4 HTTP trigger) and `createGcpFunctionHandler` serves Google Cloud Functions (1st gen and 2nd gen). [Package README](../../packages/serverless/README.md) · [Deployment guide](../operations/deployment.md)
 
 ### `@aponiajs/nitro`
 

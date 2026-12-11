@@ -160,14 +160,20 @@ it again. An explicit `drain()` still runs while paused.
 ## Durable backlog
 
 ```ts
-const store: QueueStore = createSharedBacklog();
+import { QueueModule, type QueueStore } from "@aponiajs/queue";
+import { SharedBacklogStore } from "./shared-backlog.store.ts";
+
+const store: QueueStore = new SharedBacklogStore();
 const jobs = QueueModule.forRoot({ queue: { store } });
 
 @Module({ imports: [jobs] })
 export class AppModule {}
 ```
 
-A store receives each job state and rebuilds the backlog when the module
+The framework ships `MemoryQueueStore` for tests and single-process use; a
+backlog shared between processes is an application-supplied `QueueStore`
+implementation over your own database, as `SharedBacklogStore` is here. A
+store receives each job state and rebuilds the backlog when the module
 initializes, so a restart no longer starts with an empty queue. The service
 still owns scheduling, retries, and handlers; a store is a backlog, not a
 broker, and two processes sharing one store both read the same pending jobs.

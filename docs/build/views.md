@@ -115,9 +115,9 @@ Blade caches compiled expressions in memory. Template source caching is enabled 
 
 ## Adapters
 
-The `Response` from `view()` or `fragment()` works with Elysia, Hono, H3, Nitro, Web Fetch, and AWS Lambda payload format 2.0. The standalone `view()` helper takes its engine from the most recent registration in the process. Use the injected `ViewService` when a test or application needs the engine from its own container.
+The `Response` from `view()` or `fragment()` works with Elysia, Hono, H3, Node, Deno, Nitro, Web Fetch, and AWS Lambda payload format 2.0. The standalone `view()` helper takes its engine from the most recent registration in the process. Use the injected `ViewService` when a test or application needs the engine from its own container.
 
-Decorator-based rendering uses the platform's renderer. Elysia resolves `VIEW_ENGINE` from the controller's module at boot and rejects the boot with `MISSING_PROVIDER` if the engine is unavailable. Hono and H3 pass the template, handler data, and declared options to `renderView` in the application options. To request a fragment on these platforms, declare `@Render(template, { fragment: true })` and have the callback forward the options to Blade. For a request-dependent fragment, use `view()` with the header check above. A decorated route on Hono or H3 without `renderView` returns `500` with code `VIEW_ENGINE_MISSING`. See [Platform Adapters](../platforms/adapters.md).
+Decorator-based rendering uses the platform's renderer. Elysia resolves `VIEW_ENGINE` from the controller's module at boot and rejects the boot with `MISSING_PROVIDER` if the engine is unavailable. Hono, H3, Node, and Deno pass the template, handler data, and declared options to `renderView` in the application options. To request a fragment on these platforms, declare `@Render(template, { fragment: true })` and have the callback forward the options to Blade. For a request-dependent fragment, use `view()` with the header check above. A decorated route on Hono, H3, Node, or Deno without `renderView` returns `500` with code `VIEW_ENGINE_MISSING`. See [Platform Adapters](../platforms/adapters.md).
 
 ## Security
 

@@ -147,8 +147,8 @@ SecurityModule.forRoot({
 
 This package implements response headers and CSRF only. It is not an
 authentication package, an authorization package, a session store, or a
-rate limiter; pair it with `@aponiajs/rate-limit` and the upcoming auth/session
-packages.
+rate limiter; pair it with `@aponiajs/rate-limit`, `@aponiajs/auth`, and
+`@aponiajs/session`.
 
 ## Bootstrap
 

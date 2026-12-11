@@ -81,15 +81,15 @@ export class ReportController {
 }
 ```
 
-On Elysia, the helper returns the value Elysia will stream. Elysia retains content-type detection and range handling. The same helper is exported by `@aponiajs/platform-hono` and `@aponiajs/platform-h3`, where it returns a `Response` backed by `Bun.file(path)`.
+On Elysia, the helper returns the value Elysia will stream. Elysia retains content-type detection and range handling. The same helper is exported by `@aponiajs/platform-hono` and `@aponiajs/platform-h3`, where it returns a `Response` backed by `Bun.file(path)`, and by `@aponiajs/platform-node`, where it streams from an opened file descriptor. Deno has no `file()` helper yet.
 
-All three platforms use `contentDisposition` from `@aponiajs/common`. It produces a quoted ASCII `filename` per RFC 6266 and a UTF-8 percent-encoded `filename*` per RFC 8187. Both parameters are present for ASCII names too. The default disposition is `attachment`. Pass `{ disposition: "inline" }` as the fourth argument when the browser should display the content. A name containing a line break, NUL, or a path separator throws `TypeError`.
+All four platforms use `contentDisposition` from `@aponiajs/common`. It produces a quoted ASCII `filename` per RFC 6266 and a UTF-8 percent-encoded `filename*` per RFC 8187. Both parameters are present for ASCII names too. The default disposition is `attachment`. Pass `{ disposition: "inline" }` as the fourth argument when the browser should display the content. A name containing a line break, NUL, or a path separator throws `TypeError`.
 
 The helper defers file access until streaming, outside the route's error mapping. A missing file can produce the server's `500` over a socket. With `application.handle()` the failure surfaces when the caller reads the response body. For a route that accepts a report ID, look up the ID in application records and return `404` before streaming if the report is missing. Keep filesystem paths under application control.
 
 ## Static assets
 
-Use `staticAssets` in the application options to serve public files on Elysia, Hono, or H3. The platforms share path resolution and response headers. Each platform opens the file through its own runtime.
+Use `staticAssets` in the application options to serve public files on Elysia, Hono, H3, or Node. Deno does not mount static assets; declaring them there fails boot with `UNSUPPORTED_PLATFORM_FEATURE`. The platforms share path resolution and response headers. Each platform opens the file through its own runtime.
 
 ```ts
 import { AponiaFactory } from "@aponiajs/platform-elysia";

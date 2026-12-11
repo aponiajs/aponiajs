@@ -78,6 +78,9 @@ await application.listen(Number(Bun.env.PORT ?? 3000));
 | `logger`    | the logger whose lines `/logs` records. Pass the same value the factory received; `false` or omitted publishes no stream                                                       |
 | `capture`   | what `/requests` records: `enabled`, `headers`, `body`, `bodyLimit`, `redact`. `false` is shorthand for `{ enabled: false }` and still serves `/requests` with an empty record |
 
+Omit `authorize` and no check runs: the enabled surface answers anyone who
+can reach it. An enabled registration outside a trusted network states one.
+
 ## How it is platform-neutral
 
 The surface is a controller and the request record is a

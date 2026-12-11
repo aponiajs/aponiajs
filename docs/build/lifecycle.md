@@ -55,7 +55,7 @@ const application = await AponiaFactory.create(AppModule);
 await application.listen(3000, { shutdownSignals: true });
 ```
 
-The option works on Elysia, Hono, and H3. You can also call `application.enableShutdownHooks()` before `listen()`. The framework installs the listeners after `listen()` succeeds. Applications driven through `application.handle()` use explicit `close()`.
+The option works on every platform: Elysia, Hono, H3, Node, and Deno share the same application surface. You can also call `application.enableShutdownHooks()` before `listen()`. The framework installs the listeners after `listen()` succeeds. Applications driven through `application.handle()` use explicit `close()`.
 
 When a signal arrives, the framework removes both listeners immediately and calls `close()` with the default active-connection policy. `beforeApplicationShutdown(signal)` and `onApplicationShutdown(signal)` receive the signal name. The framework re-raises the original signal after teardown, so the process exits with the original signal status. A second signal reaches the runtime's default handler immediately. This allows a second terminal interrupt to stop a process whose teardown is still running.
 

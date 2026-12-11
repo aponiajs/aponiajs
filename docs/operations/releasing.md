@@ -20,7 +20,7 @@ An npm distribution tag selects the version a consumer installs. The version det
 
 | Tag      | Version shape                | Persistent branch | When to use it                                                  | Install                           |
 | -------- | ---------------------------- | ----------------- | --------------------------------------------------------------- | --------------------------------- |
-| `latest` | `X.Y.Z`                      | `tanya`           | Stable release.                                                 | `bun add @aponiajs/common`        |
+| `latest` | `X.Y.Z`                      | `main`            | Stable release.                                                 | `bun add @aponiajs/common`        |
 | `rc`     | `X.Y.Z-rc.N`                 | `release/rc`      | Feature freeze with release-blocking fixes only.                | `bun add @aponiajs/common@rc`     |
 | `beta`   | `X.Y.Z-beta.N`               | `release/beta`    | Feature-complete preview for field feedback.                    | `bun add @aponiajs/common@beta`   |
 | `alpha`  | `X.Y.Z-alpha.N`              | `release/alpha`   | Early preview whose public API may change without a major bump. | `bun add @aponiajs/common@alpha`  |
@@ -34,15 +34,15 @@ An npm distribution tag selects the version a consumer installs. The version det
 
 ## Release Branches
 
-Choose the release branch before starting a change. `bun run release:branch` checks that its primary tag agrees with the workspace version using the mapping above. Require **CI / verify** on the four persistent release branches. `next` is an npm alias and canary versions exist only inside the publishing job.
+Choose the release branch before starting a change. `bun run release:branch` checks that its primary tag agrees with the workspace version using the mapping above. The four persistent release branches are `release/alpha`, `release/beta`, `release/rc`, and `main`; require **CI / verify** on each of them. `tanya` is the development branch. Pushing it triggers CI, and the release workflow also runs on it, but `scripts/release-branch.ts` maps `tanya` to `latest`, so the branch check rejects a prerelease version on `tanya`: an alpha version resolves to the `alpha` tag. Stable releases promote to `main`. `next` is an npm alias and canary versions exist only inside the publishing job.
 
 1. Start a `feature/<short-kebab-description>` or `fix/<short-kebab-description>` branch from the release branch the change targets. Use `release/beta` for routine contributions, as specified by the repository guide. [Repository guide](../../AGENTS.md)
 2. Use a Conventional Commit and bump the version before pushing. After a push, open or confirm an open pull request that targets the same release branch. Use a Conventional Commit title and include the intent, affected packages, and verification results.
 3. Apply a fix on the earliest affected channel. Forward-port it through each later channel that needs the fix.
-4. For a promotion, create a dedicated branch from the source channel. Run the command for the next channel and open the pull request into that channel. For example, start from `release/alpha`, run `bun run version:beta`, and target `release/beta`. Get explicit sign-off before opening the stable release to `tanya`.
+4. For a promotion, create a dedicated branch from the source channel. Run the command for the next channel and open the pull request into that channel. For example, start from `release/alpha`, run `bun run version:beta`, and target `release/beta`. Get explicit sign-off before opening the stable release to `main`.
 
 ```text
-release/alpha -> release/beta -> release/rc -> tanya
+release/alpha -> release/beta -> release/rc -> main
 ```
 
 ## Required Version Bump
@@ -91,7 +91,7 @@ Use the version scripts and the workflows for package versions, Git tags, and np
 
 ### Publishable packages
 
-Use this list to check that all 42 publishable packages reached npm. The `aponiajs` facade remains private. [Package catalog](../reference/packages.md)
+Use this list to check that all 44 publishable packages reached npm. The `aponiajs` facade remains private. [Package catalog](../reference/packages.md)
 
 1. `@aponiajs/common`
 2. `@aponiajs/core`

@@ -147,6 +147,6 @@ application sets itself.
 
 ## Links
 
-- [Repository guide](https://github.com/aponiajs/aponiajs/blob/release/beta/AGENTS.md)
-- [Adapters](https://github.com/aponiajs/aponiajs/blob/release/beta/docs/platforms/adapters.md)
-- [Platform parity](https://github.com/aponiajs/aponiajs/blob/release/beta/docs/platforms/platform-parity.md)
+- [Repository guide](https://github.com/aponiajs/aponiajs/blob/tanya/AGENTS.md)
+- [Adapters](https://github.com/aponiajs/aponiajs/blob/tanya/docs/platforms/adapters.md)
+- [Platform parity](https://github.com/aponiajs/aponiajs/blob/tanya/docs/platforms/platform-parity.md)

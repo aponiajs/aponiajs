@@ -240,7 +240,7 @@ const application = await AponiaFactory.create(AppModule, {
 });
 ```
 
-You can also call `useGlobalGuards()`, `useGlobalInterceptors()`, `useGlobalPipes()`, and `useGlobalFilters()` on the returned application on Elysia, Hono, and H3. Call these methods before serving traffic. The ordinary factory mounts eagerly, so `init()` applies the recorded changes by running the boot once with merged options. Factory options apply during the initial boot. See [Deferred test initialization](./testing.md#testing-modules-with-testcreatetestingmodule) for configuring a compiled test module before its first mount.
+You can also call `useGlobalGuards()`, `useGlobalInterceptors()`, `useGlobalPipes()`, and `useGlobalFilters()` on the returned application on every platform: Elysia, Hono, H3, Node, and Deno share the same application surface. Call these methods before serving traffic. The ordinary factory mounts eagerly, so `init()` applies the recorded changes by running the boot once with merged options. Factory options apply during the initial boot. See [Deferred test initialization](./testing.md#testing-modules-with-testcreatetestingmodule) for configuring a compiled test module before its first mount.
 
 ### Application-level tokens
 
@@ -262,7 +262,7 @@ export class AppModule {}
 
 The platform collects these registrations in graph order and provider declaration order. An array expands in place. Repeated registrations each run, even when they share a singleton instance. An enhancer registered under its own token can also be injected by that token. Looking up an `APP_*` token with `application.get()` or `ModuleRef.get()` raises `MISSING_PROVIDER` with `pseudoProvider: true` in its details. A class entry that the declaring module cannot resolve fails at boot with `MISSING_PROVIDER`. Factory options enter the global list first, followed by the token registrations.
 
-For a request-scoped global guard, use `{ provide: APP_GUARD, useClass: AuthGuard, scope: Scope.REQUEST }`. Import `Scope` from `@aponiajs/common`. A guard that depends on a request-scoped provider also resolves per request. Elysia, Hono, and H3 resolve the exact provider record in its declaring module, so the guard can use that module's private providers. A scoped factory must return at least one guard. An empty result refuses with `403`. This path works with or without `RequestContextModule`.
+For a request-scoped global guard, use `{ provide: APP_GUARD, useClass: AuthGuard, scope: Scope.REQUEST }`. Import `Scope` from `@aponiajs/common`. A guard that depends on a request-scoped provider also resolves per request. Every platform resolves the exact provider record in its declaring module, so the guard can use that module's private providers. A scoped factory must return at least one guard. An empty result refuses with `403`. This path works with or without `RequestContextModule`.
 
 ## Order and precedence
 
@@ -296,7 +296,7 @@ Use `AponiaFactory.create(AppModule, { pipes: [UpperCasePipe] })` to run a pipe 
 
 The container resolves a controller or route enhancer in the controller's module. Register it there or export it from a module that the controller's module imports. Factory options resolve through the root, and `APP_*` entries resolve through their declaring module. A missing or unreachable class fails with `MISSING_PROVIDER` during mounting. See [Dependency Injection](./dependency-injection.md).
 
-Singleton instances are shared across routes. Elysia, Hono, and H3 resolve a guard, interceptor, or filter in the current request when the enhancer itself or one of its dependencies is request-scoped. The controller and its enhancers share that request scope. The platform calls the phases present on the resolved instance, including interceptor phases defined as class fields.
+Singleton instances are shared across routes. Every platform resolves a guard, interceptor, or filter in the current request when the enhancer itself or one of its dependencies is request-scoped. The controller and its enhancers share that request scope. The platform calls the phases present on the resolved instance, including interceptor phases defined as class fields.
 
 Configure WebSocket handshake guards in the gateway options. Gateway handlers do not run HTTP interceptor decorators. On Elysia, a gateway class can declare `@UseFilters()` for message failures. The filter's host reports `"ws"` from `getType()`. A value returned by the filter answers under the subscribed event. A filter that declines leaves the standard exception frame. See [WebSocket Gateways](../platforms/websockets.md).
 

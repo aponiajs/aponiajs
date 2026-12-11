@@ -83,6 +83,9 @@ CompressionModule.forRootAsync({
 | `encodings`      | `["br", "gzip"]` | Offered encodings, in preference order. |
 | `key`            | `compression`    | Module identity.                        |
 
+An invalid option fails registration with an `AponiaError` whose code is
+`INVALID_COMPRESSION_OPTIONS` and whose details carry the frozen issue list.
+
 ## Behavior
 
 - Only compressible types are compressed: `text/*`, JSON, JavaScript, XML, and

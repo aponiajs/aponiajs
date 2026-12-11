@@ -217,19 +217,18 @@ An adapter README opens with `## Use it`. Show the module registration, a servic
 
 When adding a workspace package to the framework itself, update the shared release and documentation surfaces with the package. The table covers the touch points used by the package catalog, build, and release checks. Follow the complete [workspace parity rules](../../RULES.md#workspace-parity-and-guard-matrix) for new published packages and exports.
 
-| File or directory                      | Change                                                                                       |
-| -------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `packages/<name>/`                     | Add the manifest, `src/`, tests, README, `llms.txt`, and `AGENTS.md` with its guide aliases. |
-| Root `package.json`                    | Include the package in `version:bump` and `release:dry-run`.                                 |
-| `scripts/workspace-versions.ts`        | Add it to `versionedPackageFiles` and `versionedWorkspacePaths`.                             |
-| Root `AGENTS.md`                       | Add the package and its owner guide to the relevant tables.                                  |
-| `docs/reference/packages.md`           | Update the catalog, package entry, and counts.                                               |
-| `docs/operations/releasing.md`         | Update the dependency-ordered publish list and counts.                                       |
-| `docs/build/architecture-and-style.md` | Update the package-boundary table.                                                           |
-| `scripts/agent-guides.spec.ts`         | Add the package to `guideDirectories`.                                                       |
-| `scripts/source-layout.spec.ts`        | Record its source layout and owner directories.                                              |
-| `.github/workflows/publish.yml`        | Update the pack destination and publish loop.                                                |
-| `.github/workflows/canary.yml`         | Update the nightly canary pack and publish loop.                                             |
+| File or directory                      | Change                                                                                                                                        |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/<name>/`                     | Add the manifest, `src/`, tests, README, `llms.txt`, and `AGENTS.md` with its guide aliases.                                                  |
+| Root `package.json`                    | Include the package in `version:bump` and `release:dry-run`.                                                                                  |
+| `scripts/workspace-versions.ts`        | Add it to `versionedPackageFiles` and `versionedWorkspacePaths`.                                                                              |
+| Root `AGENTS.md`                       | Add the package and its owner guide to the relevant tables.                                                                                   |
+| `docs/reference/packages.md`           | Update the catalog, package entry, and counts.                                                                                                |
+| `docs/operations/releasing.md`         | Update the dependency-ordered publish list and counts.                                                                                        |
+| `docs/build/architecture-and-style.md` | Update the package-boundary table.                                                                                                            |
+| `scripts/agent-guides.spec.ts`         | Add the package to `guideDirectories`.                                                                                                        |
+| `scripts/source-layout.spec.ts`        | Record its source layout and owner directories.                                                                                               |
+| `scripts/pack.ts`                      | Nothing for a normal package: it reads the publishable list from `scripts/packages.ts`, and the publish and canary workflows pack through it. |
 
 Expose one public barrel at `src/index.ts`. Keep implementations and their type-only contracts in the owning domain, such as `module/` or `scheduler/`. Set `experimentalDecorators` and `emitDecoratorMetadata` in the package `tsconfig.json`. Pin any runtime peer to the exact version used elsewhere in the workspace.
 

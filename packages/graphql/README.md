@@ -320,6 +320,9 @@ GraphQLModule.register({
 });
 ```
 
+`register` in that example is the deprecated alias of `forRoot`, retained for
+the beta line; new code registers with `GraphQLModule.forRoot`.
+
 - **A controller at the same method and path is reached only for paths the
   policy declines.** The policy answers the declared path before routing, so a
   controller at that path is shadowed without a `DUPLICATE_ROUTE`; the boot

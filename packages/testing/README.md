@@ -9,9 +9,10 @@ tear it down without leaking a listener.
 
 ## Any platform's boot
 
-`wrapPlatformApplication(application)` gives a Hono, H3, or Nitro boot the same
-teardown contract the Elysia kit has: `handle`, `get`, a `close()` that can run
-twice, and `Symbol.asyncDispose`. Provider overrides remain the Elysia builder's.
+`wrapPlatformApplication(application)` gives a Hono or H3 boot — including
+one delivered through Nitro — the same teardown contract the Elysia kit has:
+`handle`, `get`, a `close()` that can run twice, and `Symbol.asyncDispose`.
+Provider overrides remain the Elysia builder's.
 
 ```ts
 import { wrapPlatformApplication } from "@aponiajs/testing";

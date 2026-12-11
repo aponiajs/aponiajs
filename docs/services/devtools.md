@@ -88,8 +88,11 @@ boot record with compiled route plans, callback routes, global enhancers,
 interceptor halves, and gateway plans. The diagnostics read that record.
 
 The same registration works on Elysia, Hono, H3, and the serverless Web Fetch
-handler. The platform parity test checks statuses, the contract version, the
-route list, the HTML page, and unknown paths on each. The plugin standard guard
+handler. Node and Deno declare the `http` capability the registration
+requires, so the same neutral registration boots there too; the platform
+parity test does not cover them yet. The platform parity test checks
+statuses, the contract version, the route list, the HTML page, and unknown
+paths on each platform it covers. The plugin standard guard
 checks that the package imports no platform runtime. [Platform parity](../platforms/platform-parity.md)
 
 ## Documented degradations

@@ -18,6 +18,14 @@ end.
   listed, because every direct Bun call is a portability risk for Node. This is that
   list.
 
+**Superseded (2026-12-11).** This audit is a frozen snapshot at base
+`cee68d3`; its numbers are kept as recorded and are not updated. Since
+the audit, `@aponiajs/platform-node` shipped in Wave 2, so the 12
+blockers below are resolved. The `download-file.ts` paths it cites were
+renamed to `file.ts` in commit `5a70818`. The workspace now has 44
+publishable packages (45 total), not the 40 this audit counted. Read it
+as the Phase 0 record, not as a current TODO list.
+
 ## Method
 
 The audit ran these searches against the base commit [verified]:

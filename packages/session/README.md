@@ -40,8 +40,10 @@ export class LoginService {
 }
 ```
 
-The global middleware reads the signed cookie before the handler and writes or
-removes it after the handler. `SessionService.current()` reads the session the
+The global middleware reads the signed cookie before the handler and installs
+the cookie writers the service uses the moment the session changes, so the
+response carries the new or cleared cookie without waiting for a hook after
+the handler. `SessionService.current()` reads the session the
 request loaded, and `@Session()` injects it as a handler parameter:
 
 ```ts

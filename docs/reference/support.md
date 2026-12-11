@@ -57,7 +57,7 @@ bun run release:dry-run
 
 ## Design partners
 
-The next scope decision in Wave 4 of the hardening plan depends on evidence from real applications. A design partner uses AponiaJS on a real project and reports gaps it encounters. [Roadmap](../../ROADMAP.md)
+Evidence from real applications decides the next scope step. A design partner uses AponiaJS on a real project and reports gaps it encounters. [Roadmap](../../ROADMAP.md)
 
 - The team receives a migration review, a direct channel to the maintainer, and priority for fixes ahead of the general backlog.
 - The team gives permission to describe its use case, with anonymization where needed. It provides a reproduction for each defect and reviews any documentation it had to work around.

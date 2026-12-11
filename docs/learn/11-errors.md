@@ -102,6 +102,8 @@ try {
 
 The output identifies `BrokenModule` in `details.module` and `database` in `details.token`.
 
+The table below is a partial selection of the closed union, not the complete list.
+
 | Code                                  | Raised when                                                |
 | ------------------------------------- | ---------------------------------------------------------- |
 | `MODULE_CYCLE`                        | Module imports form a cycle.                               |

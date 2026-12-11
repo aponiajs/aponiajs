@@ -8,6 +8,8 @@ visibility rules. AponiaJS carries the message name and payload in a JSON
 | Platform    | `@ConnectedSocket()` | `@WebSocketServer()`    | Broadcast                  |
 | ----------- | -------------------- | ----------------------- | -------------------------- |
 | Hono and H3 | `GatewaySocket`      | `GatewayServer`         | `server.emit(event, data)` |
+| Node        | `GatewaySocket`      | `GatewayServer`         | `server.emit(event, data)` |
+| Deno        | `GatewaySocket`      | `GatewayServer`         | `server.emit(event, data)` |
 | Elysia      | Native `ElysiaWS`    | Root Elysia application | Native `publish`           |
 
 See [Platform parity](./platform-parity.md#websocket-deltas) when choosing a
@@ -86,14 +88,14 @@ provider visible to the gateway module.
 export class ChatGateway {}
 ```
 
-| Option             | Behavior                                                                                                                                                                                                                                                                                           |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `path`             | Sets the upgrade path on every platform. The default is `/ws`.                                                                                                                                                                                                                                     |
-| `guards`           | Elysia runs guards during the HTTP upgrade. Returning `false` gets `403`. A thrown error follows Elysia's HTTP error handling. Hono and H3 run guards before the upgrade. Returning `false` or throwing gets `403`; the verdict is memoized by the upgrade request and on-open is only a fallback. |
-| `maxPayloadLength` | Elysia enforces the limit at the native frame boundary. The dispatcher can also return `INVALID_WEBSOCKET_MESSAGE` for oversized messages that reach it. Hono and H3 set a Bun listener limit and check the size of messages that reach the shared dispatcher.                                     |
-| `origins`          | The upgrade handler compares the request's `Origin` exactly. A missing or disallowed origin gets `403` when the list is set. A host that cannot enforce a list refuses the gateway.                                                                                                                |
-| `idleTimeoutMs`    | Sets the idle timeout. Native servers use whole seconds, so the platform rounds up to at least one second.                                                                                                                                                                                         |
-| `sendPings`        | Enables server pings, which help keep an idle connection open through a proxy.                                                                                                                                                                                                                     |
+| Option             | Behavior                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`             | Sets the upgrade path on every platform. The default is `/ws`.                                                                                                                                                                                                                                                                                           |
+| `guards`           | Elysia runs guards during the HTTP upgrade. Returning `false` gets `403`. A thrown error follows Elysia's HTTP error handling. Hono, H3, Node, and Deno run guards before the upgrade. Returning `false` or throwing gets `403`. On Hono and H3 the verdict is memoized by the upgrade request and on-open is only a fallback.                           |
+| `maxPayloadLength` | Elysia enforces the limit at the native frame boundary. The dispatcher can also return `INVALID_WEBSOCKET_MESSAGE` for oversized messages that reach it. Hono and H3 set a Bun listener limit and check the size of messages that reach the shared dispatcher. Node enforces the limit in the `ws` server; Deno checks it per message in the dispatcher. |
+| `origins`          | The upgrade handler compares the request's `Origin` exactly. A missing or disallowed origin gets `403` when the list is set. A host that cannot enforce a list refuses the gateway.                                                                                                                                                                      |
+| `idleTimeoutMs`    | Sets the idle timeout. Native servers use whole seconds, so the platform rounds up to at least one second.                                                                                                                                                                                                                                               |
+| `sendPings`        | Enables server pings, which help keep an idle connection open through a proxy.                                                                                                                                                                                                                                                                           |
 
 Refused connections skip `handleConnection()` and cannot invoke message
 handlers. The guard context provides the upgrade request through
@@ -177,7 +179,7 @@ route registration, envelope, and error handling.
 
 ## Answering one client and broadcasting
 
-On Hono and H3, use `GatewaySocket` to reach one peer and `GatewayServer` to
+On Hono, H3, Node, and Deno, use `GatewaySocket` to reach one peer and `GatewayServer` to
 reach all peers on the gateway. Use these types when H3 exposes its native
 WebSocket route to a host that can perform the upgrade. The separate Nitro
 `toNitroHandler()` adapter forwards Fetch requests only.
@@ -244,7 +246,7 @@ returns a `chat.message` frame with the value produced by `ChatService`.
 | Promise                                           | Once resolved, the result follows the same rules                      |
 | Generator or async generator                      | Each yielded result follows the same rules and is sent in yield order |
 
-The result contract is shared by all three platforms and uses native
+The result contract is shared by all five platforms and uses native
 JavaScript values and iterators. Decorated gateway events are discovered at
 runtime, outside the inferred Eden route contract. To expose a statically
 typed WebSocket route, register it with Elysia's `.ws()` inside
@@ -287,12 +289,12 @@ export class EventsGateway
 The platform assigns `@WebSocketServer()` properties before `afterInit`.
 `handleConnection(client)` runs on open after admission. `handleDisconnect(client)`
 runs on close. The gateway awaits lifecycle promises and ignores their return
-values. Use `GatewayServer` and `GatewaySocket` on Hono and H3. Use
+values. Use `GatewayServer` and `GatewaySocket` on Hono, H3, Node, and Deno. Use
 `WebSocketServerRef` and `WebSocketClient` on Elysia. An Elysia gateway with
 request scope gets one handler instance per socket and skips `afterInit`.
 
 For a managed application, `application.close()` asks the listener to close
-active connections by default on all three platforms. Pass `false` when the
+active connections by default on all five platforms. Pass `false` when the
 application owns its own drain policy. See [Lifecycle](../build/lifecycle.md).
 
 ## Errors
@@ -300,7 +302,7 @@ application owns its own drain policy. See [Lifecycle](../build/lifecycle.md).
 Bootstrap checks canonical gateway paths and subscription names before the
 application listens. A path collision raises `DUPLICATE_WEBSOCKET_GATEWAY`.
 Duplicate events raise `DUPLICATE_WEBSOCKET_HANDLER`. Elysia checks event names
-within each gateway. Hono and H3 also reject a repeated event across gateways.
+within each gateway. Hono, H3, Node, and Deno also reject a repeated event across gateways.
 On Elysia, invalid handler and server property declarations raise
 `INVALID_WEBSOCKET_GATEWAY`. Promised and asynchronous Elysia plugins finish
 composing before the native gateway path collision check runs.
@@ -323,7 +325,7 @@ Unexpected handler failures use `WEBSOCKET_HANDLER_ERROR`. The standard frame
 includes a code and a safe message. Stack and cause stay on the server.
 
 Use `@UseFilters()` on the gateway class to handle a message handler failure on
-any platform. Hono and H3 also support `@UseFilters()` on the message handler
+any platform. Hono, H3, Node, and Deno also support `@UseFilters()` on the message handler
 and run those filters first. The filter receives an `ArgumentsHost` with
 `getType()` set to `"ws"`. A filter's reply follows the normal handler result
 rules. Returning `undefined` or `null`, or throwing, lets later filters or

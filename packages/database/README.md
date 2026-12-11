@@ -84,7 +84,8 @@ export class AccountsRepository {
 ```
 
 The repository also exposes `update`, `deleteById`, `count`, `exists`,
-`updateMany`, and `deleteMany`; `## Limits` states their conditions.
+`updateMany`, and `deleteMany`; the Limits section below states their
+conditions.
 
 ### Async registration
 

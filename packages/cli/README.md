@@ -113,10 +113,12 @@ generate a mounted gateway; a microservice resource generates a registered
 names the one factory option that connects a transport. GraphQL generates an
 unconnected resolver scaffold — the class is emitted beside the service, but the
 module registers only the service, and the file's own comment names the seam to
-connect — because no GraphQL decorator layer exists yet. Gateway schematics emit
-`@WebSocketGateway("/<resource>")`; CRUD WebSocket resources also emit
-`@SubscribeMessage()` handlers for create, read, update, and remove events with
-`@MessageBody()` input binding.
+connect — because there is no GraphQL decorator layer for a generated
+resolver to mount through. The GraphQL surface is the `@aponiajs/graphql`
+Yoga endpoint, which the scaffold does not connect itself to. Gateway
+schematics emit `@WebSocketGateway("/<resource>")`; CRUD WebSocket resources
+also emit `@SubscribeMessage()` handlers for create, read, update, and remove
+events with `@MessageBody()` input binding.
 
 A REST CRUD resource also generates `<name>.model.ts` with separate validated
 classes for create bodies, update bodies, and path parameters. Controllers use

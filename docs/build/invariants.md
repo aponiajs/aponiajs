@@ -224,4 +224,4 @@ bun packages/cli/bin/aponia.ts check --strict-safety examples/basic
 bun run test:vite-plus
 ```
 
-See [@aponiajs/lifetimes](../../packages/compiler/README.md) for the public exports and [Request context](./request-context.md) for the HTTP integration.
+See [@aponiajs/lifetimes](../../packages/lifetimes/README.md) for the public exports and [Request context](./request-context.md) for the HTTP integration.

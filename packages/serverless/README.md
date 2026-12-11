@@ -3,9 +3,10 @@
 Serverless adapters for AponiaJS: a Web Fetch handler for worker runtimes, an
 AWS Lambda handler for API Gateway HTTP API (payload 2.0) and REST API
 (payload 1.0), Application Load Balancer targets, and Lambda Function URLs,
-an Azure Functions handler for the Node.js v4 HTTP trigger, and a Google
-Cloud Functions handler for the functions-framework — plus Lambda response
-streaming for large bodies and SSE.
+an Azure Functions handler for the Node.js v4 HTTP trigger, a Google
+Cloud Functions handler for the functions-framework, and Vercel and Netlify
+Edge Function handlers — plus Lambda response streaming for large bodies
+and SSE.
 
 ```bash
 bun add @aponiajs/serverless
@@ -117,6 +118,32 @@ body. A binary body travels as a `Buffer`, never as a base64 string, so it is
 never corrupted by a string decode. The request and response types are
 structural, so the real Express `Request` and `Response` satisfy them without
 this package depending on Express.
+
+## Vercel and Netlify Edge
+
+```ts
+// api/index.ts (Vercel); a Netlify Edge Function exports
+// toNetlifyHandler(application) the same way.
+import { toVercelHandler } from "@aponiajs/serverless";
+import { application } from "./application.ts";
+
+export default toVercelHandler(application);
+export const config = { runtime: "edge" };
+```
+
+`toVercelHandler` and `toNetlifyHandler` adapt the application to an Edge
+Function's default export: a handler that takes a `Request` and returns a
+`Response`. Both hosts accept the same shape, so each handler is
+`toFetchHandler` under a name that states the intended host; the entrypoint
+reads as its deployment target. Vercel states `export const config =
+{ runtime: "edge" }` beside the handler, Netlify states
+`export const config = { path: "/*" }`.
+
+Edge runtimes restrict Node APIs: a feature package that uses one —
+`node:fs`, `node:net`, or `node:crypto` outside the Web Crypto surface —
+fails on the edge even though it boots in-process, and `Bun.*` APIs are
+unavailable too. Boot the application on a fetch-native platform (Hono or
+H3) and keep Node-only packages out of the graph.
 
 ## Response streaming
 

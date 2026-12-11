@@ -55,7 +55,7 @@ export function parseBarrel(source: string): readonly PublicExport[] {
   for (const match of source.matchAll(exportBlock)) {
     const kind = match[1] === undefined ? "value" : "type";
     for (const entry of splitSpecifiers(match[2] ?? "")) {
-      exports.set(entry[1], kind);
+      exports.set(entry[0], entry[1] ? "type" : kind);
     }
   }
   for (const match of source.matchAll(declaredExport)) {
@@ -73,14 +73,21 @@ export function parseBarrel(source: string): readonly PublicExport[] {
   );
 }
 
-function splitSpecifiers(block: string): readonly (readonly [string, string])[] {
+/**
+ * Splits one export block into exported names, marking inline `type`
+ * specifiers (`export { A, type B }`) as type-only. A bare `type` is a
+ * value named `type`, not a type-only marker.
+ */
+function splitSpecifiers(block: string): readonly (readonly [string, boolean])[] {
   return block
     .split(",")
     .map((part) => part.trim())
     .filter((part) => part !== "")
     .map((part) => {
       const [original, alias] = part.split(/\s+as\s+/);
-      return [original ?? "", alias ?? original ?? ""] as const;
+      const typeOnly = /^type\s+[A-Za-z_$]/.test(original ?? "");
+      const name = typeOnly ? (original ?? "").replace(/^type\s+/, "") : (original ?? "");
+      return [alias ?? name, typeOnly] as const;
     });
 }
 

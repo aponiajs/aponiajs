@@ -25,7 +25,15 @@
           "kind": "value"
         },
         {
+          "name": "AuthModuleExtras",
+          "kind": "type"
+        },
+        {
           "name": "AuthModuleOptions",
+          "kind": "type"
+        },
+        {
+          "name": "AuthModuleSyncOptions",
           "kind": "type"
         },
         {
@@ -151,14 +159,6 @@
         {
           "name": "RolesGuard",
           "kind": "value"
-        },
-        {
-          "name": "type AuthModuleExtras",
-          "kind": "value"
-        },
-        {
-          "name": "type AuthModuleSyncOptions",
-          "kind": "value"
         }
       ]
     },
@@ -194,7 +194,19 @@
           "kind": "type"
         },
         {
+          "name": "CacheModuleExtras",
+          "kind": "type"
+        },
+        {
           "name": "CacheModuleOptions",
+          "kind": "type"
+        },
+        {
+          "name": "CacheModuleRegistrationAsyncOptions",
+          "kind": "type"
+        },
+        {
+          "name": "CacheModuleSyncOptions",
           "kind": "type"
         },
         {
@@ -219,18 +231,6 @@
         },
         {
           "name": "MODULE_OPTIONS_TOKEN",
-          "kind": "value"
-        },
-        {
-          "name": "type CacheModuleExtras",
-          "kind": "value"
-        },
-        {
-          "name": "type CacheModuleRegistrationAsyncOptions",
-          "kind": "value"
-        },
-        {
-          "name": "type CacheModuleSyncOptions",
           "kind": "value"
         }
       ]
@@ -1090,6 +1090,10 @@
           "kind": "value"
         },
         {
+          "name": "BuiltInExceptionOptions",
+          "kind": "type"
+        },
+        {
           "name": "CanActivate",
           "kind": "type"
         },
@@ -1158,8 +1162,28 @@
           "kind": "value"
         },
         {
+          "name": "ConfigurableModuleAsyncOptions",
+          "kind": "type"
+        },
+        {
           "name": "ConfigurableModuleBuilder",
           "kind": "value"
+        },
+        {
+          "name": "ConfigurableModuleBuilderOptions",
+          "kind": "type"
+        },
+        {
+          "name": "ConfigurableModuleClass",
+          "kind": "type"
+        },
+        {
+          "name": "ConfigurableModuleHost",
+          "kind": "type"
+        },
+        {
+          "name": "ConfigurableModuleOptionsFactory",
+          "kind": "type"
         },
         {
           "name": "ConfigurationOptions",
@@ -1379,6 +1403,10 @@
         },
         {
           "name": "FactoryProvider",
+          "kind": "type"
+        },
+        {
+          "name": "FeatureModuleOptions",
           "kind": "type"
         },
         {
@@ -1707,6 +1735,14 @@
         },
         {
           "name": "HttpStatusName",
+          "kind": "type"
+        },
+        {
+          "name": "HttpStatusReasonCode",
+          "kind": "type"
+        },
+        {
+          "name": "HttpStatusReasonName",
           "kind": "type"
         },
         {
@@ -2754,6 +2790,14 @@
           "kind": "value"
         },
         {
+          "name": "ShutdownSignal",
+          "kind": "type"
+        },
+        {
+          "name": "ShutdownSignalTarget",
+          "kind": "type"
+        },
+        {
           "name": "sliceHost",
           "kind": "value"
         },
@@ -2843,50 +2887,6 @@
         },
         {
           "name": "TooManyRequestsException",
-          "kind": "value"
-        },
-        {
-          "name": "type BuiltInExceptionOptions",
-          "kind": "value"
-        },
-        {
-          "name": "type ConfigurableModuleAsyncOptions",
-          "kind": "value"
-        },
-        {
-          "name": "type ConfigurableModuleBuilderOptions",
-          "kind": "value"
-        },
-        {
-          "name": "type ConfigurableModuleClass",
-          "kind": "value"
-        },
-        {
-          "name": "type ConfigurableModuleHost",
-          "kind": "value"
-        },
-        {
-          "name": "type ConfigurableModuleOptionsFactory",
-          "kind": "value"
-        },
-        {
-          "name": "type FeatureModuleOptions",
-          "kind": "value"
-        },
-        {
-          "name": "type HttpStatusReasonCode",
-          "kind": "value"
-        },
-        {
-          "name": "type HttpStatusReasonName",
-          "kind": "value"
-        },
-        {
-          "name": "type ShutdownSignal",
-          "kind": "value"
-        },
-        {
-          "name": "type ShutdownSignalTarget",
           "kind": "value"
         },
         {
@@ -3398,6 +3398,10 @@
           "kind": "value"
         },
         {
+          "name": "DiagnosticContext",
+          "kind": "type"
+        },
+        {
           "name": "executeMountedRoute",
           "kind": "value"
         },
@@ -3546,6 +3550,14 @@
           "kind": "value"
         },
         {
+          "name": "RequestContextAccessor",
+          "kind": "type"
+        },
+        {
+          "name": "RequestContextGuard",
+          "kind": "type"
+        },
+        {
           "name": "RequestContextModule",
           "kind": "value"
         },
@@ -3610,6 +3622,10 @@
           "kind": "value"
         },
         {
+          "name": "RouteAuthorizationInput",
+          "kind": "type"
+        },
+        {
           "name": "RouteExecutionRuntime",
           "kind": "type"
         },
@@ -3624,6 +3640,14 @@
         {
           "name": "runMiddlewareChain",
           "kind": "value"
+        },
+        {
+          "name": "SafetyDiagnostic",
+          "kind": "type"
+        },
+        {
+          "name": "SafetyRuleCode",
+          "kind": "type"
         },
         {
           "name": "SINGLE_PASS_STAGE_ORDER",
@@ -3643,30 +3667,6 @@
         },
         {
           "name": "StaticRouteExecutionContext",
-          "kind": "value"
-        },
-        {
-          "name": "type DiagnosticContext",
-          "kind": "value"
-        },
-        {
-          "name": "type RequestContextAccessor",
-          "kind": "value"
-        },
-        {
-          "name": "type RequestContextGuard",
-          "kind": "value"
-        },
-        {
-          "name": "type RouteAuthorizationInput",
-          "kind": "value"
-        },
-        {
-          "name": "type SafetyDiagnostic",
-          "kind": "value"
-        },
-        {
-          "name": "type SafetyRuleCode",
           "kind": "value"
         },
         {
@@ -3813,7 +3813,19 @@
           "kind": "value"
         },
         {
+          "name": "CronModuleExtras",
+          "kind": "type"
+        },
+        {
           "name": "CronModuleOptions",
+          "kind": "type"
+        },
+        {
+          "name": "CronModuleRegistrationAsyncOptions",
+          "kind": "type"
+        },
+        {
+          "name": "CronModuleSyncOptions",
           "kind": "type"
         },
         {
@@ -3823,6 +3835,10 @@
         {
           "name": "CronScheduler",
           "kind": "value"
+        },
+        {
+          "name": "CronSchedulerLockOptions",
+          "kind": "type"
         },
         {
           "name": "Interval",
@@ -3857,6 +3873,10 @@
           "kind": "value"
         },
         {
+          "name": "ScheduleTimer",
+          "kind": "type"
+        },
+        {
           "name": "systemScheduleTimer",
           "kind": "value"
         },
@@ -3867,26 +3887,6 @@
         {
           "name": "TimeoutOptions",
           "kind": "type"
-        },
-        {
-          "name": "type CronModuleExtras",
-          "kind": "value"
-        },
-        {
-          "name": "type CronModuleRegistrationAsyncOptions",
-          "kind": "value"
-        },
-        {
-          "name": "type CronModuleSyncOptions",
-          "kind": "value"
-        },
-        {
-          "name": "type CronSchedulerLockOptions",
-          "kind": "value"
-        },
-        {
-          "name": "type ScheduleTimer",
-          "kind": "value"
         }
       ]
     },
@@ -3914,7 +3914,19 @@
           "kind": "type"
         },
         {
+          "name": "DatabaseModuleExtras",
+          "kind": "type"
+        },
+        {
           "name": "DatabaseModuleOptions",
+          "kind": "type"
+        },
+        {
+          "name": "DatabaseModuleRegistrationAsyncOptions",
+          "kind": "type"
+        },
+        {
+          "name": "DatabaseModuleSyncOptions",
           "kind": "type"
         },
         {
@@ -3992,18 +4004,6 @@
         {
           "name": "TableWithId",
           "kind": "type"
-        },
-        {
-          "name": "type DatabaseModuleExtras",
-          "kind": "value"
-        },
-        {
-          "name": "type DatabaseModuleRegistrationAsyncOptions",
-          "kind": "value"
-        },
-        {
-          "name": "type DatabaseModuleSyncOptions",
-          "kind": "value"
         }
       ]
     },
@@ -4298,6 +4298,18 @@
           "kind": "value"
         },
         {
+          "name": "BulkheadOptions",
+          "kind": "type"
+        },
+        {
+          "name": "CircuitBreakerOptions",
+          "kind": "type"
+        },
+        {
+          "name": "CircuitState",
+          "kind": "type"
+        },
+        {
           "name": "getHttpClientToken",
           "kind": "value"
         },
@@ -4312,6 +4324,10 @@
         {
           "name": "HttpClient",
           "kind": "value"
+        },
+        {
+          "name": "HttpClientAsyncOptions",
+          "kind": "type"
         },
         {
           "name": "HttpClientFactoryOptions",
@@ -4330,6 +4346,10 @@
           "kind": "type"
         },
         {
+          "name": "HttpClientModuleAsyncOptions",
+          "kind": "type"
+        },
+        {
           "name": "HttpClientModuleFactoryOptions",
           "kind": "type"
         },
@@ -4338,7 +4358,19 @@
           "kind": "type"
         },
         {
+          "name": "HttpClientModuleOptionsFactory",
+          "kind": "type"
+        },
+        {
           "name": "HttpClientOptions",
+          "kind": "type"
+        },
+        {
+          "name": "HttpClientOptionsFactory",
+          "kind": "type"
+        },
+        {
+          "name": "HttpClientRegisterOptions",
           "kind": "type"
         },
         {
@@ -4347,6 +4379,10 @@
         },
         {
           "name": "HttpClientRequest",
+          "kind": "type"
+        },
+        {
+          "name": "HttpClientRootOptions",
           "kind": "type"
         },
         {
@@ -4400,42 +4436,6 @@
         {
           "name": "ROOT_INTERCEPTORS",
           "kind": "value"
-        },
-        {
-          "name": "type BulkheadOptions",
-          "kind": "value"
-        },
-        {
-          "name": "type CircuitBreakerOptions",
-          "kind": "value"
-        },
-        {
-          "name": "type CircuitState",
-          "kind": "value"
-        },
-        {
-          "name": "type HttpClientAsyncOptions",
-          "kind": "value"
-        },
-        {
-          "name": "type HttpClientModuleAsyncOptions",
-          "kind": "value"
-        },
-        {
-          "name": "type HttpClientModuleOptionsFactory",
-          "kind": "value"
-        },
-        {
-          "name": "type HttpClientOptionsFactory",
-          "kind": "value"
-        },
-        {
-          "name": "type HttpClientRegisterOptions",
-          "kind": "value"
-        },
-        {
-          "name": "type HttpClientRootOptions",
-          "kind": "value"
         }
       ]
     },
@@ -4471,7 +4471,19 @@
           "kind": "type"
         },
         {
+          "name": "IdempotencyModuleExtras",
+          "kind": "type"
+        },
+        {
           "name": "IdempotencyModuleOptions",
+          "kind": "type"
+        },
+        {
+          "name": "IdempotencyModuleRegistrationAsyncOptions",
+          "kind": "type"
+        },
+        {
+          "name": "IdempotencyModuleSyncOptions",
           "kind": "type"
         },
         {
@@ -4497,18 +4509,6 @@
         {
           "name": "ResolvedIdempotencyOptions",
           "kind": "type"
-        },
-        {
-          "name": "type IdempotencyModuleExtras",
-          "kind": "value"
-        },
-        {
-          "name": "type IdempotencyModuleRegistrationAsyncOptions",
-          "kind": "value"
-        },
-        {
-          "name": "type IdempotencyModuleSyncOptions",
-          "kind": "value"
         }
       ]
     },
@@ -4592,6 +4592,10 @@
           "kind": "value"
         },
         {
+          "name": "RwCellOptions",
+          "kind": "type"
+        },
+        {
           "name": "Scoped",
           "kind": "value"
         },
@@ -4622,10 +4626,6 @@
         {
           "name": "StateName",
           "kind": "type"
-        },
-        {
-          "name": "type RwCellOptions",
-          "kind": "value"
         },
         {
           "name": "withLifetime",
@@ -4827,7 +4827,19 @@
           "kind": "type"
         },
         {
+          "name": "MetricsModuleExtras",
+          "kind": "type"
+        },
+        {
           "name": "MetricsModuleOptions",
+          "kind": "type"
+        },
+        {
+          "name": "MetricsModuleRegistrationAsyncOptions",
+          "kind": "type"
+        },
+        {
+          "name": "MetricsModuleSyncOptions",
           "kind": "type"
         },
         {
@@ -4849,18 +4861,6 @@
         {
           "name": "ResolvedMetricsOptions",
           "kind": "type"
-        },
-        {
-          "name": "type MetricsModuleExtras",
-          "kind": "value"
-        },
-        {
-          "name": "type MetricsModuleRegistrationAsyncOptions",
-          "kind": "value"
-        },
-        {
-          "name": "type MetricsModuleSyncOptions",
-          "kind": "value"
         }
       ]
     },
@@ -4944,7 +4944,19 @@
           "kind": "type"
         },
         {
+          "name": "MicroserviceClientsModuleExtras",
+          "kind": "type"
+        },
+        {
           "name": "MicroserviceClientsModuleOptions",
+          "kind": "type"
+        },
+        {
+          "name": "MicroserviceClientsModuleRegistrationAsyncOptions",
+          "kind": "type"
+        },
+        {
+          "name": "MicroserviceClientsModuleSyncOptions",
           "kind": "type"
         },
         {
@@ -5066,18 +5078,6 @@
         {
           "name": "TransportSubscriptionHandle",
           "kind": "type"
-        },
-        {
-          "name": "type MicroserviceClientsModuleExtras",
-          "kind": "value"
-        },
-        {
-          "name": "type MicroserviceClientsModuleRegistrationAsyncOptions",
-          "kind": "value"
-        },
-        {
-          "name": "type MicroserviceClientsModuleSyncOptions",
-          "kind": "value"
         }
       ]
     },
@@ -5147,7 +5147,19 @@
           "kind": "type"
         },
         {
+          "name": "OpenTelemetryModuleExtras",
+          "kind": "type"
+        },
+        {
           "name": "OpenTelemetryModuleOptions",
+          "kind": "type"
+        },
+        {
+          "name": "OpenTelemetryModuleRegistrationAsyncOptions",
+          "kind": "type"
+        },
+        {
+          "name": "OpenTelemetryModuleSyncOptions",
           "kind": "type"
         },
         {
@@ -5165,18 +5177,6 @@
         {
           "name": "SpanAttributes",
           "kind": "type"
-        },
-        {
-          "name": "type OpenTelemetryModuleExtras",
-          "kind": "value"
-        },
-        {
-          "name": "type OpenTelemetryModuleRegistrationAsyncOptions",
-          "kind": "value"
-        },
-        {
-          "name": "type OpenTelemetryModuleSyncOptions",
-          "kind": "value"
         }
       ]
     },
@@ -5921,6 +5921,10 @@
           "kind": "value"
         },
         {
+          "name": "ProcessorOptions",
+          "kind": "type"
+        },
+        {
           "name": "QueueDrainSummary",
           "kind": "type"
         },
@@ -5949,7 +5953,19 @@
           "kind": "type"
         },
         {
+          "name": "QueueModuleExtras",
+          "kind": "type"
+        },
+        {
           "name": "QueueModuleOptions",
+          "kind": "type"
+        },
+        {
+          "name": "QueueModuleRegistrationAsyncOptions",
+          "kind": "type"
+        },
+        {
+          "name": "QueueModuleSyncOptions",
           "kind": "type"
         },
         {
@@ -5979,22 +5995,6 @@
         {
           "name": "SqliteOutboxStoreOptions",
           "kind": "type"
-        },
-        {
-          "name": "type ProcessorOptions",
-          "kind": "value"
-        },
-        {
-          "name": "type QueueModuleExtras",
-          "kind": "value"
-        },
-        {
-          "name": "type QueueModuleRegistrationAsyncOptions",
-          "kind": "value"
-        },
-        {
-          "name": "type QueueModuleSyncOptions",
-          "kind": "value"
         },
         {
           "name": "WorkerHost",
@@ -6054,6 +6054,18 @@
           "kind": "type"
         },
         {
+          "name": "RateLimitModuleExtras",
+          "kind": "type"
+        },
+        {
+          "name": "RateLimitModuleRegistrationAsyncOptions",
+          "kind": "type"
+        },
+        {
+          "name": "RateLimitModuleSyncOptions",
+          "kind": "type"
+        },
+        {
           "name": "RateLimitOptions",
           "kind": "type"
         },
@@ -6072,18 +6084,6 @@
         {
           "name": "ResolvedRateLimitOptions",
           "kind": "type"
-        },
-        {
-          "name": "type RateLimitModuleExtras",
-          "kind": "value"
-        },
-        {
-          "name": "type RateLimitModuleRegistrationAsyncOptions",
-          "kind": "value"
-        },
-        {
-          "name": "type RateLimitModuleSyncOptions",
-          "kind": "value"
         }
       ]
     },
@@ -6123,8 +6123,20 @@
           "kind": "type"
         },
         {
+          "name": "RedisCronLockHandle",
+          "kind": "type"
+        },
+        {
           "name": "RedisCronLockStore",
           "kind": "value"
+        },
+        {
+          "name": "RedisIdempotencyAcquireResult",
+          "kind": "type"
+        },
+        {
+          "name": "RedisIdempotencyRecord",
+          "kind": "type"
         },
         {
           "name": "RedisIdempotencyStore",
@@ -6139,12 +6151,32 @@
           "kind": "type"
         },
         {
+          "name": "RedisModuleExtras",
+          "kind": "type"
+        },
+        {
           "name": "RedisModuleOptions",
+          "kind": "type"
+        },
+        {
+          "name": "RedisModuleRegistrationAsyncOptions",
+          "kind": "type"
+        },
+        {
+          "name": "RedisModuleSyncOptions",
           "kind": "type"
         },
         {
           "name": "RedisRateLimitStore",
           "kind": "value"
+        },
+        {
+          "name": "RedisRefreshTokenConsumeResult",
+          "kind": "type"
+        },
+        {
+          "name": "RedisRefreshTokenRecord",
+          "kind": "type"
         },
         {
           "name": "RedisRefreshTokenStore",
@@ -6159,6 +6191,10 @@
           "kind": "value"
         },
         {
+          "name": "RedisSessionRecord",
+          "kind": "type"
+        },
+        {
           "name": "RedisSessionStore",
           "kind": "value"
         },
@@ -6169,42 +6205,6 @@
         {
           "name": "ResolvedRedisOptions",
           "kind": "type"
-        },
-        {
-          "name": "type RedisCronLockHandle",
-          "kind": "value"
-        },
-        {
-          "name": "type RedisIdempotencyAcquireResult",
-          "kind": "value"
-        },
-        {
-          "name": "type RedisIdempotencyRecord",
-          "kind": "value"
-        },
-        {
-          "name": "type RedisModuleExtras",
-          "kind": "value"
-        },
-        {
-          "name": "type RedisModuleRegistrationAsyncOptions",
-          "kind": "value"
-        },
-        {
-          "name": "type RedisModuleSyncOptions",
-          "kind": "value"
-        },
-        {
-          "name": "type RedisRefreshTokenConsumeResult",
-          "kind": "value"
-        },
-        {
-          "name": "type RedisRefreshTokenRecord",
-          "kind": "value"
-        },
-        {
-          "name": "type RedisSessionRecord",
-          "kind": "value"
         }
       ]
     },
@@ -6252,6 +6252,10 @@
           "kind": "type"
         },
         {
+          "name": "SchematicFactoryDefinition",
+          "kind": "type"
+        },
+        {
           "name": "SchematicFile",
           "kind": "type"
         },
@@ -6262,10 +6266,6 @@
         {
           "name": "SchematicPlan",
           "kind": "type"
-        },
-        {
-          "name": "type SchematicFactoryDefinition",
-          "kind": "value"
         }
       ]
     },
@@ -6703,18 +6703,6 @@
           "kind": "value"
         },
         {
-          "name": "type ViewModuleExtras",
-          "kind": "value"
-        },
-        {
-          "name": "type ViewModuleRegistrationAsyncOptions",
-          "kind": "value"
-        },
-        {
-          "name": "type ViewModuleSyncOptions",
-          "kind": "value"
-        },
-        {
           "name": "view",
           "kind": "value"
         },
@@ -6735,7 +6723,19 @@
           "kind": "type"
         },
         {
+          "name": "ViewModuleExtras",
+          "kind": "type"
+        },
+        {
           "name": "ViewModuleOptions",
+          "kind": "type"
+        },
+        {
+          "name": "ViewModuleRegistrationAsyncOptions",
+          "kind": "type"
+        },
+        {
+          "name": "ViewModuleSyncOptions",
           "kind": "type"
         },
         {

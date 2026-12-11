@@ -1,7 +1,10 @@
 # @aponiajs/rate-limit
 
 Bounded request rate limiting for AponiaJS, with a route guard, a fixed-window
-store, standard headers, and a `429` Problem Details refusal.
+store, standard headers, and a `429` Problem Details refusal. The guard and
+module are platform-neutral — they are built only on the shared
+`@aponiajs/common` contracts, so the same registration enforces one limit on
+Elysia, Hono, and H3.
 
 ```bash
 bun add @aponiajs/rate-limit@alpha

@@ -56,9 +56,9 @@ by the platform's own router, and how WebSocket upgrades reach the gateway throu
 - **`close(force)` is graceful-only.** A Deno server has no forced close, so
   `force` is accepted and ignored; `close()` shuts the server down and waits
   for in-flight requests.
-- **A bare `ReadableStream` return is JSON-encoded by the shared static fast
-  dispatch.** That is pre-existing framework behavior, not a Deno behavior: a
-  stream wrapped in a `Response` is the shape the framework streams. Do not
+- **A bare `ReadableStream` return streams out.** The shared static fast
+  dispatch in `@aponiajs/core` treats a bare stream as the body itself, on
+  every platform, exactly like a stream wrapped in a `Response`. Do not
   "fix" it in this package; the fast path lives in `@aponiajs/core`.
 - **No platform depends on another.** This package names only `common` and
   `core`; `scripts/platform-independence.spec.ts` holds it.

@@ -96,9 +96,8 @@ past `idleTimeout` with `1008`, but it cannot send a ping.
 - `listen` is `Deno.serve`. The runtime is Deno 2 or later; the same
   application also runs on Bun and Node, where `listen` refuses with
   `UNSUPPORTED_PLATFORM_FEATURE` because no `Deno` global exists there.
-- A stream wrapped in a `Response` streams out; a bare `ReadableStream`
-  returned from a handler is JSON-encoded by the shared static fast dispatch,
-  on every platform. Wrap the stream in a `Response` to stream it.
+- A bare `ReadableStream` returned from a handler streams out on every
+  platform, as does a stream wrapped in a `Response`.
 - `staticAssets` is not served by this platform: the boot refuses a graph
   that declares it. Serve files through Deno's own static file serving.
 
@@ -125,6 +124,6 @@ itself, which stays Bun-only.
 
 ## Links
 
-- [Repository guide](https://github.com/aponiajs/aponiajs/blob/release/beta/AGENTS.md)
-- [Adapters](https://github.com/aponiajs/aponiajs/blob/release/beta/docs/platforms/adapters.md)
-- [Platform parity](https://github.com/aponiajs/aponiajs/blob/release/beta/docs/platforms/platform-parity.md)
+- [Repository guide](https://github.com/aponiajs/aponiajs/blob/tanya/AGENTS.md)
+- [Adapters](https://github.com/aponiajs/aponiajs/blob/tanya/docs/platforms/adapters.md)
+- [Platform parity](https://github.com/aponiajs/aponiajs/blob/tanya/docs/platforms/platform-parity.md)

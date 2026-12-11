@@ -8,7 +8,7 @@ A feature needs a place to own its business behavior and a boundary for sharing 
 
 Application code normally uses decorated classes. During boot, the platform lowers their metadata into immutable module, controller, and provider descriptors. You can also write descriptors with `defineModule`, `defineControllerRoutes`, and the `provide*` helpers. Both forms feed the same graph and container. See [Modules](../learn/03-modules.md) and the [descriptor example](../../examples/descriptors/README.md).
 
-Elysia is the default HTTP platform. Hono and H3 can also boot the graph. Nitro delivers requests to a booted application. See [HTTP platforms and delivery adapters](../platforms/adapters.md).
+Elysia is the default HTTP platform. Hono, H3, Node, and Deno can also boot the graph. Nitro delivers requests to a booted application. See [HTTP platforms and delivery adapters](../platforms/adapters.md).
 
 ## Invariants for reviewers and agents
 

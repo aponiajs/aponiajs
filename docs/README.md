@@ -72,4 +72,4 @@ Read [Working with AI agents](./operations/ai-agents.md) when an agent will edit
 
 ## Maintaining this set
 
-Read [Architecture and style](./build/architecture-and-style.md) before changing the framework. The [docs guide](https://github.com/aponiajs/aponiajs/blob/main/docs/AGENTS.md) covers page structure, examples, and updates to the package documentation. Run `bun run docs:lint` and `bun run docs:build` from the repository root to check the Markdown and render the site.
+Read [Architecture and style](./build/architecture-and-style.md) before changing the framework. The [docs guide](https://github.com/aponiajs/aponiajs/blob/tanya/docs/AGENTS.md) covers page structure, examples, and updates to the package documentation. Run `bun run docs:lint` and `bun run docs:build` from the repository root to check the Markdown and render the site.

@@ -4,9 +4,9 @@
 
 A change to a published AponiaJS package goes through the workspace release checks. This chapter walks framework contributors through choosing a version, verifying the packages, and preparing the pull request. Application authors can finish the learning path with [testing](./15-testing.md).
 
-## Every push raises the version
+## Raising the version
 
-The root manifest and every publishable package share one version. The contributor policy requires a bump before every push. The CI version comparison permits an equal version and rejects a lower, invalid, or inconsistent one. Choose the smallest Semantic Versioning increment allowed for the branch you target. For work on the beta line, run the following command before pushing.
+The root manifest and every publishable package share one version. CI compares the workspace version with the previous push or the pull request base: it permits an equal version and rejects a lower, invalid, or inconsistent one. Raise the version when the change is a release, choosing the smallest Semantic Versioning increment allowed for the branch you target. For work on the beta line, run the following command before pushing.
 
 ```bash
 bun run version:beta
@@ -18,13 +18,13 @@ On `X.Y.Z-beta.N`, the command advances the beta counter. It updates the manifes
 
 The package version determines which npm distribution tag the release receives. Each persistent release branch accepts one version shape. The release workflow checks that the version and branch agree.
 
-| Version                      | npm tag  | Release branch            |
-| ---------------------------- | -------- | ------------------------- |
-| `X.Y.Z-alpha.N`              | `alpha`  | `release/alpha`           |
-| `X.Y.Z-beta.N`               | `beta`   | `release/beta`            |
-| `X.Y.Z-rc.N`                 | `rc`     | `release/rc`              |
-| Stable `X.Y.Z`               | `latest` | `main`                    |
-| `X.Y.Z-canary.<stamp>.<sha>` | `canary` | Stamped by CI from `main` |
+| Version                      | npm tag  | Release branch             |
+| ---------------------------- | -------- | -------------------------- |
+| `X.Y.Z-alpha.N`              | `alpha`  | `release/alpha`            |
+| `X.Y.Z-beta.N`               | `beta`   | `release/beta`             |
+| `X.Y.Z-rc.N`                 | `rc`     | `release/rc`               |
+| Stable `X.Y.Z`               | `latest` | `main`                     |
+| `X.Y.Z-canary.<stamp>.<sha>` | `canary` | Stamped by CI from `tanya` |
 
 Check the resolved tag with `bun run release:tag`. The command reports the version and its tag. For example, `bun run release:tag 1.0.3-beta.1` prints `1.0.3-beta.1 publishes to "beta".` and lists `next` as an alias. CI rejects unsupported prerelease identifiers. The publish workflow points `next` at the most recently published alpha, beta, or release candidate. Canary versions exist only in CI and have no persistent release branch.
 

@@ -6,7 +6,9 @@ bun add @aponiajs/mcp @modelcontextprotocol/server zod
 
 Serve a Model Context Protocol endpoint from an Aponia application. Tools,
 resources, and prompts are methods of providers, declared with decorators and
-discovered when the endpoint mounts.
+discovered when the endpoint mounts. The endpoint runs on the Elysia, Hono,
+and H3 platforms; the `elysia`, `hono`, and `h3` peers are optional, so
+install only the platform the application boots on.
 
 ## Use it
 

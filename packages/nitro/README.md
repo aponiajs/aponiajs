@@ -28,15 +28,6 @@ export default toNitroHandler(application);
 Boot on H3 when the application is meant to run on Nitro: Nitro serves an H3
 application, so no extra host is needed.
 
-```ts
-import { AponiaFactory } from "@aponiajs/platform-h3";
-import { AppModule } from "./app.module.ts";
-import { toNitroHandler } from "@aponiajs/nitro";
-
-const application = await AponiaFactory.create(AppModule);
-export default toNitroHandler(application);
-```
-
 The adapter forwards the runtime request to `application.handle`; Aponia's
 container, routes, guards, validation, and filters stay in charge of the
 response. The runtime owns its own middleware and deployment model.

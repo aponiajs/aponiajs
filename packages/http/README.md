@@ -198,6 +198,22 @@ capped at 30 seconds) instead of the exponential delay.
 `HTTP_CLIENT_INVALID_RESPONSE`, and the error carries the issue messages without
 the response body.
 
+## Errors
+
+Every failure is an `AponiaError` with a stable code; no error detail carries a
+response body, a query string, or credentials.
+
+- `HTTP_CLIENT_BLOCKED` — the SSRF policy refused the URL, a resolved address,
+  or a redirect target.
+- `HTTP_CLIENT_TIMEOUT` — the request, including the body read, exceeded its
+  timeout.
+- `HTTP_CLIENT_FAILED` — the request was aborted, the transport failed, or the
+  answer carried an error status while `throwOnError` was on.
+- `HTTP_CLIENT_INVALID_RESPONSE` — the response did not match its `validator`.
+- `HTTP_CLIENT_RESPONSE_TOO_LARGE` — the response exceeded `maxResponseBytes`.
+- `INVALID_HTTP_OPTIONS` — the registration or a request option was invalid;
+  the details carry the frozen issue list.
+
 ## Limits
 
 - This is an outbound client, not a server or a proxy.

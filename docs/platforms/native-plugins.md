@@ -124,7 +124,7 @@ import { Module } from "@aponiajs/common";
   pluginMetadata: {
     name: "cache",
     version: "1.0.0",
-    peerDependencies: { "@aponiajs/core": "^1.0.0" },
+    peerDependencies: { "@aponiajs/core": "^2.0.0-alpha.0" },
   },
 })
 class CachePluginModule {}

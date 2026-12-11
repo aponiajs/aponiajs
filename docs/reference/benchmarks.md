@@ -364,8 +364,15 @@ work, not this track's.
 
 `bun run scripts/check-examples-strict-codegen.ts` boots every example
 with `strictCodegen: true` and reports the result per example. On
-2026-12-10, before the codegen track lands, 3 of 24 pass and 21 fail
-with `UNSAFE_CODE_GENERATION`:
+2026-12-11, after the codegen track landed, all 26 of 26 examples pass.
+The `mcp` example passes through the explicit
+`allowDecoratedFallback: true` opt-in, because its `ALL /mcp` route is
+created at runtime inside `@aponiajs/mcp` and has no application source
+to generate an invoker for.
+
+The table below is the earlier recording. On 2026-12-10, before the
+codegen track landed, 3 of 24 passed and 21 failed with
+`UNSAFE_CODE_GENERATION`:
 
 | Example                | Platform | Result | First refused route         |
 | ---------------------- | -------- | ------ | --------------------------- |
@@ -394,11 +401,11 @@ with `UNSAFE_CODE_GENERATION`:
 | `validation`           | Elysia   | FAIL   | `POST /items`               |
 | `websockets`           | Elysia   | PASS   | — (declares no HTTP routes) |
 
-The three passes are vacuous, not victories: `descriptors`,
-`microservices`, and `websockets` declare no HTTP routes, so there is
-nothing for `strictCodegen` to refuse. Every routed example fails
-because no generated invoker exists for its routes yet — the codegen
-track's work. Re-running the script after codegen lands is the
+In that recording the three passes were vacuous, not victories:
+`descriptors`, `microservices`, and `websockets` declare no HTTP
+routes, so there was nothing for `strictCodegen` to refuse. Every routed
+example failed because no generated invoker existed for its routes yet.
+The codegen track has since landed, and the 2026-12-11 run above is the
 verification that `strictCodegen: true` passes on every example.
 
 Two Wave 3 criteria were re-verified on the merged state

@@ -132,7 +132,8 @@ credentials, payloads, and SDK failures never reach an error message.
 The framework never provisions topics, queues, exchanges, subscriptions, or
 dead-letter queues. Cloud reply destinations are operator-provisioned, and each
 client should own a distinct reply destination so one service cannot consume
-another caller's answer.
+another caller's answer. There is also no outbox relay: carrying the bundled
+SQLite outbox (`@aponiajs/queue`) into a broker is application work.
 
 ## Errors and limits
 

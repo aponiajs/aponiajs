@@ -81,6 +81,9 @@ a failure is an `exception` frame with no stack or cause.
   platform's and is not provided here.
 - `file(settings, path, filename, options)` sets the shared
   `content-disposition` value and returns the file response.
+- `@Ip()` is the peer address Hono's Bun adapter reports for the connection
+  (`getConnInfo`); it is `undefined` without a bound Bun server, as for an
+  in-process `handle` call.
 - `staticAssets` serves directories with the shared path rule and headers.
 - `cors`, `securityHeaders`, `etag`, and `compression` apply at the request
   boundary, so `handle`, `listen`, and a native instance answer alike.
@@ -90,5 +93,5 @@ a failure is an `exception` frame with no stack or cause.
 
 ## Links
 
-- [Repository guide](https://github.com/aponiajs/aponiajs/blob/release/beta/AGENTS.md)
-- [Adapters](https://github.com/aponiajs/aponiajs/blob/release/beta/docs/platforms/adapters.md)
+- [Repository guide](https://github.com/aponiajs/aponiajs/blob/tanya/AGENTS.md)
+- [Adapters](https://github.com/aponiajs/aponiajs/blob/tanya/docs/platforms/adapters.md)

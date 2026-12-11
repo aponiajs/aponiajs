@@ -13,7 +13,9 @@ forward requests to an application you have already booted.
 | `@aponiajs/platform-deno`   | Platform | yes             | yes          |
 | `@aponiajs/serverless`      | Adapter  | no              | no           |
 | `@aponiajs/nitro`           | Adapter  | no              | no           |
-| `@aponiajs/cloudflare`      | Adapter  | no              | no           |
+| `@aponiajs/cloudflare`      | Adapter  | yes, by factory | no           |
+
+`@aponiajs/cloudflare` has two shapes: `defineCloudflareWorker` wraps an application already booted on a fetch-native platform, while its own `AponiaFactory.create` boots the graph for the Durable Object path. See [Cloudflare Workers](./cloudflare.md).
 
 Each platform registers routes with its own runtime. The shared code in
 `@aponiajs/common` and `@aponiajs/core` supplies descriptor lowering and the

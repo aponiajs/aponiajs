@@ -374,6 +374,7 @@ Run `bun test packages/platform-elysia/src/eden-contract.spec.ts` to verify
 Treaty calls. Use `bun run check` for the compile-time assertions.
 
 [Native plugins](./native-plugins.md) ·
+[Typed client](../services/client.md) ·
 [Testing](../build/testing.md) ·
 [Elysia adapter README](../../packages/platform-elysia/README.md) ·
 [Runnable Eden Treaty example](../../examples/eden-treaty/README.md)

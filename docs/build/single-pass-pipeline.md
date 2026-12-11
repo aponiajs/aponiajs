@@ -1,7 +1,7 @@
 # Single-pass pipeline
 
 The single-pass pipeline is the opt-in v2 request pipeline for routes booted
-through the shared core bootstrap (Hono, H3, and Node). It runs each request
+through the shared core bootstrap (Hono, H3, Node, and Deno). It runs each request
 through one function in one order — `match` → `guard` → `decode`/`validate` →
 `handler` → `serialize` — with the guard before decode, and stays synchronous
 when every stage is synchronous. It does not change decorators, modules, or
@@ -61,7 +61,7 @@ invoker, with the same stage order and the same guard-before-decode rule.
   shared core bootstrap. Elysia still consumes generated invokers: its route
   compiler substitutes a supplied binding for the platform's own parameter
   binding, so `strictCodegen` works there without the pipeline flag.
-- `strictCodegen: true` no longer refuses every route on Hono and H3. A route
+- `strictCodegen: true` no longer refuses every route on Hono, H3, Node, and Deno. A route
   a generated invoker covers passes; a route with no generated invoker fails
   the boot with `UNSAFE_CODE_GENERATION`, unless `allowDecoratedFallback:
   true` lets it fall back to the decorated lowering — in which case the boot

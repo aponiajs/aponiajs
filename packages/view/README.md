@@ -34,7 +34,7 @@ export class UsersController {
   @Get()
   @Render("users.index")
   index() {
-    return { users: [{ name: "Ada" }] };
+    return { title: "Users", users: [{ name: "Ada" }] };
   }
 }
 ```

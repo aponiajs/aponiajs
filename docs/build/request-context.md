@@ -18,7 +18,7 @@ export class AppModule {}
 
 The module exports `RequestContextService`. The module that injects the service must import the registration or receive the export through its imports. If the root imports the registration, the root's own providers can inject it. Feature modules follow the same [provider visibility rules](./dependency-injection.md).
 
-Elysia, Hono, and H3 install the registration in their own request pipeline. Nitro uses the pipeline of the application it wraps. Without a registration, the platform skips the correlation header and the `AsyncLocalStorage` store.
+Elysia installs the registration in its own request pipeline; Hono, H3, Node, and Deno install it in the shared core bootstrap pipeline. Nitro uses the pipeline of the application it wraps. Without a registration, the platform skips the correlation header and the `AsyncLocalStorage` store.
 
 Use one registration per application. Calls with the same header name after lowercase normalization reuse the same module, service, and store within the process. The first call determines `generate` and `echo`. This lets modules such as `AuthModule` and `TenantModule` reuse the default registration. Different headers create separate stores under one service token, so a module that sees both exports can fail to resolve `RequestContextService` with `AMBIGUOUS_PROVIDER`. The platform can discover a registration inside an imported module even when an intermediate module keeps the service private.
 

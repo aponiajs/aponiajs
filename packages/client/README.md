@@ -1,7 +1,7 @@
 # @aponiajs/client
 
 ```bash
-bun add @aponiajs/client
+bun add @aponiajs/client@alpha
 ```
 
 The Eden-style typed client for an Aponia application — one client that works
