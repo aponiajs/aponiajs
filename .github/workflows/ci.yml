@@ -236,7 +236,15 @@ jobs:
         run: bun ci
 
       - name: Build workspace packages
-        run: bun run build
+        run: |
+            for attempt in 1 2 3; do
+              bun run build && break
+              if [ "$attempt" = 3 ]; then
+                echo "Build failed after 3 attempts." >&2
+                exit 1
+              fi
+              echo "Build failed (attempt $attempt); retrying."
+            done
 
       - name: Verify a packaged generated application
         run: bun run test:generated-app

@@ -58,7 +58,14 @@ jobs:
           bun run test:coverage
           bun run test:examples
           bun run test:vite-plus
-          bun run build
+          for attempt in 1 2 3; do
+            bun run build && break
+            if [ "$attempt" = 3 ]; then
+              echo "Build failed after 3 attempts." >&2
+              exit 1
+            fi
+            echo "Build failed (attempt $attempt); retrying."
+          done
           bun run test:generated-app
           bun run release:dry-run
           bun audit --audit-level=high
