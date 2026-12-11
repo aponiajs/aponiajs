@@ -22,8 +22,8 @@ An npm distribution tag selects the version a consumer installs. The version det
 | -------- | ---------------------------- | ----------------- | --------------------------------------------------------------- | --------------------------------- |
 | `latest` | `X.Y.Z`                      | `main`            | Stable release.                                                 | `bun add @aponiajs/common`        |
 | `rc`     | `X.Y.Z-rc.N`                 | `release/rc`      | Feature freeze with release-blocking fixes only.                | `bun add @aponiajs/common@rc`     |
-| `beta`   | `X.Y.Z-beta.N`               | `release/beta`    | Feature-complete preview for field feedback.                    | `bun add @aponiajs/common@beta`   |
-| `alpha`  | `X.Y.Z-alpha.N`              | `release/alpha`   | Early preview whose public API may change without a major bump. | `bun add @aponiajs/common@alpha`  |
+| `beta`   | `X.Y.Z-beta.N`               | `tanya`           | Feature-complete preview for field feedback.                    | `bun add @aponiajs/common@beta`   |
+| `alpha`  | `X.Y.Z-alpha.N`              | `tanya`           | Early preview whose public API may change without a major bump. | `bun add @aponiajs/common@alpha`  |
 | `next`   | Alias                        | None              | Most recently published alpha, beta, or release candidate.      | `bun add @aponiajs/common@next`   |
 | `canary` | `X.Y.Z-canary.<stamp>.<sha>` | None              | Disposable automated build of `tanya`.                          | `bun add @aponiajs/common@canary` |
 
@@ -34,15 +34,15 @@ An npm distribution tag selects the version a consumer installs. The version det
 
 ## Release Branches
 
-Choose the release branch before starting a change. `bun run release:branch` checks that its primary tag agrees with the workspace version using the mapping above. The four persistent release branches are `release/alpha`, `release/beta`, `release/rc`, and `main`; require **CI / verify** on each of them. `tanya` is the development branch. Pushing it triggers CI, and the release workflow also runs on it, but `scripts/release-branch.ts` maps `tanya` to `latest`, so the branch check rejects a prerelease version on `tanya`: an alpha version resolves to the `alpha` tag. Stable releases promote to `main`. `next` is an npm alias and canary versions exist only inside the publishing job.
+Choose the release branch before starting a change. `bun run release:branch` checks that the workspace version's primary tag is one the branch may publish, using the mapping above. The persistent release branches are `tanya`, `release/rc`, and `main`; require **CI / verify** on each of them. `tanya` is the alpha/beta development branch: alpha and beta versions publish from it, and the branch check rejects a stable or release-candidate version there. Stable releases promote to `main`. `next` is an npm alias and canary versions exist only inside the publishing job.
 
-1. Start a `feature/<short-kebab-description>` or `fix/<short-kebab-description>` branch from the release branch the change targets. Use `release/beta` for routine contributions, as specified by the repository guide. [Repository guide](../../AGENTS.md)
+1. Start a `feature/<short-kebab-description>` or `fix/<short-kebab-description>` branch from the release branch the change targets. Use `tanya` for routine contributions, as specified by the repository guide. [Repository guide](../../AGENTS.md)
 2. Use a Conventional Commit and bump the version before pushing. After a push, open or confirm an open pull request that targets the same release branch. Use a Conventional Commit title and include the intent, affected packages, and verification results.
 3. Apply a fix on the earliest affected channel. Forward-port it through each later channel that needs the fix.
-4. For a promotion, create a dedicated branch from the source channel. Run the command for the next channel and open the pull request into that channel. For example, start from `release/alpha`, run `bun run version:beta`, and target `release/beta`. Get explicit sign-off before opening the stable release to `main`.
+4. For a promotion, create a dedicated branch from the source channel. Run the command for the next channel and open the pull request into that channel. Alpha promotes to beta on `tanya` itself with `bun run version:beta`; for example, to promote beta to a release candidate, start from `tanya`, run `bun run version:rc`, and target `release/rc`. Get explicit sign-off before opening the stable release to `main`.
 
 ```text
-release/alpha -> release/beta -> release/rc -> main
+tanya (alpha -> beta) -> release/rc -> main
 ```
 
 ## Required Version Bump
@@ -87,7 +87,7 @@ CI compares the workspace with the previous push or the pull request base. The c
 7. The npm workflow requires its CodeQL analysis job before publication. It verifies the workspace, builds and packs the packages, and publishes the archives under the primary tag. It then moves `next` for alpha, beta, or release candidate builds. Resolve any open CodeQL alerts before publishing.
 8. Verify that the release has its CycloneDX software bill of materials (SBOM). Check how the release was triggered to determine whether you need to attach it separately. [Software bill of materials](#software-bill-of-materials)
 
-Use the version scripts and the workflows for package versions, Git tags, and npm tags. The automatic release workflow runs only on `release/alpha`, `release/beta`, `release/rc`, `tanya`, and `main`. It rejects a branch whose expected tag differs from the version's primary tag. [Release workflow](../../.github/workflows/release.yml) · [Publish workflow](../../.github/workflows/publish.yml)
+Use the version scripts and the workflows for package versions, Git tags, and npm tags. The automatic release workflow runs only on `tanya`, `release/rc`, and `main`. It rejects a version whose primary tag is outside its branch's set. [Release workflow](../../.github/workflows/release.yml) · [Publish workflow](../../.github/workflows/publish.yml)
 
 ### Publishable packages
 

@@ -669,16 +669,14 @@ synchronization — a documentation edit can fail the suite.
 
 Persistent release branches follow npm's primary distribution channels:
 
-| Branch          | Required version | Primary dist-tag |
-| --------------- | ---------------- | ---------------- |
-| `tanya`         | stable `X.Y.Z`   | `latest`         |
-| `release/alpha` | `X.Y.Z-alpha.N`  | `alpha`          |
-| `release/beta`  | `X.Y.Z-beta.N`   | `beta`           |
-| `release/rc`    | `X.Y.Z-rc.N`     | `rc`             |
-| `main`          | stable `X.Y.Z`   | `latest`         |
+| Branch       | Required version                  | Primary dist-tag |
+| ------------ | --------------------------------- | ---------------- |
+| `tanya`      | `X.Y.Z-alpha.N` or `X.Y.Z-beta.N` | `alpha` / `beta` |
+| `release/rc` | `X.Y.Z-rc.N`                      | `rc`             |
+| `main`       | stable `X.Y.Z`                    | `latest`         |
 
-`tanya` is the default branch and the stable release line; `main` remains a
-stable release branch because it still exists on the remote.
+`tanya` is the default branch and the alpha/beta development line; `main` is
+the stable release branch.
 
 `next` is an npm alias over the newest alpha, beta, or rc and never owns a
 branch. Canary versions are stamped and published by CI without being committed,
@@ -686,10 +684,9 @@ so there is no canary branch either.
 
 Create every feature or fix on a dedicated branch from the release branch it is
 intended for, named `feature/<short-kebab-description>` or
-`fix/<short-kebab-description>`. The release line is on the beta channel, so
-`release/beta` is the default base and pull-request target. Do not add work
-directly to a release branch, a documentation branch, or an unrelated feature
-branch.
+`fix/<short-kebab-description>`. `tanya` is the default base and pull-request
+target for routine work. Do not add work directly to a release branch, a
+documentation branch, or an unrelated feature branch.
 
 After every successful push, ensure that an open pull request targets the same
 release branch the work started from. Create the pull request immediately when
@@ -697,22 +694,19 @@ none exists; otherwise confirm that the existing pull request includes the
 pushed commit. The pull request title must follow Conventional Commits, and its
 description must summarize the intent, affected areas, and validation results.
 
-Promote a release forward only: `release/alpha` → `release/beta` →
-`release/rc` → `main`. Create a dedicated promotion branch from the source
-channel, run the matching `version:beta`, `version:rc`, or `version:promote`
-command, and open a pull request into the next channel. Never merge a less
-mature channel directly into a more mature branch without the matching version
-transition.
+Promote a release forward only: `tanya` (alpha, then beta) → `release/rc` →
+`main`. Create a dedicated promotion branch from the source channel, run the
+matching `version:beta`, `version:rc`, or `version:patch` command, and open a
+pull request into the next channel. Never merge a less mature channel directly
+into a more mature branch without the matching version transition.
 
 Use concise Conventional Commit subjects, for example
 `feat(cli): align starter layout with Nest`.
 
-The framework is pre-1.0 and not production ready. Its release line has moved
-onto the beta channel — the workspace is `1.0.0-beta.N` — so routine work
-targets `release/beta` and bumps with `version:beta`. Use `version:alpha` for
-work that belongs on the earlier channel and `version:rc` only on matching
-promotion work. Never promote a bare `X.Y.Z` into
-`main`, which npm would serve as `latest`, without explicit sign-off.
+Routine work targets `tanya` and bumps with the command matching its channel:
+`version:alpha` on the alpha line, `version:beta` once the line moves to beta.
+Use `version:rc` only on matching promotion work. Never promote a bare `X.Y.Z`
+into `main`, which npm would serve as `latest`, without explicit sign-off.
 
 Every push must raise the synchronized workspace version. The root manifest and
 all publishable packages share one version; run the smallest valid
@@ -726,7 +720,7 @@ The npm distribution tag is derived from the version by
 `-alpha.N` → `alpha`, `-beta.N` → `beta`, `-rc.N` → `rc`, `-canary.*` → `canary`,
 with `next` applied only as an alias over the newest `alpha`, `beta`, or `rc`.
 Any other prerelease identifier fails the release gate. Use `version:alpha`,
-`version:beta`, `version:rc`, and `version:promote` to move between channels, and
+`version:beta`, `version:rc`, and `version:patch` to move between channels, and
 `release:tag` to print the resolved channel.
 
 Public behavior changes belong in `docs/` and the affected package README as part

@@ -29,11 +29,15 @@ const workspaceVersion = (
   (await Bun.file(join(repositoryRoot, "package.json")).json()) as { readonly version: string }
 ).version;
 const workspaceDistribution = resolveDistribution(workspaceVersion);
-const branchTags = new Map<string, string>(Object.entries(releaseBranchTags));
+const branchTags = new Map<string, readonly string[]>(Object.entries(releaseBranchTags));
 const matchingReleaseBranch =
-  Object.entries(releaseBranchTags).find(([, tag]) => tag === workspaceDistribution.tag)?.[0] ?? "";
+  Object.entries(releaseBranchTags).find(([, tags]) =>
+    (tags as readonly string[]).includes(workspaceDistribution.tag),
+  )?.[0] ?? "";
 const mismatchingReleaseBranch =
-  Object.entries(releaseBranchTags).find(([, tag]) => tag !== workspaceDistribution.tag)?.[0] ?? "";
+  Object.entries(releaseBranchTags).find(
+    ([, tags]) => !(tags as readonly string[]).includes(workspaceDistribution.tag),
+  )?.[0] ?? "";
 const originalCoverageReport = await readCoverageReport();
 
 interface ScriptOptions {
@@ -251,22 +255,22 @@ describe("release branch entry point", () => {
     await Bun.write(manifestPath, JSON.stringify({ name: "fixture", version: "1.2.3-beta.4" }));
     const { log, messages } = collectLog();
 
-    const tag = await verifyReleaseBranchEntry({ branch: "release/beta", log, manifestPath });
+    const tag = await verifyReleaseBranchEntry({ branch: "tanya", log, manifestPath });
 
     expect(tag).toBe("beta");
-    expect(messages).toEqual([
-      'Verified release branch "release/beta" for distribution tag "beta".',
-    ]);
+    expect(messages).toEqual(['Verified release branch "tanya" for distribution tag "beta".']);
   });
 
   test("rejects a branch whose channel does not match the workspace version", async () => {
     const { log } = collectLog();
-    const mismatchingTag = branchTags.get(mismatchingReleaseBranch);
+    const mismatchingTags = branchTags.get(mismatchingReleaseBranch);
 
     expect(mismatchingReleaseBranch).not.toBe("");
-    expect(mismatchingTag).not.toBe(workspaceDistribution.tag);
+    expect(mismatchingTags).not.toContain(workspaceDistribution.tag);
     expect(verifyReleaseBranchEntry({ branch: mismatchingReleaseBranch, log })).rejects.toThrow(
-      `Branch "${mismatchingReleaseBranch}" publishes "${mismatchingTag}"`,
+      `Branch "${mismatchingReleaseBranch}" publishes ${mismatchingTags
+        ?.map((tag) => `"${tag}"`)
+        .join(" and ")}`,
     );
   });
 

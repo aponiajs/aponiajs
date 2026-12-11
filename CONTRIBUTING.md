@@ -9,17 +9,17 @@ request. They are the normative guides; this page is the short version.
 
 ## Branches and release line
 
-| Branch          | Required version | Primary dist-tag |
-| --------------- | ---------------- | ---------------- |
-| `release/alpha` | `X.Y.Z-alpha.N`  | `alpha`          |
-| `release/beta`  | `X.Y.Z-beta.N`   | `beta`           |
-| `release/rc`    | `X.Y.Z-rc.N`     | `rc`             |
-| `main`          | stable `X.Y.Z`   | `latest`         |
+| Branch       | Required version                  | Primary dist-tag |
+| ------------ | --------------------------------- | ---------------- |
+| `tanya`      | `X.Y.Z-alpha.N` or `X.Y.Z-beta.N` | `alpha` / `beta` |
+| `release/rc` | `X.Y.Z-rc.N`                      | `rc`             |
+| `main`       | stable `X.Y.Z`                    | `latest`         |
 
-The workspace's release line is on the beta channel, so most work branches from
-`release/beta`. Create a dedicated branch — `feature/<short-description>` or
-`fix/<short-description>` — and open a pull request into the release branch it
-started from. Never add commits directly to a release branch.
+`tanya` is the alpha/beta development branch and `main` is stable, so most
+work branches from `tanya`. Create a dedicated branch —
+`feature/<short-description>` or `fix/<short-description>` — and open a pull
+request into the release branch it started from. Never add commits directly to
+a release branch.
 
 Every push raises the synchronized workspace version. Run the smallest valid
 `bun run version:alpha|beta|rc|patch|minor|major` and commit its output with the

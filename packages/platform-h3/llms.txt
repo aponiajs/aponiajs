@@ -22,5 +22,5 @@
 
 ## Links
 
-- [Repository guide](https://github.com/aponiajs/aponiajs/blob/release/beta/AGENTS.md)
-- [Adapters](https://github.com/aponiajs/aponiajs/blob/release/beta/docs/platforms/adapters.md)
+- [Repository guide](https://github.com/aponiajs/aponiajs/blob/tanya/AGENTS.md)
+- [Adapters](https://github.com/aponiajs/aponiajs/blob/tanya/docs/platforms/adapters.md)

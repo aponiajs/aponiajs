@@ -50,10 +50,11 @@ and documentation guards that CI enforces.
   `alpha`, `beta`, or `rc`. Any other prerelease identifier fails the gate.
 - A prerelease can never take `latest`, and a stable version can never take a
   prerelease tag. Both directions are tested.
-- Persistent release branches map one-to-one to primary tags: `tanya` →
-  `latest` (the default branch), `main` → `latest`, `release/alpha` → `alpha`,
-  `release/beta` → `beta`, and `release/rc` → `rc`. `next` is an alias and
-  canary versions are ephemeral, so neither gets a branch.
+- Persistent release branches map to primary tags: `tanya` → `alpha` and
+  `beta` (the development branch), `main` → `latest` (stable), and
+  `release/rc` → `rc`. A version whose tag is outside its branch's set fails
+  the branch check. `next` is an alias and canary versions are ephemeral, so
+  neither gets a branch.
 - `verify-release.ts` prints `Verified synchronized release version X.`
   verbatim; `verify-release.spec.ts` asserts that line. Add new output on new
   lines instead of rewording it.

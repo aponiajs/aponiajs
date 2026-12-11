@@ -176,7 +176,7 @@ async function resolveDocumentLink(
 }
 
 /**
- * The reference segment is not known ahead of time — `main` and `release/alpha`
+ * The reference segment is not known ahead of time — `tanya` and `release/rc`
  * both occur, and the latter contains a slash — so leading segments are
  * stripped until one leaves a path that exists in this repository.
  */

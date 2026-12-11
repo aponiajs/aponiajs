@@ -14,7 +14,7 @@ Before reporting a problem, check which release channel receives fixes and where
 
 During prerelease development, a fix moves forward through the channels. Upgrade from a superseded alpha or beta to pick up the fix. A long-term support (LTS) line requires a stable release to run in production for a release cycle. The project has yet to open an LTS branch.
 
-Release promotion follows `release/alpha` → `release/beta` → `release/rc` → `main`. A fix for a published stable release enters through the channel that matches its severity and follows the same promotion process. [Releasing](../operations/releasing.md)
+Release promotion follows `tanya` (alpha, then beta) → `release/rc` → `main`. A fix for a published stable release enters through the channel that matches its severity and follows the same promotion process. [Releasing](../operations/releasing.md)
 
 ## Response targets
 

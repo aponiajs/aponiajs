@@ -1,31 +1,36 @@
 import { resolveDistribution, type DistributionTag } from "./distribution-tag.ts";
 
+/**
+ * Persistent release branches and the primary distribution tags each one may
+ * publish. `tanya` is the alpha/beta development branch, `main` is stable,
+ * and `release/rc` carries release candidates. The version still determines
+ * the tag; this mapping only rejects a version on the wrong branch.
+ */
 export const releaseBranchTags = Object.freeze({
-  tanya: "latest",
-  main: "latest",
-  "release/alpha": "alpha",
-  "release/beta": "beta",
-  "release/rc": "rc",
-} as const satisfies Readonly<Record<string, DistributionTag>>);
+  tanya: ["alpha", "beta"],
+  main: ["latest"],
+  "release/rc": ["rc"],
+} as const satisfies Readonly<Record<string, readonly DistributionTag[]>>);
 
 export type ReleaseBranch = keyof typeof releaseBranchTags;
 
 export function assertReleaseBranch(branch: string, version: string): DistributionTag {
-  const expectedTag = releaseBranchTags[branch as ReleaseBranch];
-  if (!expectedTag) {
+  const expectedTags: readonly DistributionTag[] | undefined =
+    releaseBranchTags[branch as ReleaseBranch];
+  if (!expectedTags) {
     throw new Error(
       `Branch "${branch}" is not a release branch. Use one of: ${Object.keys(releaseBranchTags).join(", ")}.`,
     );
   }
 
   const resolvedTag = resolveDistribution(version).tag;
-  if (resolvedTag !== expectedTag) {
+  if (!expectedTags.includes(resolvedTag)) {
     throw new Error(
-      `Branch "${branch}" publishes "${expectedTag}", but version ${version} resolves to "${resolvedTag}".`,
+      `Branch "${branch}" publishes ${expectedTags.map((tag) => `"${tag}"`).join(" and ")}, but version ${version} resolves to "${resolvedTag}".`,
     );
   }
 
-  return expectedTag;
+  return resolvedTag;
 }
 
 export interface ReleaseBranchEntryOptions {
