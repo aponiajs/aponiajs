@@ -22,7 +22,7 @@ import { CreateUserSchema } from "./models/user.schema.ts";
  * that never uses the client carries no client dependency for having one.
  */
 export const routeMapArtifact = Object.freeze({
-  framework: "1.0.3",
+  framework: "2.0.0-alpha.0",
   routes: Object.freeze([
     Object.freeze({
       method: "GET",

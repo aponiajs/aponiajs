@@ -71,7 +71,9 @@ test("the Vite+ lane checks a plugin manifest against installed versions", () =>
 });
 
 test("the Vite+ lane resolves framework peers to the running framework version", () => {
-  expect(frameworkVersion).toMatch(/^\d+\.\d+\.\d+$/);
+  // A prerelease (2.0.0-alpha.0) is a valid framework version, not a
+  // malformed one: the pattern accepts the optional prerelease/build suffix.
+  expect(frameworkVersion).toMatch(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/);
   expect(resolveFrameworkPeerVersion("@aponiajs/core")).toBe(frameworkVersion);
   expect(resolveFrameworkPeerVersion("elysia")).toBeUndefined();
 });

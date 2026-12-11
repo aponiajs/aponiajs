@@ -167,7 +167,9 @@ describe("validatePluginManifest", () => {
 
 describe("resolveFrameworkPeerVersion", () => {
   test("resolves a framework peer to the running framework version", () => {
-    expect(frameworkVersion).toMatch(/^\d+\.\d+\.\d+$/);
+    // A prerelease (2.0.0-alpha.0) is a valid framework version, not a
+    // malformed one: the pattern accepts the optional prerelease/build suffix.
+    expect(frameworkVersion).toMatch(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/);
     expect(resolveFrameworkPeerVersion("@aponiajs/core")).toBe(frameworkVersion);
     expect(resolveFrameworkPeerVersion("@aponiajs/cache")).toBe(frameworkVersion);
   });
@@ -185,12 +187,17 @@ describe("assertPluginManifests", () => {
   });
 
   test("passes a graph whose manifests are satisfied by the framework version", () => {
+    // The peer range tracks the running framework version: a hardcoded
+    // ^1.0.0 stops being satisfied once the framework leaves the 1.x line,
+    // and a prerelease only satisfies a range carrying a prerelease on the
+    // same major.minor.patch (semver rule), so the caret is built from the
+    // running version itself.
     const satisfied = defineModule({
       id: "SatisfiedPlugin",
       pluginMetadata: {
         name: "satisfied",
         version: "1.0.0",
-        peerDependencies: { "@aponiajs/core": "^1.0.0" },
+        peerDependencies: { "@aponiajs/core": `^${frameworkVersion}` },
       },
     }) as ModuleDefinition;
 
