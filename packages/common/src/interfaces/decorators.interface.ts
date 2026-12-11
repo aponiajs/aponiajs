@@ -1,5 +1,5 @@
 import type { ForwardReference } from "./forward-ref.interface.ts";
-import type { ModuleDefinition } from "./module.interface.ts";
+import type { ModuleDefinition, ModuleDefinitionWithUnloweredImports } from "./module.interface.ts";
 import type { NestProvider, Provider, ProviderScope } from "./provider.interface.ts";
 import type { PluginMetadata } from "../platform/plugin.interface.ts";
 import type { RouteSchema } from "./route-schema.interface.ts";
@@ -21,13 +21,20 @@ export type ModuleClass = ClassToken<unknown>;
 
 /** A token a module exports, or a module whose own exports are re-exported. */
 export type ModuleExport = Token<unknown> | ModuleClass | DynamicModule;
-/** Anything a module's `imports` accepts: a class, a lowered descriptor, a registration, a registration a factory resolves asynchronously, or a forward reference. */
+/** Anything a module's `imports` accepts: a class, a lowered descriptor, a descriptor whose imports still hold a class or a registration, a registration, a registration a factory resolves asynchronously, or a forward reference. */
 export type ModuleImport =
   | ModuleClass
   | ModuleDefinition
+  | ModuleDefinitionWithUnloweredImports
   | DynamicModule
   | Promise<DynamicModule>
-  | ForwardReference<ModuleClass | ModuleDefinition | DynamicModule | Promise<DynamicModule>>;
+  | ForwardReference<
+      | ModuleClass
+      | ModuleDefinition
+      | ModuleDefinitionWithUnloweredImports
+      | DynamicModule
+      | Promise<DynamicModule>
+    >;
 /** Anything a module's `providers` accepts: a class, a canonical provider, or a Nest literal. */
 export type ModuleProvider = ClassToken<unknown> | Provider | NestProvider;
 

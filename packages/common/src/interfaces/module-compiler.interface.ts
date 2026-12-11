@@ -1,4 +1,5 @@
 import type { DynamicModule, ModuleClass, ModuleImport } from "./decorators.interface.ts";
+import type { ModuleDefinition, ModuleDefinitionWithUnloweredImports } from "./module.interface.ts";
 
 /** Anything `AponiaFactory.create` boots from: a class, a descriptor, or a registration. */
 export type AponiaRootModule = ModuleImport;
@@ -18,4 +19,9 @@ export interface ResolvedModuleImports {
   readonly classImports: ReadonlyMap<ModuleClass, readonly ModuleImport[]>;
   /** Replacement imports for a registration whose declaration held a Promise. */
   readonly dynamicImports: ReadonlyMap<DynamicModule, readonly ModuleImport[]>;
+  /** Replacement imports for a descriptor whose `imports` held a Promise. */
+  readonly descriptorImports: ReadonlyMap<
+    ModuleDefinition | ModuleDefinitionWithUnloweredImports,
+    readonly ModuleImport[]
+  >;
 }

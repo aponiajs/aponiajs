@@ -194,6 +194,7 @@ export { moduleOptionsProviders } from "./module-utils/module-async-options.ts";
 export type {
   ModuleAsyncOptions,
   ModuleDefinition,
+  ModuleDefinitionWithUnloweredImports,
   ModuleDescriptor,
   ModuleImportDescriptor,
   ModuleOptions,

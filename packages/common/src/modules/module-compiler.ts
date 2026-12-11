@@ -20,6 +20,7 @@ import {
 } from "../interfaces/decorators.interface.ts";
 import {
   type ModuleDefinition,
+  type ModuleDefinitionWithUnloweredImports,
   type ModuleImportDescriptor,
 } from "../interfaces/module.interface.ts";
 import { type Provider } from "../interfaces/provider.interface.ts";
@@ -27,7 +28,7 @@ import type {
   AponiaRootModule,
   ResolvedModuleImports,
 } from "../interfaces/module-compiler.interface.ts";
-import { isModuleDefinition } from "./module-definition.ts";
+import { isLoweredModuleDefinition, isModuleDefinition } from "./module-definition.ts";
 import { resolveModuleImports } from "./module-import.resolver.ts";
 import { isThenableModuleImport } from "./module-thenable.ts";
 import { freezePluginMetadata, getClassPluginMetadata } from "../platform/plugin.ts";
@@ -41,9 +42,11 @@ const moduleIdentities = new WeakMap<ModuleClass, symbol>();
 /**
  * Lowers a root module into the frozen descriptor the graph compiles.
  *
- * A descriptor root passes through (after the duplicate-route check); a
- * decorated class or dynamic module is lowered from its metadata. Both
- * authoring paths stay supported.
+ * A descriptor root passes through when its imports are already lowered, and
+ * its imports are lowered first when they still hold a class or a
+ * registration — a generated module replays `forRoot()` calls verbatim, so its
+ * descriptor reaches here with those entries. A decorated class or dynamic
+ * module is lowered from its metadata. Both authoring paths stay supported.
  *
  * @param rootModule - The root class, descriptor, or descriptor artifact selection.
  * @returns The frozen root descriptor the container builds from.
@@ -97,9 +100,12 @@ export function compileRootModule(
       return cached as ModuleDefinition;
     }
   }
-  const compiledRoot = isModuleDefinition(unwrapped)
-    ? unwrapped
-    : (compileModuleImports(unwrapped, options) as ModuleDefinition);
+  // Every root goes through the same lowering: a descriptor whose imports are
+  // already lowered passes through unchanged there, so this is not a second
+  // lowering of precompiled data — and a descriptor that still holds a class
+  // or a registration in its imports is lowered here rather than handed to
+  // the graph half-lowered.
+  const compiledRoot = compileModuleImports(unwrapped, options);
   options.assertRoutes?.(compiledRoot);
   return compiledRoot;
 }
@@ -144,10 +150,16 @@ function compileModuleImports(
 ): ModuleDefinition {
   const compiledClasses = new Map<ModuleClass, ModuleDefinition>();
   const compiledDynamicModules = new Map<DynamicModule, ModuleDefinition>();
-  // Only a class or a dynamic module is ever pushed while lowering, so the
-  // stack is not a ModuleImport list: that union includes an asynchronous
+  const compiledDescriptors = new Map<
+    ModuleDefinition | ModuleDefinitionWithUnloweredImports,
+    ModuleDefinition
+  >();
+  // A class, a dynamic module, or a descriptor is pushed while lowering, so
+  // the stack is not a ModuleImport list: that union includes an asynchronous
   // registration, which this synchronous pass rejects before it is visited.
-  const visiting: Array<ModuleClass | DynamicModule> = [];
+  const visiting: Array<
+    ModuleClass | DynamicModule | ModuleDefinition | ModuleDefinitionWithUnloweredImports
+  > = [];
 
   const compile = (moduleImport: ModuleImport): ModuleImportDescriptor => {
     if (isThenableModuleImport(moduleImport)) {
@@ -163,9 +175,53 @@ function compileModuleImports(
       return compileClass(moduleImport);
     }
     if (isModuleDefinition(moduleImport)) {
-      return moduleImport;
+      return compileDescriptor(moduleImport);
     }
     return compileDynamicModule(moduleImport);
+  };
+
+  /**
+   * Lowers a descriptor whose imports may still hold a class or a registration.
+   *
+   * A descriptor is data, so one whose imports are already lowered passes
+   * through unchanged: that is the common case, and the identity is what the
+   * platform caches the compiled graph under. An entry that is not a
+   * descriptor yet is lowered the same way the decorated path lowers it, and
+   * the copy carries the lowered imports; the caller's descriptor is never
+   * mutated. A cycle through descriptors fails here with the same code the
+   * decorated path reports, rather than recurring until the stack gives out.
+   */
+  const compileDescriptor = (
+    definition: ModuleDefinition | ModuleDefinitionWithUnloweredImports,
+  ): ModuleDefinition => {
+    const cached = compiledDescriptors.get(definition);
+    if (cached !== undefined) {
+      return cached;
+    }
+
+    assertNoModuleCycle(definition, visiting);
+    const replacement = options.resolvedImports?.descriptorImports.get(definition);
+    const declaredImports = replacement ?? definition.imports;
+    if (replacement === undefined && isLoweredModuleDefinition(definition)) {
+      // Every import in the whole tree is already a lowered descriptor or a
+      // forward reference to one, so this descriptor is a ModuleDefinition
+      // as it stands. `isModuleDefinition` alone would also accept a nested
+      // descriptor whose imports still hold a class or a registration, and
+      // returning that as-is would hand the graph a half-lowered tree.
+      return definition as ModuleDefinition;
+    }
+
+    visiting.push(definition);
+    try {
+      const lowered: ModuleDefinition = Object.freeze({
+        ...definition,
+        imports: Object.freeze(declaredImports.map((entry) => compile(entry))),
+      });
+      compiledDescriptors.set(definition, lowered);
+      return lowered;
+    } finally {
+      visiting.pop();
+    }
   };
 
   const compileClass = (moduleClass: ModuleClass): ModuleDefinition => {

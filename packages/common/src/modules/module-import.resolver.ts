@@ -7,6 +7,10 @@ import {
 } from "../interfaces/decorators.interface.ts";
 import { isModuleDefinition } from "./module-definition.ts";
 import type {
+  ModuleDefinition,
+  ModuleDefinitionWithUnloweredImports,
+} from "../interfaces/module.interface.ts";
+import type {
   AponiaRootModule,
   ResolvedModuleImports,
 } from "../interfaces/module-compiler.interface.ts";
@@ -39,7 +43,13 @@ export async function resolveModuleImports(
 ): Promise<ResolvedModuleImports> {
   const classImports = new Map<ModuleClass, readonly ModuleImport[]>();
   const dynamicImports = new Map<DynamicModule, readonly ModuleImport[]>();
-  const resolving = new Set<ModuleClass | DynamicModule>();
+  const descriptorImports = new Map<
+    ModuleDefinition | ModuleDefinitionWithUnloweredImports,
+    readonly ModuleImport[]
+  >();
+  const resolving = new Set<
+    ModuleClass | DynamicModule | ModuleDefinition | ModuleDefinitionWithUnloweredImports
+  >();
 
   const replaceImports = async (
     imports: readonly ModuleImport[],
@@ -74,6 +84,7 @@ export async function resolveModuleImports(
       return entry;
     }
     if (isModuleDefinition(entry)) {
+      await resolveDescriptor(entry);
       return entry;
     }
     await resolveDynamic(entry);
@@ -112,6 +123,31 @@ export async function resolveModuleImports(
     }
   };
 
+  const resolveDescriptor = async (
+    definition: ModuleDefinition | ModuleDefinitionWithUnloweredImports,
+  ): Promise<void> => {
+    if (resolving.has(definition)) {
+      return;
+    }
+    resolving.add(definition);
+    try {
+      // A descriptor's own collections are already data, so only its imports
+      // can still hold a Promise: a generated module replays an asynchronous
+      // registration verbatim, and the compiler applies this replacement when
+      // it lowers the descriptor.
+      await replaceImports(definition.imports, (resolved) =>
+        descriptorImports.set(definition, resolved),
+      );
+    } finally {
+      resolving.delete(definition);
+    }
+  };
+
   const resolvedRoot = await resolveEntry(rootModule);
-  return Object.freeze({ rootModule: resolvedRoot, classImports, dynamicImports });
+  return Object.freeze({
+    rootModule: resolvedRoot,
+    classImports,
+    dynamicImports,
+    descriptorImports,
+  });
 }

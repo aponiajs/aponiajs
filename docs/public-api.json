@@ -1982,6 +1982,10 @@
           "kind": "type"
         },
         {
+          "name": "ModuleDefinitionWithUnloweredImports",
+          "kind": "type"
+        },
+        {
           "name": "ModuleDescriptor",
           "kind": "type"
         },

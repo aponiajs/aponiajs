@@ -18,6 +18,7 @@ import {
   type ClassToken,
   type ControllerDefinition,
   type LoggerService,
+  type ModuleDefinition,
   type RouteContext,
   type ResponseSettingsState,
   type RouteSchema,
@@ -886,7 +887,11 @@ test("the Vite+ lane registers a factory plugin as an inert module in the graph"
   });
 
   const diagnostics = getApplicationDiagnostics(application.getNativeApplication());
-  const inert = diagnostics?.rootModule.imports.filter(isModuleDefinition);
+  // The root here is compiled, so every import the compiler kept is a lowered
+  // definition; the predicate only drops forward references.
+  const inert = diagnostics?.rootModule.imports.filter((entry): entry is ModuleDefinition =>
+    isModuleDefinition(entry),
+  );
   expect(inert?.map((module) => module.id)).toContain("plugin:conformance-clock");
   const [module] = inert?.filter((entry) => entry.id === "plugin:conformance-clock") ?? [];
   expect(module?.pluginMetadata?.name).toBe("conformance-clock");

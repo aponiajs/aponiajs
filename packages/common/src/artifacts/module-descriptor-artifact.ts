@@ -1,5 +1,8 @@
 import type { LoggerService } from "../interfaces/logger.interface.ts";
-import type { ModuleDefinition } from "../interfaces/module.interface.ts";
+import type {
+  ModuleDefinition,
+  ModuleDefinitionWithUnloweredImports,
+} from "../interfaces/module.interface.ts";
 import type { AponiaRootModule } from "../interfaces/module-compiler.interface.ts";
 import type {
   AponiaModuleDescriptorArtifact,
@@ -103,7 +106,7 @@ function readDeclaredModules(
   artifact: AponiaModuleDescriptorArtifact,
   frameworkVersion: string,
   logger: LoggerService | undefined,
-): Readonly<Record<string, ModuleDefinition>> | undefined {
+): Readonly<Record<string, ModuleDefinition | ModuleDefinitionWithUnloweredImports>> | undefined {
   if (typeof artifact !== "object" || artifact === null) {
     logger?.log(
       "The generated module descriptors carry no artifact record, so the decorated root module is lowered instead.",
@@ -132,7 +135,9 @@ function readDeclaredModules(
     return undefined;
   }
 
-  return modules as Readonly<Record<string, ModuleDefinition>>;
+  return modules as Readonly<
+    Record<string, ModuleDefinition | ModuleDefinitionWithUnloweredImports>
+  >;
 }
 
 /**
@@ -143,7 +148,9 @@ function readDeclaredModules(
  * one of them would otherwise reach the graph compiler and fail the boot, which
  * is the one outcome this option must never cause.
  */
-function isModuleDefinition(value: unknown): value is ModuleDefinition {
+function isModuleDefinition(
+  value: unknown,
+): value is ModuleDefinition | ModuleDefinitionWithUnloweredImports {
   if (typeof value !== "object" || value === null) {
     return false;
   }

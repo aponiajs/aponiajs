@@ -1,4 +1,4 @@
-import type { ModuleDefinition } from "./module.interface.ts";
+import type { ModuleDefinition, ModuleDefinitionWithUnloweredImports } from "./module.interface.ts";
 import type { AponiaRootModule } from "./module-compiler.interface.ts";
 
 /**
@@ -19,8 +19,15 @@ export interface AponiaModuleDescriptorArtifact {
    * is refused, so the mismatch names both sides.
    */
   readonly elysia: string | null;
-  /** Module descriptors keyed by module class name. */
-  readonly modules: Readonly<Record<string, ModuleDefinition>>;
+  /**
+   * Module descriptors keyed by module class name. A descriptor may still
+   * hold a class or a registration in its `imports` — a generated module
+   * replays `forRoot()` calls verbatim — and the graph lowers those entries
+   * when the application boots.
+   */
+  readonly modules: Readonly<
+    Record<string, ModuleDefinition | ModuleDefinitionWithUnloweredImports>
+  >;
 }
 
 /**

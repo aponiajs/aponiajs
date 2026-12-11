@@ -65,6 +65,19 @@ export type ModuleAsyncOptions<TOptions, FactoryClassMethodKey extends string = 
 export type ModuleImportDescriptor = ModuleDefinition | ForwardReference<ModuleDefinition>;
 
 /**
+ * A module descriptor as `defineModule` writes it: its own collections are
+ * already data, but its `imports` may still hold a class or a registration the
+ * graph lowers at boot, exactly as `@Module()` imports do. A generated module
+ * replays a `forRoot()` call verbatim, so its descriptor is this shape until
+ * `compileRootModule` lowers those entries; a descriptor whose imports are
+ * already lowered is a `ModuleDefinition` instead.
+ */
+export interface ModuleDefinitionWithUnloweredImports extends Omit<ModuleDefinition, "imports"> {
+  /** The modules this module resolves against, lowered or still to lower. */
+  readonly imports: readonly ModuleImport[];
+}
+
+/**
  * A lowered module: the frozen descriptor the graph compiles, never the
  * decorated class. Modules are identified by `instanceId ?? id`.
  */
@@ -114,7 +127,13 @@ export interface ModuleOptions {
   readonly pluginMetadata?: PluginMetadata;
   readonly moduleClass?: ClassToken<unknown>;
   readonly configure?: (consumer: MiddlewareConsumer) => void;
-  readonly imports?: readonly ModuleImportDescriptor[];
+  /**
+   * The modules this module resolves against: a lowered descriptor, a class,
+   * or a registration such as `DevtoolsModule.forRoot(...)`, exactly as
+   * `@Module()` imports accept. The graph lowers whatever is not a descriptor
+   * yet when the module boots.
+   */
+  readonly imports?: readonly ModuleImport[];
   readonly controllers?: readonly ControllerDefinition[];
   readonly providers?: readonly (Provider | NestProvider)[];
   readonly exports?: readonly Token<unknown>[];
@@ -138,7 +157,7 @@ export type ModuleDescriptor<TOptions extends ModuleOptions> = Omit<
       ? TPluginMetadata
       : undefined;
     imports: TOptions extends {
-      readonly imports: infer TImports extends readonly ModuleDefinition[];
+      readonly imports: infer TImports extends readonly ModuleImport[];
     }
       ? TImports
       : readonly [];

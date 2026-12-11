@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { Controller, Get, Module, isModuleDefinition } from "@aponiajs/common";
+import {
+  Controller,
+  Get,
+  Module,
+  isModuleDefinition,
+  type ModuleDefinition,
+} from "@aponiajs/common";
 import { Elysia, type AnyElysia } from "elysia";
 import {
   AponiaFactory,
@@ -176,7 +182,11 @@ test("a plugin supplied by the option appears in the compiled graph as an inert 
 
   const diagnostics = getApplicationDiagnostics(application.getNativeApplication());
   expect(diagnostics).toBeDefined();
-  const inert = diagnostics?.rootModule.imports.filter(isModuleDefinition);
+  // The root here is compiled, so every import the compiler kept is a lowered
+  // definition; the predicate only drops forward references.
+  const inert = diagnostics?.rootModule.imports.filter((entry): entry is ModuleDefinition =>
+    isModuleDefinition(entry),
+  );
   expect(inert?.map((module) => module.id)).toContain("plugin:from-option");
   const [module] = inert?.filter((entry) => entry.id === "plugin:from-option") ?? [];
   // The inert module carries only the plugin's name and the framework version
@@ -202,7 +212,7 @@ test("an undefined entry registers no inert module", async () => {
 
   const diagnostics = getApplicationDiagnostics(application.getNativeApplication());
   const inert = diagnostics?.rootModule.imports
-    .filter(isModuleDefinition)
+    .filter((entry): entry is ModuleDefinition => isModuleDefinition(entry))
     .filter((module) => module.id.startsWith("plugin:"));
   expect(inert?.map((module) => module.id)).toEqual(["plugin:present"]);
   await application.close();
@@ -216,7 +226,7 @@ test("two plugins with the same name register distinct inert modules", async () 
 
   const diagnostics = getApplicationDiagnostics(application.getNativeApplication());
   const inert = diagnostics?.rootModule.imports
-    .filter(isModuleDefinition)
+    .filter((entry): entry is ModuleDefinition => isModuleDefinition(entry))
     .filter((module) => module.id.startsWith("plugin:"));
   expect(inert?.map((module) => module.id)).toEqual(["plugin:dup", "plugin:dup#2"]);
   await application.close();

@@ -5,6 +5,7 @@ import {
   defineModule,
   provideClass,
   type ModuleDefinition,
+  type ModuleDefinitionWithUnloweredImports,
 } from "@aponiajs/common";
 import { z } from "zod";
 import {
@@ -113,7 +114,10 @@ const conformanceValidatedDescriptor = defineModule({
 type DescriptorsOption = NonNullable<AponiaApplicationOptions["descriptors"]>;
 type DescriptorsOptionAssertion = Expect<Equals<DescriptorsOption, AponiaModuleDescriptorArtifact>>;
 type ModulesAssertion = Expect<
-  Equals<DescriptorsOption["modules"], Readonly<Record<string, ModuleDefinition>>>
+  Equals<
+    DescriptorsOption["modules"],
+    Readonly<Record<string, ModuleDefinition | ModuleDefinitionWithUnloweredImports>>
+  >
 >;
 type ArtifactsAssertion = Expect<
   Equals<AponiaApplicationDiagnostics["artifacts"], AponiaArtifactProvenance>

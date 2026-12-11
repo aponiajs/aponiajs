@@ -408,6 +408,7 @@ Snapshot contract version 1.
 - `ModuleAsyncOptions` (type)
 - `ModuleClass` (type)
 - `ModuleDefinition` (type)
+- `ModuleDefinitionWithUnloweredImports` (type)
 - `ModuleDescriptor` (type)
 - `ModuleExport` (type)
 - `ModuleImport` (type)
