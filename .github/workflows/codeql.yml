@@ -3,6 +3,7 @@ name: CodeQL
 on:
   push:
     branches:
+      - tanya
       - main
       - "release/**"
     paths:
@@ -14,6 +15,7 @@ on:
       - "bun.lock"
   pull_request:
     branches:
+      - tanya
       - main
       - "release/**"
     paths:
