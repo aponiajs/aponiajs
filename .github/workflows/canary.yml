@@ -83,5 +83,18 @@ jobs:
               echo "Skipping $spec: already published."
               continue
             fi
-            npm publish "$archive" --access public --tag canary --provenance
+            attempt=1
+            until npm publish "$archive" --access public --tag canary --provenance; do
+              if npm view "$spec" version >/dev/null 2>&1; then
+                echo "$spec reached the registry despite the error; continuing."
+                break
+              fi
+              if [ "$attempt" -ge 5 ]; then
+                echo "Publishing $spec failed after $attempt attempts." >&2
+                exit 1
+              fi
+              echo "Publishing $spec failed (attempt $attempt); retrying after backoff."
+              sleep $((attempt * 15))
+              attempt=$((attempt + 1))
+            done
           done
