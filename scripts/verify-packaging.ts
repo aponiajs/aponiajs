@@ -7,7 +7,13 @@
  * the proof is running the two tools that resolve a package the way a
  * consumer's toolchain does. publint checks the manifest, the `files`
  * list, and that every export target exists; attw packs the tarball and
- * resolves its entry points under `node10`, `node16`, and `bundler`.
+ * resolves its entry points under the `esm-only` profile. The workspace
+ * ships ESM-only packages (`type: module`, `.mjs` entry points), so the
+ * default attw profile fails every package on `node10` by design and the
+ * `node16` profile still fails on the `require()`-resolves-to-ESM case:
+ * a `require()` call cannot resolve an ESM entry point. The `esm-only`
+ * profile checks the resolution a consumer actually gets — ESM and
+ * bundler — and ignores the CJS resolutions the packages do not offer.
  *
  * The script packs each package with `bun pm pack` (the tarball is deleted
  * afterwards), then runs `publint` against the package directory and
@@ -146,7 +152,7 @@ export function packagingCheckCommands(
       packageName: workspacePackage.name,
       directory: workspacePackage.directory,
       tool: "attw",
-      args: ["attw", "--pack", tarball],
+      args: ["attw", "--pack", "--profile", "esm-only", tarball],
     });
   }
   return checks;

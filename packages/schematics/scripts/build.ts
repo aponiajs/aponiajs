@@ -10,6 +10,9 @@ const compile = Bun.spawnSync(["bunx", "--bun", "tsc", "-p", "tsconfig.build.jso
   stdout: "inherit",
   stderr: "inherit",
 });
+// tsconfig.build.json sets noEmit: false: the shared base sets noEmit for
+// typechecking, and without the override tsc typechecks, exits 0, and emits
+// nothing, so dist/ would hold only the copied assets below.
 if (compile.exitCode !== 0) {
   process.exit(compile.exitCode);
 }

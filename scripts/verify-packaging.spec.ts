@@ -47,7 +47,16 @@ describe("packagingCheckCommands", () => {
   test("adds attw against the tarball when the package has an entry point", () => {
     const checks = packagingCheckCommands(workspacePackage, "/tmp/aponiajs-cache-1.0.3.tgz");
     expect(checks.map((check) => check.tool)).toEqual(["publint", "attw"]);
-    expect(checks[1]?.args).toEqual(["attw", "--pack", "/tmp/aponiajs-cache-1.0.3.tgz"]);
+    // esm-only profile: the workspace ships ESM-only packages, so the
+    // default attw profile fails every package on node10 by design and
+    // the node16 profile still fails on require()-resolves-to-ESM.
+    expect(checks[1]?.args).toEqual([
+      "attw",
+      "--pack",
+      "--profile",
+      "esm-only",
+      "/tmp/aponiajs-cache-1.0.3.tgz",
+    ]);
   });
 });
 
