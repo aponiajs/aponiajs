@@ -8,3 +8,7 @@ specific to this package.
 Nest-compatible Terminus health checks (`TerminusModule`, `HealthCheckService`,
 `@HealthCheck()`, `HealthIndicatorService`, `HealthIndicator`,
 `HttpHealthIndicator`, `MemoryHealthIndicator`, `DiskHealthIndicator`).
+
+`HealthCheckService` owns the shutdown state: it flips checks to
+`"shutting_down"` when `beforeApplicationShutdown` begins and delays that
+hook only for `SIGTERM`, by `gracefulShutdownTimeoutMs` (default `0`).

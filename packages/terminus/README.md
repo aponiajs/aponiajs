@@ -89,7 +89,9 @@ and `error` the `"down"` ones. When any indicator reports `"down"` or
 throws, `check()` throws a `HealthCheckError` carrying the same payload
 with `status: "error"`; the error renders as HTTP `503` with the result as
 the JSON body, so a `@HealthCheck()` route answers `200` when healthy and
-`503` when not.
+`503` when not. Once application shutdown begins, the status is
+`"shutting_down"` and the route also answers `503`; see
+[Graceful shutdown](#graceful-shutdown).
 
 ## Async registration
 
@@ -108,6 +110,36 @@ injected providers:
 })
 class AppModule {}
 ```
+
+## Graceful shutdown
+
+`gracefulShutdownTimeoutMs` postpones application shutdown after `SIGTERM`
+so an orchestrator can stop routing new traffic while in-flight requests
+finish. It defaults to `0`. As soon as shutdown begins, `check()` reports
+`status: "shutting_down"` with HTTP `503`; on `SIGTERM`, the listener then
+stays open for the configured delay before teardown continues. Set the delay
+slightly longer than the readiness-check interval. Other signals, such as
+`SIGINT`, and a manual `close()` report `"shutting_down"` without applying
+the delay. This matches NestJS Terminus; see the
+[NestJS health-check documentation](https://docs.nestjs.com/recipes/terminus).
+
+```ts
+@Module({
+  imports: [TerminusModule.forRoot({ gracefulShutdownTimeoutMs: 5000 })],
+  controllers: [HealthController],
+})
+class AppModule {}
+
+const app = await AponiaFactory.create(AppModule);
+app.enableShutdownHooks();
+await app.listen(3000);
+```
+
+Shutdown hooks must be enabled for a process signal to reach Terminus:
+call `enableShutdownHooks()` as above, or pass
+`listen(port, { shutdownSignals: true })`. The timeout must be a finite
+number from `0` to `2147483647`; an invalid value fails boot with
+`INVALID_CONFIGURATION_VALUE`.
 
 ## Terminus checks vs the built-in probes
 

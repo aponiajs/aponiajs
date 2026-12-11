@@ -45,7 +45,14 @@ export interface DiskCheckOptions {
 
 /** Options accepted by `TerminusModule.forRoot()`. */
 export interface TerminusModuleOptions {
-  /** Graceful shutdown timeout in ms before reporting shutting down. */
+  /**
+   * How long, in milliseconds, application shutdown is postponed after
+   * `SIGTERM` so an orchestrator can drain traffic. Health checks report
+   * `"shutting_down"` with HTTP 503 as soon as shutdown begins, while the
+   * listener stays open for this delay. Other signals and a manual `close()`
+   * report `"shutting_down"` without delaying shutdown. Defaults to `0` and
+   * must be a finite number from `0` to `2147483647`.
+   */
   readonly gracefulShutdownTimeoutMs?: number;
 }
 
