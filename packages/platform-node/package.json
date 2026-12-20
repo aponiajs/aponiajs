@@ -51,10 +51,10 @@
   },
   "devDependencies": {
     "@types/ws": "^8.18.0",
-    "ws": "^8.18.0"
+    "ws": "^8.23.3"
   },
   "peerDependencies": {
-    "ws": "^8.18.0"
+    "ws": "^8.23.3"
   },
   "peerDependenciesMeta": {
     "ws": {

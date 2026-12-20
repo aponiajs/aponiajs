@@ -15,8 +15,8 @@
     "@aponiajs/common": "workspace:*",
     "@aponiajs/core": "workspace:*",
     "@aponiajs/platform-h3": "workspace:*",
-    "elysia": "2.0.0-rc.4",
-    "h3": "^2.0.8",
+    "elysia": "2.0.0-rc.9",
+    "h3": "^2.1.1",
     "zod": "^4.6.6"
   }
 }
