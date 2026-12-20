@@ -52,11 +52,11 @@
   },
   "devDependencies": {
     "crossws": "^0.4.17",
-    "h3": "^2.0.8"
+    "h3": "^2.1.1"
   },
   "peerDependencies": {
     "crossws": "^0.4.17",
-    "h3": "^2.0.8"
+    "h3": "^2.1.1"
   },
   "peerDependenciesMeta": {
     "crossws": {
