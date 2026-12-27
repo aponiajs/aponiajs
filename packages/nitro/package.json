@@ -50,11 +50,11 @@
   "devDependencies": {
     "@aponiajs/common": "workspace:*",
     "@aponiajs/platform-elysia": "workspace:*",
-    "elysia": "2.0.0-rc.4",
-    "nitro": "3.0.261103-rc"
+    "elysia": "2.0.0-rc.11",
+    "nitro": "3.0.26122300"
   },
   "peerDependencies": {
-    "nitro": "3.0.261103-rc"
+    "nitro": "3.0.26122300"
   },
   "peerDependenciesMeta": {
     "nitro": {
